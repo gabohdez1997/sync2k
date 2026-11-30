@@ -97,6 +97,8 @@
         { id: "sec_articles", label: "Ubicaciones" },
         { id: "sec_article_images", label: "Imágenes de Artículos" },
         { id: "inv_transfers", label: "Traslados entre Sedes", hasOthers: true },
+        { id: "inv_warehouse_transfers", label: "Traslados entre Almacenes", hasVoid: true, hasOthers: true, hasAuthorize: true },
+        { id: "inv_adjustments", label: "Ajustes de Inventario", hasVoid: true, hasOthers: true },
         { id: "inv_receipts", label: "Notas de Recepción", hasVoid: true, hasOthers: true },
         { id: "inv_dispatches", label: "Despachos", hasVoid: true, hasOthers: true },
       ],

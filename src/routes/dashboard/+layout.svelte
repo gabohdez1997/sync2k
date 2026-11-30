@@ -221,6 +221,18 @@
           icon: ArrowRightLeft,
         },
         {
+          id: "inv_warehouse_transfers",
+          label: "Traslados entre Almacenes",
+          href: "/dashboard/warehouse/warehouse-transfers",
+          icon: ArrowRightLeft,
+        },
+        {
+          id: "inv_adjustments",
+          label: "Ajustes de Inventario",
+          href: "/dashboard/warehouse/adjustments",
+          icon: SlidersHorizontal,
+        },
+        {
           id: "inv_receipts",
           label: "Notas de Recepción",
           href: "/dashboard/warehouse/receipts",
