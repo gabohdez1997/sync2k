@@ -15,6 +15,7 @@
     Ban,
     Trash2,
     Lock,
+    RotateCcw,
     CheckCircle,
     Clock,
     XCircle,
@@ -39,7 +40,13 @@
   let confirmModalOpen = $state(false);
   let transferToConfirm = $state<any>(null);
   let confirmAlmDest = $state("");
+  let confirmPassword = $state("");
   let isConfirming = $state(false);
+
+  let reverseModalOpen = $state(false);
+  let transferToReverse = $state<any>(null);
+  let reversePassword = $state("");
+  let isReversing = $state(false);
 
   let voidModalOpen = $state(false);
   let transferToVoid = $state<any>(null);
@@ -109,6 +116,10 @@
     return Boolean(!item?.anulado && !item?.confirma && data.canAuthorize);
   }
 
+  function canReverseRow(item: any): boolean {
+    return Boolean(!item?.anulado && item?.confirma && data.canAuthorize);
+  }
+
   function canVoidRow(item: any): boolean {
     if (item?.anulado) return false;
     if (!data.canVoid) return false;
@@ -163,7 +174,14 @@
     confirmAlmDest = existingDest && existingDest.toUpperCase() !== origCode
       ? existingDest
       : (firstValid?.co_alma || "");
+    confirmPassword = "";
     confirmModalOpen = true;
+  }
+
+  function promptReverse(item: any) {
+    transferToReverse = item;
+    reversePassword = "";
+    reverseModalOpen = true;
   }
 
   function promptVoid(item: any) {
@@ -442,6 +460,15 @@
                       >
                         <CheckCircle size={18} />
                       </button>
+                    {:else if canReverseRow(item)}
+                      <button
+                        type="button"
+                        onclick={() => promptReverse(item)}
+                        class="p-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/30 transition-all cursor-pointer flex items-center justify-center"
+                        title="Reversar Confirmación a Tránsito"
+                      >
+                        <RotateCcw size={18} />
+                      </button>
                     {/if}
 
                     {#if canEditRow(item)}
@@ -647,6 +674,21 @@
                 Autorizar y Confirmar
               </button>
             </div>
+          {:else if canReverseRow(selectedDetail)}
+            <div class="flex justify-end pt-2">
+              <button
+                type="button"
+                onclick={() => {
+                  const target = selectedDetail;
+                  detailModalOpen = false;
+                  promptReverse(target);
+                }}
+                class="h-12 px-6 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase flex items-center gap-2 cursor-pointer shadow-lg shadow-amber-600/20"
+              >
+                <RotateCcw size={16} />
+                Reversar Confirmación
+              </button>
+            </div>
           {/if}
         {/if}
       </div>
@@ -687,6 +729,7 @@
               toast.success((result.data as any)?.message || "Traslado autorizado.");
               confirmModalOpen = false;
               transferToConfirm = null;
+              confirmPassword = "";
               await invalidateAll();
             } else if (result.type === "failure") {
               toast.error((result.data as any)?.message || "Error al autorizar el traslado.");
@@ -719,6 +762,24 @@
           </select>
         </div>
 
+        <div class="space-y-1.5 text-left">
+          <label for="confirm-tras-pass" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1">
+            Contraseña de Confirmación *
+          </label>
+          <div class="relative">
+            <Lock size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted opacity-40" />
+            <input
+              id="confirm-tras-pass"
+              type="password"
+              name="password"
+              bind:value={confirmPassword}
+              required
+              placeholder="Introduzca su contraseña"
+              class="w-full h-12 bg-surface-base border border-border-bold rounded-2xl pl-12 pr-4 focus:border-emerald-500 outline-none transition-all text-sm text-text-base"
+            />
+          </div>
+        </div>
+
         <div class="flex gap-3 pt-2">
           <button
             type="button"
@@ -730,7 +791,7 @@
           </button>
           <button
             type="submit"
-            disabled={isConfirming || !confirmAlmDest}
+            disabled={isConfirming || !confirmAlmDest || !confirmPassword}
             class="flex-1 h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {#if isConfirming}
@@ -738,6 +799,98 @@
               Autorizando...
             {:else}
               Autorizar
+            {/if}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+<!-- MODAL REVERSAR CONFIRMACIÓN -->
+{#if reverseModalOpen && transferToReverse}
+  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4" style="z-index: 100;" transition:fade={{ duration: 150 }}>
+    <div
+      class="fixed inset-0 bg-black/70 backdrop-blur-sm"
+      onclick={() => !isReversing && (reverseModalOpen = false)}
+      role="button"
+      tabindex="-1"
+      onkeydown={(e) => e.key === "Escape" && !isReversing && (reverseModalOpen = false)}
+    ></div>
+
+    <div class="bg-surface-raised w-full max-w-md rounded-[32px] border border-amber-500/30 shadow-2xl relative z-10 p-6 md:p-8 space-y-6 text-text-base">
+      <div class="text-center space-y-2">
+        <div class="h-14 w-14 rounded-2xl bg-amber-500/15 text-amber-500 border border-amber-500/30 flex items-center justify-center mx-auto">
+          <RotateCcw size={28} />
+        </div>
+        <h3 class="text-xl font-black">Reversar Traslado {transferToReverse.tras_num}</h3>
+        <p class="text-xs text-text-muted leading-relaxed">
+          Se devolverá el stock desde <strong class="text-text-base">{transferToReverse.des_dest || transferToReverse.alm_dest}</strong> hacia <strong class="text-text-base">{transferToReverse.des_tmp || "TEMPORAL"} ({transferToReverse.alm_tmp || "999"})</strong> y el documento volverá a estado <strong class="text-amber-500">En Tránsito</strong>.
+        </p>
+      </div>
+
+      <form
+        method="POST"
+        action="?/reverseTransfer"
+        use:enhance={() => {
+          isReversing = true;
+          return async ({ result }) => {
+            isReversing = false;
+            if (result.type === "success") {
+              toast.success((result.data as any)?.message || "Confirmación reversada.");
+              reverseModalOpen = false;
+              transferToReverse = null;
+              reversePassword = "";
+              await invalidateAll();
+            } else if (result.type === "failure") {
+              toast.error((result.data as any)?.message || "Error al reversar el traslado.");
+            } else {
+              toast.error("Error al reversar el traslado.");
+            }
+          };
+        }}
+        class="space-y-4"
+      >
+        <input type="hidden" name="branch_id" value={selectedBranch} />
+        <input type="hidden" name="tras_num" value={transferToReverse.tras_num} />
+
+        <div class="space-y-1.5 text-left">
+          <label for="reverse-tras-pass" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1">
+            Contraseña de Confirmación *
+          </label>
+          <div class="relative">
+            <Lock size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted opacity-40" />
+            <input
+              id="reverse-tras-pass"
+              type="password"
+              name="password"
+              bind:value={reversePassword}
+              required
+              placeholder="Introduzca su contraseña"
+              class="w-full h-12 bg-surface-base border border-border-bold rounded-2xl pl-12 pr-4 focus:border-amber-500 outline-none transition-all text-sm text-text-base"
+            />
+          </div>
+        </div>
+
+        <div class="flex gap-3 pt-2">
+          <button
+            type="button"
+            disabled={isReversing}
+            onclick={() => (reverseModalOpen = false)}
+            class="flex-1 h-12 rounded-2xl bg-surface-soft hover:bg-surface-strong text-text-muted font-bold text-xs uppercase cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={isReversing || !reversePassword}
+            class="flex-1 h-12 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            {#if isReversing}
+              <Loader2 size={16} class="animate-spin" />
+              Reversando...
+            {:else}
+              Confirmar Reverso
             {/if}
           </button>
         </div>

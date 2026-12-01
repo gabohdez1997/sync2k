@@ -202,10 +202,24 @@ export const actions: Actions = {
 		const branchId = String(formData.get('branch_id') || '').trim();
 		const trasNum = String(formData.get('tras_num') || '').trim();
 		const almDest = String(formData.get('alm_dest') || '').trim();
+		const password = String(formData.get('password') || '');
 
 		if (!trasNum) return fail(400, { message: 'Número de traslado requerido.' });
 		if (!almDest) {
 			return fail(400, { message: 'Debe seleccionar el almacén de destino para confirmar el traslado.' });
+		}
+		if (!password) {
+			return fail(400, { message: 'La contraseña es requerida para autorizar el traslado.' });
+		}
+
+		const email = (locals as any).session?.user?.email;
+		if (!email) {
+			return fail(401, { message: 'Sesión no válida.' });
+		}
+
+		const { error: authErr } = await (locals as any).supabase.auth.signInWithPassword({ email, password });
+		if (authErr) {
+			return fail(401, { message: 'Contraseña de confirmación incorrecta.' });
 		}
 
 		const branch = (profile?.allowed_branches || []).find((b: any) => b.id === branchId);
@@ -262,6 +276,88 @@ export const actions: Actions = {
 			};
 		} catch (err: any) {
 			return fail(500, { message: err?.message || `Error al autorizar el traslado ${trasNum}.` });
+		}
+	}, 'authorize'),
+
+	reverseTransfer: protectAction('inv_warehouse_transfers', async ({ request, locals, fetch }) => {
+		const profile = (locals as any).profile;
+		if (!hasPermission(profile, 'inv_warehouse_transfers', 'authorize')) {
+			return fail(403, { message: 'No tienes permiso para REVERSAR autorizaciones de traslados.' });
+		}
+
+		const formData = await request.formData();
+		const branchId = String(formData.get('branch_id') || '').trim();
+		const trasNum = String(formData.get('tras_num') || '').trim();
+		const password = String(formData.get('password') || '');
+
+		if (!trasNum) return fail(400, { message: 'Número de traslado requerido.' });
+		if (!password) {
+			return fail(400, { message: 'La contraseña es requerida para reversar la confirmación.' });
+		}
+
+		const email = (locals as any).session?.user?.email;
+		if (!email) {
+			return fail(401, { message: 'Sesión no válida.' });
+		}
+
+		const { error: authErr } = await (locals as any).supabase.auth.signInWithPassword({ email, password });
+		if (authErr) {
+			return fail(401, { message: 'Contraseña de confirmación incorrecta.' });
+		}
+
+		const branch = (profile?.allowed_branches || []).find((b: any) => b.id === branchId);
+		if (!branch || !branch.agent_url) {
+			return fail(400, { message: 'Sucursal no válida o sin agente configurado.' });
+		}
+
+		try {
+			const agentClient = new AgentClient(
+				{
+					slug: branch.id,
+					agent_url: branch.agent_url,
+					agent_api_key: branch.agent_token
+				},
+				profile,
+				fetch
+			);
+
+			const res = (await agentClient.request<any>(
+				`/traslados-almacen/${encodeURIComponent(trasNum)}/reversar`,
+				{
+					method: 'POST',
+					body: JSON.stringify({
+						branch_id: branch.id,
+						profit_user: profile?.profit_user || 'PROFIT'
+					})
+				}
+			)) as any;
+
+			if (!res?.success) {
+				return fail(400, { message: res?.message || `No se pudo reversar el traslado ${trasNum}.` });
+			}
+
+			try {
+				await logAction({
+					uid: profile?.id ?? null,
+					user_email: email || profile?.email || 'system',
+					action: 'UPDATE',
+					module: 'TRASLADOS_ALMACEN',
+					record_id: trasNum,
+					branch_id: branch.id,
+					old_data: { tras_num: trasNum, confirma: true },
+					new_data: { tras_num: trasNum, confirma: false, action_type: 'REVERSE_AUTHORIZE' },
+					source: 'cloud'
+				});
+			} catch (auditErr) {
+				console.error('[TRASLADOS ALMACEN AUDIT REVERSE ERROR]:', auditErr);
+			}
+
+			return {
+				success: true,
+				message: res?.message || `Traslado ${trasNum} reversado a En Tránsito.`
+			};
+		} catch (err: any) {
+			return fail(500, { message: err?.message || `Error al reversar el traslado ${trasNum}.` });
 		}
 	}, 'authorize'),
 
