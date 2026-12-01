@@ -4,6 +4,7 @@
 import * as XLSX from 'xlsx';
 import type { AgentClient } from '$lib/server/agent';
 import {
+  authenticateHka,
   listHkaAssignments,
   getHkaDocumentStatus,
   downloadHkaFile,
@@ -505,8 +506,18 @@ export async function extractHkaDocuments(
     };
   }
 
+  // Pre-autenticar una sola vez antes del bucle por lotes
+  const preAuth = await authenticateHka(configOverride);
+  if (!preAuth.success || !preAuth.token) {
+    return {
+      success: false,
+      mensaje: preAuth.mensaje || 'No se pudo autenticar ante The Factory HKA.',
+      documents: []
+    };
+  }
+
   const results: HkaExtractedDocument[] = [];
-  const CONCURRENCY = 5;
+  const CONCURRENCY = 3;
 
   for (let i = 0; i < assignments.length; i += CONCURRENCY) {
     const batch = assignments.slice(i, i + CONCURRENCY);
@@ -514,6 +525,26 @@ export async function extractHkaDocuments(
       batch.map((asig) => fetchSingleHkaDocumentDetail(asig, configOverride))
     );
     results.push(...batchDocs);
+
+    if (i + CONCURRENCY < assignments.length) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  }
+
+  // Pasada de recuperación secuencial para documentos con error transitorio
+  const failedIndices = results
+    .map((doc, idx) => (doc.extractionError ? idx : -1))
+    .filter((idx) => idx >= 0);
+
+  for (let k = 0; k < failedIndices.length; k++) {
+    const idx = failedIndices[k];
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const retried = await fetchSingleHkaDocumentDetail(assignments[idx], configOverride);
+    if (!retried.extractionError) {
+      results[idx] = retried;
+    } else {
+      results[idx] = retried;
+    }
   }
 
   return {
@@ -1043,36 +1074,41 @@ export function buildHkaReplicationPlan(
     const isJuridico = doc.comprador.tipoIdentificacion === 'J' || doc.comprador.tipoIdentificacion === 'G';
     const tipoPer = isJuridico ? '3' : doc.comprador.tipoIdentificacion === 'E' || doc.comprador.tipoIdentificacion === 'P' ? '2' : '1';
 
-    if (doc.comprador.numeroIdentificacion === '00000000' || doc.comprador.numeroIdentificacion.length < 5) {
+    const isPlaceholderClient =
+      Boolean(doc.extractionError) && doc.comprador.numeroIdentificacion === '00000000';
+
+    if (!doc.extractionError && (doc.comprador.numeroIdentificacion === '00000000' || doc.comprador.numeroIdentificacion.length < 5)) {
       const w = `RIF/Cédula inusual en comprador (${doc.comprador.rifFormateado} - ${doc.comprador.razonSocial}). Verifique si es un documento de prueba.`;
       docWarnings.push(w);
       globalWarnings.push({ doc_num: docNumProfit, n_control: doc.numeroControl, severity: 'warning', message: w });
     }
 
-    if (!clientsMap.has(finalCoCli)) {
-      clientsMap.set(finalCoCli, {
-        co_cli: finalCoCli,
-        cli_des: (matchedClient?.cli_des || doc.comprador.razonSocial || 'CLIENTE GENERAL').slice(0, 100),
-        rif: matchedClient?.rif || doc.comprador.rifFormateado,
-        direc1: (doc.comprador.direccion || 'VENEZUELA').slice(0, 250),
-        telefonos: (doc.comprador.telefono || '').slice(0, 60),
-        email: (doc.comprador.correo || '').slice(0, 60),
-        co_zon: ctx.catalogs.zona,
-        tip_cli: ctx.catalogs.tipoCliente,
-        co_cta_ingr_egr: ctx.catalogs.ctaIngrEgr,
-        co_seg: ctx.catalogs.segmento,
-        co_ven: ctx.catalogs.vendedor,
-        co_cond: ctx.catalogs.condicionPago,
-        co_mone: opts.moneda_profit === 'USD' ? ctx.usdCurrencyCode : ctx.baseCurrency,
-        tipo_per: tipoPer,
-        juridico: isJuridico,
-        contribuyente: true,
-        exists_in_profit: Boolean(matchedClient),
-        matched_by: existingByRif ? 'rif' : existingByCoCli ? 'co_cli' : 'new',
-        source_invoices: [docNumProfit]
-      });
-    } else {
-      clientsMap.get(finalCoCli)!.source_invoices.push(docNumProfit);
+    if (!isPlaceholderClient) {
+      if (!clientsMap.has(finalCoCli)) {
+        clientsMap.set(finalCoCli, {
+          co_cli: finalCoCli,
+          cli_des: (matchedClient?.cli_des || doc.comprador.razonSocial || 'CLIENTE GENERAL').slice(0, 100),
+          rif: matchedClient?.rif || doc.comprador.rifFormateado,
+          direc1: (doc.comprador.direccion || 'VENEZUELA').slice(0, 250),
+          telefonos: (doc.comprador.telefono || '').slice(0, 60),
+          email: (doc.comprador.correo || '').slice(0, 60),
+          co_zon: ctx.catalogs.zona,
+          tip_cli: ctx.catalogs.tipoCliente,
+          co_cta_ingr_egr: ctx.catalogs.ctaIngrEgr,
+          co_seg: ctx.catalogs.segmento,
+          co_ven: ctx.catalogs.vendedor,
+          co_cond: ctx.catalogs.condicionPago,
+          co_mone: opts.moneda_profit === 'USD' ? ctx.usdCurrencyCode : ctx.baseCurrency,
+          tipo_per: tipoPer,
+          juridico: isJuridico,
+          contribuyente: true,
+          exists_in_profit: Boolean(matchedClient),
+          matched_by: existingByRif ? 'rif' : existingByCoCli ? 'co_cli' : 'new',
+          source_invoices: [docNumProfit]
+        });
+      } else {
+        clientsMap.get(finalCoCli)!.source_invoices.push(docNumProfit);
+      }
     }
 
     // 2. Resolver Tasa de Cambio BCV y Moneda

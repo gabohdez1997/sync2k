@@ -127,8 +127,70 @@ interface CachedToken {
   token: string;
   expiracion: number;
 }
-let tokenCache: CachedToken | null = null;
+interface HkaAuthResult {
+  success: boolean;
+  token?: string;
+  expiracion?: string;
+  codigo?: number;
+  mensaje?: string;
+  latencyMs: number;
+  raw?: any;
+}
+const tokenCacheMap = new Map<string, CachedToken>();
+const authInFlightMap = new Map<string, Promise<HkaAuthResult>>();
 const lastDocNumberCache = new Map<string, number>();
+
+function getAuthCacheKey(baseUrl: string, tokenEmpresa: string): string {
+  return `${baseUrl.replace(/\/+$/, '').toLowerCase()}__${tokenEmpresa.trim()}`;
+}
+
+function invalidateHkaToken(baseUrl: string, tokenEmpresa: string) {
+  tokenCacheMap.delete(getAuthCacheKey(baseUrl, tokenEmpresa));
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Lee el cuerpo HTTP una sola vez evitando "Body is unusable: Body has already been read".
+ */
+async function readResponseSafe(res: Response): Promise<{ data: any; rawText: string }> {
+  let rawText = '';
+  try {
+    rawText = await res.text();
+  } catch (err: any) {
+    return { data: null, rawText: err?.message ? `[error leyendo respuesta: ${err.message}]` : '' };
+  }
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return { data: null, rawText: '' };
+  }
+  try {
+    return { data: JSON.parse(trimmed), rawText };
+  } catch {
+    return { data: null, rawText };
+  }
+}
+
+function formatHttpFailureDetail(status: number, statusText: string, data: any, rawText: string): string {
+  const msg = data?.mensaje || data?.message || data?.error;
+  if (msg) return String(msg);
+  const excerpt = rawText.replace(/\s+/g, ' ').trim().slice(0, 180);
+  if (excerpt) return `HTTP ${status} (${excerpt})`;
+  return `HTTP ${status}${statusText ? ` ${statusText}` : ''}`;
+}
+
+function parseRetryDelayMs(res: Response, attempt: number, backoffsMs: number[]): number {
+  const retryAfter = res.headers.get('retry-after');
+  if (retryAfter) {
+    const secs = Number(retryAfter);
+    if (!isNaN(secs) && secs > 0) {
+      return Math.min(secs * 1000, 10000);
+    }
+  }
+  return backoffsMs[Math.min(attempt, backoffsMs.length - 1)] ?? 1500;
+}
 
 interface CachedAssignmentsEntry {
   items: HkaAssignmentItem[];
@@ -162,38 +224,18 @@ export function formatHkaDateTime(date = new Date()) {
 
 /**
  * Autentica contra The Factory HKA: POST /api/Autenticacion
- * Devuelve el JWT Bearer Token y los datos de expiración
+ * Reutiliza caché en memoria por URL + token_empresa y deduplica solicitudes concurrentes.
  */
 export async function authenticateHka(
   configOverride?: Partial<HkaConfig>,
   forceFresh = false
-): Promise<{
-  success: boolean;
-  token?: string;
-  expiracion?: string;
-  codigo?: number;
-  mensaje?: string;
-  latencyMs: number;
-  raw?: any;
-}> {
+): Promise<HkaAuthResult> {
   const cfg = configOverride ? { ...(await getHkaConfig()), ...configOverride } : await getHkaConfig();
-
-  // Verificar si hay token cacheado y válido por al menos 5 minutos más
-  const now = Date.now();
-  if (!forceFresh && !configOverride && tokenCache && tokenCache.expiracion > now + 300000) {
-    return {
-      success: true,
-      token: tokenCache.token,
-      codigo: 200,
-      mensaje: 'Token reutilizado de caché en memoria',
-      latencyMs: 0
-    };
-  }
-
   const baseUrl = (cfg.base_url || 'https://demoemision.thefactoryhka.com.ve').replace(/\/+$/, '');
-  const url = `${baseUrl}/api/Autenticacion`;
+  const usuario = (cfg.token_empresa || '').trim();
+  const clave = (cfg.token_clave || '').trim();
 
-  if (!cfg.token_empresa || !cfg.token_clave) {
+  if (!usuario || !clave) {
     return {
       success: false,
       codigo: 400,
@@ -202,65 +244,233 @@ export async function authenticateHka(
     };
   }
 
-  const startTime = Date.now();
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({
-        usuario: cfg.token_empresa.trim(),
-        clave: cfg.token_clave.trim()
-      })
-    });
+  const cacheKey = getAuthCacheKey(baseUrl, usuario);
+  const now = Date.now();
 
-    const latencyMs = Date.now() - startTime;
-    let data: any = null;
-    try {
-      data = await response.json();
-    } catch {
-      data = { rawText: await response.text() };
-    }
-
-    if (response.ok && data?.token) {
-      // Guardar token en memoria
-      const expiresAt = data.expiracion ? new Date(data.expiracion).getTime() : now + 3600000;
-      tokenCache = {
-        token: data.token,
-        expiracion: isNaN(expiresAt) ? now + 3600000 : expiresAt
-      };
-
+  if (forceFresh) {
+    tokenCacheMap.delete(cacheKey);
+  } else {
+    const cached = tokenCacheMap.get(cacheKey);
+    if (cached && cached.expiracion > now + 300000) {
       return {
         success: true,
-        token: data.token,
-        expiracion: data.expiracion,
-        codigo: data.codigo || 200,
-        mensaje: data.mensaje || 'Autenticación exitosa',
-        latencyMs,
-        raw: data
-      };
-    } else {
-      tokenCache = null;
-      return {
-        success: false,
-        codigo: data?.codigo || response.status,
-        mensaje: data?.mensaje || response.statusText || 'Error de credenciales o autenticación HKA',
-        latencyMs,
-        raw: data
+        token: cached.token,
+        codigo: 200,
+        mensaje: 'Token reutilizado de caché en memoria',
+        latencyMs: 0
       };
     }
-  } catch (err: any) {
-    tokenCache = null;
-    const latencyMs = Date.now() - startTime;
+
+    const inFlight = authInFlightMap.get(cacheKey);
+    if (inFlight) {
+      return inFlight;
+    }
+  }
+
+  const url = `${baseUrl}/api/Autenticacion`;
+  const authPromise = (async (): Promise<HkaAuthResult> => {
+    const startTime = Date.now();
+    const backoffsMs = [800, 2000];
+    let lastFailure: HkaAuthResult | null = null;
+
+    for (let attempt = 0; attempt <= backoffsMs.length; attempt++) {
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({ usuario, clave })
+        });
+
+        const latencyMs = Date.now() - startTime;
+        const { data, rawText } = await readResponseSafe(response);
+
+        if (response.ok && data?.token) {
+          const expiresAt = data.expiracion ? new Date(data.expiracion).getTime() : Date.now() + 3600000;
+          tokenCacheMap.set(cacheKey, {
+            token: data.token,
+            expiracion: isNaN(expiresAt) ? Date.now() + 3600000 : expiresAt
+          });
+
+          return {
+            success: true,
+            token: data.token,
+            expiracion: data.expiracion,
+            codigo: data.codigo || 200,
+            mensaje: data.mensaje || 'Autenticación exitosa',
+            latencyMs,
+            raw: data
+          };
+        }
+
+        const isTransient = response.status === 429 || response.status >= 500;
+        lastFailure = {
+          success: false,
+          codigo: data?.codigo || response.status,
+          mensaje: data?.mensaje || formatHttpFailureDetail(response.status, response.statusText, data, rawText),
+          latencyMs,
+          raw: data ?? { rawText }
+        };
+
+        if (isTransient && attempt < backoffsMs.length) {
+          await sleepMs(parseRetryDelayMs(response, attempt, backoffsMs));
+          continue;
+        }
+
+        tokenCacheMap.delete(cacheKey);
+        return lastFailure;
+      } catch (err: any) {
+        const latencyMs = Date.now() - startTime;
+        lastFailure = {
+          success: false,
+          codigo: 500,
+          mensaje: `Fallo de conexión hacia ${baseUrl}: ${err.message}`,
+          latencyMs
+        };
+
+        if (attempt < backoffsMs.length) {
+          await sleepMs(backoffsMs[attempt]);
+          continue;
+        }
+      }
+    }
+
+    tokenCacheMap.delete(cacheKey);
+    return lastFailure!;
+  })();
+
+  authInFlightMap.set(cacheKey, authPromise);
+  try {
+    return await authPromise;
+  } finally {
+    if (authInFlightMap.get(cacheKey) === authPromise) {
+      authInFlightMap.delete(cacheKey);
+    }
+  }
+}
+
+/**
+ * Ejecuta POST autenticado contra HKA con refresh automático ante 401 y reintentos con backoff ante 429/5xx/red.
+ */
+async function fetchHkaAuthedJson(
+  cfg: HkaConfig,
+  path: string,
+  body: Record<string, any>
+): Promise<{
+  ok: boolean;
+  status: number;
+  statusText: string;
+  data: any;
+  rawText: string;
+  authFailed?: boolean;
+  errorMessage?: string;
+}> {
+  const baseUrl = (cfg.base_url || 'https://demoemision.thefactoryhka.com.ve').replace(/\/+$/, '');
+  const url = `${baseUrl}${path}`;
+  const backoffsMs = [600, 1500, 3000];
+
+  let auth = await authenticateHka(cfg);
+  if (!auth.success || !auth.token) {
     return {
-      success: false,
-      codigo: 500,
-      mensaje: `Fallo de conexión hacia ${baseUrl}: ${err.message}`,
-      latencyMs
+      ok: false,
+      status: auth.codigo || 401,
+      statusText: 'Unauthorized',
+      data: null,
+      rawText: '',
+      authFailed: true,
+      errorMessage: auth.mensaje || 'Error de autenticación HKA'
     };
   }
+
+  let refreshedOnce = false;
+  let lastResult: {
+    ok: boolean;
+    status: number;
+    statusText: string;
+    data: any;
+    rawText: string;
+    errorMessage?: string;
+  } | null = null;
+
+  for (let attempt = 0; attempt <= backoffsMs.length; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${auth.token}`
+        },
+        body: JSON.stringify(body)
+      });
+
+      const { data, rawText } = await readResponseSafe(res);
+
+      if (res.status === 401 && !refreshedOnce) {
+        refreshedOnce = true;
+        invalidateHkaToken(baseUrl, cfg.token_empresa || '');
+        const freshAuth = await authenticateHka(cfg, true);
+        if (!freshAuth.success || !freshAuth.token) {
+          return {
+            ok: false,
+            status: 401,
+            statusText: res.statusText,
+            data,
+            rawText,
+            authFailed: true,
+            errorMessage: freshAuth.mensaje || formatHttpFailureDetail(res.status, res.statusText, data, rawText)
+          };
+        }
+        auth = freshAuth;
+        continue;
+      }
+
+      if (res.ok) {
+        return {
+          ok: true,
+          status: res.status,
+          statusText: res.statusText,
+          data,
+          rawText
+        };
+      }
+
+      const errorMessage = formatHttpFailureDetail(res.status, res.statusText, data, rawText);
+      lastResult = {
+        ok: false,
+        status: res.status,
+        statusText: res.statusText,
+        data,
+        rawText,
+        errorMessage
+      };
+
+      if ((res.status === 429 || res.status >= 500) && attempt < backoffsMs.length) {
+        await sleepMs(parseRetryDelayMs(res, attempt, backoffsMs));
+        continue;
+      }
+
+      return lastResult;
+    } catch (err: any) {
+      lastResult = {
+        ok: false,
+        status: 500,
+        statusText: 'NetworkError',
+        data: null,
+        rawText: '',
+        errorMessage: `Fallo de red hacia ${url}: ${err.message}`
+      };
+
+      if (attempt < backoffsMs.length) {
+        await sleepMs(backoffsMs[attempt]);
+        continue;
+      }
+    }
+  }
+
+  return lastResult!;
 }
 
 /**
@@ -470,12 +680,8 @@ export async function getLastHkaDocumentNumber(
       })
     });
 
-    let resData: any = null;
-    try {
-      resData = await res.json();
-    } catch {
-      resData = { raw: await res.text() };
-    }
+    const { data: parsedData, rawText } = await readResponseSafe(res);
+    const resData = parsedData ?? { raw: rawText };
 
     if (res.ok && String(resData?.codigo) === '200' && resData?.numeroDocumento !== undefined) {
       const lastNum = Math.max(Number(resData.numeroDocumento) || 0, lastDocNumberCache.get(cacheKey) || 0);
@@ -809,12 +1015,8 @@ export async function emitInvoiceHka(
       body: JSON.stringify(bodyPayload)
     });
 
-    let resData: any = null;
-    try {
-      resData = await res.json();
-    } catch {
-      resData = { raw: await res.text() };
-    }
+    const { data: parsedData, rawText } = await readResponseSafe(res);
+    const resData = parsedData ?? { raw: rawText };
     return { res, resData };
   };
 
@@ -944,61 +1146,49 @@ export async function downloadHkaFile(
 }> {
   const cfg = configOverride ? { ...(await getHkaConfig()), ...configOverride } : await getHkaConfig();
 
-  const auth = await authenticateHka(cfg);
-  if (!auth.success || !auth.token) {
-    return { success: false, mensaje: auth.mensaje };
+  const callRes = await fetchHkaAuthedJson(cfg, '/api/DescargaArchivo', {
+    tipoDocumento: String(tipoDocumento || '01'),
+    serie: serie ?? '',
+    numeroDocumento: String(numeroDocumento),
+    tipoArchivo
+  });
+
+  if (callRes.authFailed) {
+    return { success: false, mensaje: callRes.errorMessage || 'Error de autenticación HKA' };
   }
 
-  const baseUrl = (cfg.base_url || 'https://demoemision.thefactoryhka.com.ve').replace(/\/+$/, '');
-  const url = `${baseUrl}/api/DescargaArchivo`;
+  const data = callRes.data;
+  if (callRes.ok && data?.archivo) {
+    let decodedText: string | undefined;
+    let decodedJson: any = undefined;
 
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Authorization': `Bearer ${auth.token}`
-      },
-      body: JSON.stringify({
-        tipoDocumento: String(tipoDocumento || '01'),
-        serie: serie ?? '',
-        numeroDocumento: String(numeroDocumento),
-        tipoArchivo
-      })
-    });
-
-    const data = await res.json().catch(() => null);
-    if (res.ok && data?.archivo) {
-      let decodedText: string | undefined;
-      let decodedJson: any = undefined;
-
-      if (tipoArchivo === 'json' || tipoArchivo === 'xml') {
-        decodedText = Buffer.from(data.archivo, 'base64').toString('utf8');
-        if (tipoArchivo === 'json') {
-          try {
-            decodedJson = JSON.parse(decodedText);
-          } catch {
-            decodedJson = null;
-          }
+    if (tipoArchivo === 'json' || tipoArchivo === 'xml') {
+      decodedText = Buffer.from(data.archivo, 'base64').toString('utf8');
+      if (tipoArchivo === 'json') {
+        try {
+          decodedJson = JSON.parse(decodedText);
+        } catch {
+          decodedJson = null;
         }
       }
-
-      return {
-        success: true,
-        archivo: data.archivo,
-        decodedText,
-        decodedJson,
-        mensaje: data.mensaje
-      };
     }
+
     return {
-      success: false,
-      mensaje: data?.mensaje || `No se pudo obtener el archivo (${tipoArchivo}) del documento ${numeroDocumento}`
+      success: true,
+      archivo: data.archivo,
+      decodedText,
+      decodedJson,
+      mensaje: data.mensaje
     };
-  } catch (err: any) {
-    return { success: false, mensaje: err.message };
   }
+
+  return {
+    success: false,
+    mensaje:
+      data?.mensaje ||
+      callRes.errorMessage ||
+      `No se pudo obtener el archivo (${tipoArchivo}) del documento ${numeroDocumento}`
+  };
 }
 
 /**
@@ -1040,56 +1230,38 @@ export async function getHkaDocumentStatus(
 }> {
   const cfg = configOverride ? { ...(await getHkaConfig()), ...configOverride } : await getHkaConfig();
 
-  const auth = await authenticateHka(cfg);
-  if (!auth.success || !auth.token) {
+  const callRes = await fetchHkaAuthedJson(cfg, '/api/EstadoDocumento', {
+    tipoDocumento,
+    serie: serie ?? '',
+    numeroDocumento: String(numeroDocumento)
+  });
+
+  if (callRes.authFailed) {
     return {
       success: false,
-      codigo: auth.codigo || 401,
-      mensaje: `Fallo de autenticación HKA: ${auth.mensaje}`
+      codigo: callRes.status || 401,
+      mensaje: `Fallo de autenticación HKA: ${callRes.errorMessage}`
     };
   }
 
-  const baseUrl = (cfg.base_url || 'https://demoemision.thefactoryhka.com.ve').replace(/\/+$/, '');
-  const url = `${baseUrl}/api/EstadoDocumento`;
-
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Authorization': `Bearer ${auth.token}`
-      },
-      body: JSON.stringify({
-        tipoDocumento,
-        serie: serie ?? '',
-        numeroDocumento: String(numeroDocumento)
-      })
-    });
-
-    let data: any = null;
-    try {
-      data = await res.json();
-    } catch {
-      data = { raw: await res.text() };
-    }
-
-    const estadoObj = data?.estado || data?.resultado || null;
-    return {
-      success: res.ok && (data?.codigo === '200' || data?.codigo === 200),
-      codigo: data?.codigo || res.status,
-      mensaje: data?.mensaje || (res.ok ? 'Consulta exitosa' : 'Error en consulta'),
-      estatus: estadoObj?.estadoDocumento || estadoObj?.estatus || estadoObj?.status,
-      estado: estadoObj,
-      resultado: estadoObj || data
-    };
-  } catch (err: any) {
+  if (!callRes.ok && !callRes.data) {
     return {
       success: false,
-      codigo: 500,
-      mensaje: `Error al consultar estatus en HKA: ${err.message}`
+      codigo: callRes.status || 500,
+      mensaje: `Error al consultar estatus en HKA: ${callRes.errorMessage}`
     };
   }
+
+  const data = callRes.data;
+  const estadoObj = data?.estado || data?.resultado || null;
+  return {
+    success: callRes.ok && (data?.codigo === '200' || data?.codigo === 200),
+    codigo: data?.codigo || callRes.status,
+    mensaje: data?.mensaje || (callRes.ok ? 'Consulta exitosa' : callRes.errorMessage || 'Error en consulta'),
+    estatus: estadoObj?.estadoDocumento || estadoObj?.estatus || estadoObj?.status,
+    estado: estadoObj,
+    resultado: estadoObj || data
+  };
 }
 
 export interface HkaAssignmentItem {
@@ -1189,7 +1361,7 @@ export async function listHkaAssignments(
         })
       });
 
-      const data = await res.json().catch(() => null);
+      const { data, rawText } = await readResponseSafe(res);
       const hkaCode = String(data?.codigo ?? '').trim();
       const msg = String(data?.mensaje ?? '').trim();
       const msgLower = msg.toLowerCase();
@@ -1240,7 +1412,7 @@ export async function listHkaAssignments(
         return {
           ok: false,
           items: collected,
-          msg: msg || `Error HKA (código ${hkaCode || res.status}) en ListadoAsignaciones`
+          msg: msg || formatHttpFailureDetail(res.status, res.statusText, data, rawText)
         };
       }
 
