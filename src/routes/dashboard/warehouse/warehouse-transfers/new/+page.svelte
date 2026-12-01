@@ -148,9 +148,38 @@
   }
 
   function getArticleCostForForm(article: any): number {
-    const costUsd = Number(article?.ult_cos_un || article?.cos_pro_un || 0);
+    const tasa =
+      Number(data.tasaBcv || article?.tasa_bcv || 1) > 1
+        ? Number(data.tasaBcv || article?.tasa_bcv)
+        : 1;
+
+    // 1. Último costo real de compra en USD
+    let costUsd = Number(article?.ultimo_costo_om || 0);
+
+    // 2. Respaldo: costo calculado desde Precio de Venta 1 / (1 + Margen 1 / 100)
+    if (costUsd <= 0) {
+      const precios = Array.isArray(article?.precios) ? article.precios : [];
+      const p1 =
+        precios.find((p: any) => {
+          const id = String(p?.id_precio || "").trim();
+          return id === "01" || id === "1";
+        }) || precios[0];
+
+      const precio = Number(p1?.precio || 0);
+      const margen = Number(p1?.margen || 0);
+      if (precio > 0 && margen > 0) {
+        const pMone = String(p1?.moneda || "USD").trim().toUpperCase();
+        const precioUsd = pMone === "BS" || pMone === "VES" ? precio / tasa : precio;
+        costUsd = precioUsd / (1 + margen / 100);
+      }
+    }
+
+    // 3. Respaldo final de costo sugerido devuelto por el catálogo
+    if (costUsd <= 0) {
+      costUsd = Number(article?.costo_sugerido_usd || 0);
+    }
+
     if (coMone === "BS") {
-      const tasa = Number(data.tasaBcv || 1) > 1 ? Number(data.tasaBcv) : 1;
       return Math.round(costUsd * tasa * 100) / 100;
     }
     return Math.round(costUsd * 100) / 100;
@@ -181,7 +210,16 @@
         }
         selectedItems = selectedItems.map((item) => {
           const found = byCode.get(item.co_art.toUpperCase());
-          return found ? { ...item, disponibilidad: found.disponibilidad || [] } : item;
+          if (!found) return item;
+          const nextCost =
+            Number(item.cost_unit || 0) > 0
+              ? item.cost_unit
+              : getArticleCostForForm(found);
+          return {
+            ...item,
+            cost_unit: nextCost,
+            disponibilidad: found.disponibilidad || [],
+          };
         });
       }
     } catch {}
