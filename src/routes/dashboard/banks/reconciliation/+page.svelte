@@ -143,8 +143,8 @@
 
       if (checked) {
         countConc++;
-        netConcDelta += efecto;
         if (!m.saldo_ini) {
+          netConcDelta += efecto;
           ingConc += h;
           egrConc += d;
           idbConc += idbVal;
