@@ -5,6 +5,7 @@
 import type { RequestHandler } from './$types';
 import { AgentClient } from '$lib/server/agent';
 import { supabaseAdmin } from '$lib/server/supabase';
+import { parseLabelQuantities, expandArticlesByQuantity } from '$lib/server/labels';
 
 export const GET: RequestHandler = async ({ url, locals }) => {
   const profile = (locals as any).profile;
@@ -92,11 +93,14 @@ export const GET: RequestHandler = async ({ url, locals }) => {
       articles = Array.isArray(rawItems) ? rawItems : [];
     }
 
-    // ── 3. Generate HTML ───────────────────────────────────────────────────
+    // ── 3. Expand quantities & Generate HTML ──────────────────────────────────
+    const qtyMap = parseLabelQuantities(url.searchParams.get('qtys'));
+    const expandedArticles = expandArticlesByQuantity(articles, qtyMap);
+
     const companyName = dbBranch.name || 'Galpe';
     const companyLogo: string = dbBranch.logo_url || '';
 
-    const html = buildHtml(articles, companyName, companyLogo);
+    const html = buildHtml(expandedArticles, companyName, companyLogo);
     return new Response(html, {
       headers: { 'Content-Type': 'text/html; charset=utf-8' }
     });

@@ -57,9 +57,69 @@
 
   let searchTerm = $state($page.url.searchParams.get("search") || "");
 
-  // ── ARTICLE SELECTION ──────────────────────────────────────────────────────
+  // ── ARTICLE SELECTION & LABEL QUANTITIES ───────────────────────────────────
+  const MIN_LABEL_QTY = 1;
+  const MAX_LABEL_QTY = 50;
+
   let selectedCodes = $state(new Set<string>());
+  let labelQuantities = $state<Record<string, number>>({});
   let selectedPrintFormat = $state("standard");
+
+  function clampLabelQty(raw: unknown): number {
+    const n = Math.floor(Number(raw));
+    if (!Number.isFinite(n) || n < MIN_LABEL_QTY) return MIN_LABEL_QTY;
+    if (n > MAX_LABEL_QTY) return MAX_LABEL_QTY;
+    return n;
+  }
+
+  function getLabelQty(code: string): number {
+    return clampLabelQty(labelQuantities[code] ?? MIN_LABEL_QTY);
+  }
+
+  function setLabelQty(code: string, rawVal: unknown, autoSelect = true) {
+    const qty = clampLabelQty(rawVal);
+    labelQuantities = { ...labelQuantities, [code]: qty };
+    if (autoSelect && qty > MIN_LABEL_QTY && !selectedCodes.has(code)) {
+      const next = new Set(selectedCodes);
+      next.add(code);
+      selectedCodes = next;
+    }
+  }
+
+  function handleQtyInput(code: string, e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const raw = input.value.trim();
+    if (raw === "") return;
+    const parsed = Math.floor(Number(raw));
+    if (!Number.isFinite(parsed) || parsed < MIN_LABEL_QTY) {
+      setLabelQty(code, MIN_LABEL_QTY);
+      input.value = String(MIN_LABEL_QTY);
+      return;
+    }
+    if (parsed > MAX_LABEL_QTY) {
+      setLabelQty(code, MAX_LABEL_QTY);
+      input.value = String(MAX_LABEL_QTY);
+      return;
+    }
+    setLabelQty(code, parsed);
+    if (String(parsed) !== raw) {
+      input.value = String(parsed);
+    }
+  }
+
+  function handleQtyBlur(code: string, e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    setLabelQty(code, input.value);
+    input.value = String(getLabelQty(code));
+  }
+
+  const totalSelectedLabels = $derived.by(() => {
+    let total = 0;
+    for (const code of selectedCodes) {
+      total += getLabelQty(code);
+    }
+    return total;
+  });
 
   const visibleArticles = $derived(
     (data.articles || []).filter(
@@ -467,6 +527,16 @@
     if (selectedCodes.size > 0) {
       // Print only selected articles — pass codes directly, skip filters
       url.searchParams.set("co_arts", Array.from(selectedCodes).join(","));
+      const qtyPayload: Record<string, number> = {};
+      let hasCustomQty = false;
+      for (const code of selectedCodes) {
+        const qty = getLabelQty(code);
+        qtyPayload[code] = qty;
+        if (qty > MIN_LABEL_QTY) hasCustomQty = true;
+      }
+      if (hasCustomQty) {
+        url.searchParams.set("qtys", JSON.stringify(qtyPayload));
+      }
     } else {
       // No selection → print ALL matching the current filters (up to 500)
       if (searchTerm) url.searchParams.set("search", searchTerm);
@@ -512,7 +582,7 @@
         onclick={() => handlePrintLabels(selectedPrintFormat)}
         class="h-11 px-6 bg-brand-600 hover:bg-brand-500 border border-brand-500/30 text-white rounded-xl font-bold transition-all active:scale-95 flex items-center gap-2.5 shadow-lg shadow-brand-600/25 group"
         title={selectedCodes.size > 0
-          ? `Imprimir ${selectedCodes.size} etiqueta(s) seleccionada(s)`
+          ? `Imprimir ${totalSelectedLabels} etiqueta(s) de ${selectedCodes.size} artículo(s) seleccionado(s)`
           : "Imprimir todas las etiquetas filtradas (hasta 500)"}
       >
         <Printer
@@ -523,7 +593,7 @@
         {#if selectedCodes.size > 0}
           <span
             class="bg-white/20 text-white text-xs font-black px-2 py-0.5 rounded-full"
-            >{selectedCodes.size}</span
+            >{totalSelectedLabels}</span
           >
         {/if}
       </button>
@@ -735,11 +805,14 @@
         </button>
         {#if selectedCodes.size > 0}
           <span class="text-sm text-brand-400 font-bold"
-            >{selectedCodes.size} artículo(s) seleccionado(s)</span
+            >{selectedCodes.size} artículo(s) · {totalSelectedLabels} etiqueta(s)</span
           >
           <button
-            onclick={() => (selectedCodes = new Set())}
-            class="text-xs text-text-muted hover:text-red-400 transition-colors flex items-center gap-1"
+            onclick={() => {
+              selectedCodes = new Set();
+              labelQuantities = {};
+            }}
+            class="text-xs text-text-muted hover:text-red-400 transition-colors flex items-center gap-1 cursor-pointer"
           >
             <X size={12} /> Limpiar
           </button>
@@ -758,6 +831,7 @@
       {#each visibleArticles as article}
         {@const artCode = article.co_art || article.codigo || article.id || ""}
         {@const isSelected = selectedCodes.has(artCode)}
+        {@const labelQty = getLabelQty(artCode)}
         {@const currentWh = getCardWarehouse(artCode, article)}
         {@const locs = getCardLocations(artCode, article)}
         {@const isModified = hasCardChanges(artCode, article)}
@@ -807,6 +881,65 @@
             {:else}
               <div class="h-2 font-mono"></div>
             {/if}
+
+            <!-- Cantidad de Etiquetas QR a imprimir (1-50) -->
+            <div
+              class={`mt-1 mb-2.5 px-3 py-2 rounded-2xl border flex items-center justify-between gap-2 transition-colors ${
+                isSelected || labelQty > 1
+                  ? "bg-brand-500/10 border-brand-500/40"
+                  : "bg-surface-base/40 border-white/5"
+              }`}
+            >
+              <div class="flex flex-col leading-tight">
+                <span class="text-[10px] uppercase font-black tracking-widest text-text-muted">
+                  Etiquetas (QR)
+                </span>
+                <span class="text-[10px] text-text-muted/70">Mín 1 · Máx 50</span>
+              </div>
+
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  onclick={() => setLabelQty(artCode, labelQty - 1, false)}
+                  disabled={labelQty <= MIN_LABEL_QTY}
+                  class="h-8 w-8 rounded-lg bg-surface-soft hover:bg-surface-strong border border-border-subtle flex items-center justify-center text-text-base transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed active:scale-95"
+                  title="Disminuir cantidad de etiquetas"
+                  aria-label="Disminuir cantidad de etiquetas"
+                >
+                  <Minus size={14} />
+                </button>
+                <input
+                  type="number"
+                  min={MIN_LABEL_QTY}
+                  max={MAX_LABEL_QTY}
+                  step="1"
+                  value={labelQty}
+                  onkeydown={(e) => {
+                    if (["-", "+", "e", "E", ".", ","].includes(e.key)) {
+                      e.preventDefault();
+                    }
+                  }}
+                  oninput={(e) => handleQtyInput(artCode, e)}
+                  onblur={(e) => handleQtyBlur(artCode, e)}
+                  aria-label={`Cantidad de etiquetas para ${artCode}`}
+                  class={`w-12 h-8 text-center rounded-lg border text-xs font-black font-mono outline-none transition-colors bg-surface-base [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                    isSelected || labelQty > 1
+                      ? "border-brand-500/50 text-brand-400 focus:border-brand-400"
+                      : "border-border-subtle text-text-base focus:border-brand-500"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onclick={() => setLabelQty(artCode, labelQty + 1, true)}
+                  disabled={labelQty >= MAX_LABEL_QTY}
+                  class="h-8 w-8 rounded-lg bg-surface-soft hover:bg-surface-strong border border-border-subtle flex items-center justify-center text-text-base transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed active:scale-95"
+                  title="Aumentar cantidad de etiquetas"
+                  aria-label="Aumentar cantidad de etiquetas"
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+            </div>
 
             <div class="flex flex-col gap-2.5 mt-2 mb-2">
               <!-- 1. Almacén Combobox -->

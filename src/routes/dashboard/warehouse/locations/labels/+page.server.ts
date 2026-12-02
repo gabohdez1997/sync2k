@@ -1,6 +1,7 @@
 // src/routes/dashboard/articles/labels/+page.server.ts
 import { protectLoad } from '$lib/server/permissions';
 import { AgentClient } from '$lib/server/agent';
+import { parseLabelQuantities, expandArticlesByQuantity } from '$lib/server/labels';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = protectLoad('inv_articles', async ({ url, locals, fetch }) => {
@@ -95,8 +96,11 @@ export const load: PageServerLoad = protectLoad('inv_articles', async ({ url, lo
 			articles = Array.isArray(rawItems) ? rawItems : [];
 		}
 
+		const qtyMap = parseLabelQuantities(url.searchParams.get('qtys'));
+		const expandedArticles = expandArticlesByQuantity(articles, qtyMap);
+
 		return {
-			articles,
+			articles: expandedArticles,
 			companyName: 'GalpeApp',
 			companyLogo: '' // Se maneja en el layout global o por settings si se requiere
 		};
