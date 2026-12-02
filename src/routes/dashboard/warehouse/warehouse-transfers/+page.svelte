@@ -24,6 +24,7 @@
     Box,
     FileText,
     Loader2,
+    Printer,
     X,
   } from "lucide-svelte";
 
@@ -39,6 +40,21 @@
 
   let confirmModalOpen = $state(false);
   let transferToConfirm = $state<any>(null);
+  let confirmDetailLoading = $state(false);
+  let confirmItems = $state<
+    Array<{
+      reng_num: number;
+      co_art: string;
+      art_des: string;
+      co_uni: string;
+      des_uni: string;
+      total_art: number;
+      cost_unit: number;
+      checked: boolean;
+      confirm_qty: number;
+    }>
+  >([]);
+  let confirmUnselectedAction = $state<"keep_pending" | "return_origin">("keep_pending");
   let confirmAlmDest = $state("");
   let confirmPassword = $state("");
   let isConfirming = $state(false);
@@ -164,7 +180,72 @@
     }
   }
 
-  function promptConfirm(item: any) {
+  function openPrintReport(trasNum: string) {
+    if (!trasNum) return;
+    window.open(
+      `/dashboard/warehouse/warehouse-transfers/${encodeURIComponent(trasNum)}/print?branch_id=${encodeURIComponent(selectedBranch)}`,
+      "_blank",
+    );
+  }
+
+  let selectedConfirmItems = $derived(
+    confirmItems.filter((it) => it.checked && Number(it.confirm_qty || 0) > 0),
+  );
+  let allConfirmChecked = $derived(
+    confirmItems.length > 0 && confirmItems.every((it) => it.checked),
+  );
+  let hasConfirmRemainder = $derived(
+    confirmItems.some(
+      (it) =>
+        !it.checked ||
+        Number(it.confirm_qty || 0) + 0.00001 < Number(it.total_art || 0),
+    ),
+  );
+
+  function mapConfirmRenglones(renglones: any[]) {
+    return (Array.isArray(renglones) ? renglones : []).map((r: any, idx: number) => {
+      const qty = Math.abs(Number(r?.total_art || 0));
+      return {
+        reng_num: Number(r?.reng_num || idx + 1),
+        co_art: String(r?.co_art || "").trim(),
+        art_des: String(r?.art_des || r?.co_art || "").trim(),
+        co_uni: String(r?.co_uni || "UND").trim(),
+        des_uni: String(r?.des_uni || r?.co_uni || "UND").trim(),
+        total_art: qty,
+        cost_unit: Number(r?.cost_unit || 0),
+        checked: true,
+        confirm_qty: qty,
+      };
+    });
+  }
+
+  function toggleAllConfirmItems(checked: boolean) {
+    confirmItems = confirmItems.map((it) => ({
+      ...it,
+      checked,
+      confirm_qty: checked
+        ? Number(it.confirm_qty || 0) > 0
+          ? Math.min(Number(it.confirm_qty), it.total_art)
+          : it.total_art
+        : it.confirm_qty,
+    }));
+  }
+
+  function updateConfirmItemQty(rengNum: number) {
+    confirmItems = confirmItems.map((it) => {
+      if (it.reng_num !== rengNum) return it;
+      const parsed = Number(it.confirm_qty);
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        return { ...it, checked: false, confirm_qty: it.total_art };
+      }
+      return {
+        ...it,
+        confirm_qty: Math.min(parsed, it.total_art),
+      };
+    });
+  }
+
+  async function promptConfirm(item: any) {
     transferToConfirm = item;
     const origCode = String(item?.alm_orig || "").trim().toUpperCase();
     const existingDest = String(item?.alm_dest || "").trim();
@@ -175,7 +256,40 @@
       ? existingDest
       : (firstValid?.co_alma || "");
     confirmPassword = "";
+    confirmUnselectedAction = "keep_pending";
+    confirmItems = [];
     confirmModalOpen = true;
+
+    if (Array.isArray(item?.renglones) && item.renglones.length > 0) {
+      confirmItems = mapConfirmRenglones(item.renglones);
+      confirmDetailLoading = false;
+      return;
+    }
+
+    confirmDetailLoading = true;
+    try {
+      const fd = new FormData();
+      fd.set("branch_id", selectedBranch);
+      fd.set("tras_num", item.tras_num);
+
+      const response = await fetch("?/getDetail", {
+        method: "POST",
+        body: fd,
+      });
+      const result: any = deserialize(await response.text());
+      if (result.type === "success" && result.data?.detail) {
+        transferToConfirm = result.data.detail;
+        confirmItems = mapConfirmRenglones(result.data.detail.renglones);
+      } else {
+        toast.error(result.data?.message || "No se pudo cargar el detalle del traslado.");
+        confirmModalOpen = false;
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Error consultando los artículos del traslado.");
+      confirmModalOpen = false;
+    } finally {
+      confirmDetailLoading = false;
+    }
   }
 
   function promptReverse(item: any) {
@@ -451,6 +565,15 @@
                       <Eye size={18} />
                     </button>
 
+                    <button
+                      type="button"
+                      onclick={() => openPrintReport(item.tras_num)}
+                      class="p-2 rounded-xl bg-surface-soft hover:bg-brand-500/10 text-text-muted hover:text-brand-500 border border-border-subtle transition-all cursor-pointer"
+                      title="Imprimir / PDF Reporte"
+                    >
+                      <Printer size={18} />
+                    </button>
+
                     {#if canAuthorizeRow(item)}
                       <button
                         type="button"
@@ -659,8 +782,17 @@
             </table>
           </div>
 
-          {#if canAuthorizeRow(selectedDetail)}
-            <div class="flex justify-end pt-2">
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <button
+              type="button"
+              onclick={() => openPrintReport(selectedDetail.tras_num)}
+              class="h-12 px-5 rounded-2xl bg-surface-soft hover:bg-brand-500/10 text-text-base hover:text-brand-500 border border-border-subtle font-black text-xs uppercase flex items-center gap-2 cursor-pointer transition-all"
+            >
+              <Printer size={16} />
+              Imprimir / PDF
+            </button>
+
+            {#if canAuthorizeRow(selectedDetail)}
               <button
                 type="button"
                 onclick={() => {
@@ -673,9 +805,7 @@
                 <CheckCircle size={16} />
                 Autorizar y Confirmar
               </button>
-            </div>
-          {:else if canReverseRow(selectedDetail)}
-            <div class="flex justify-end pt-2">
+            {:else if canReverseRow(selectedDetail)}
               <button
                 type="button"
                 onclick={() => {
@@ -688,8 +818,8 @@
                 <RotateCcw size={16} />
                 Reversar Confirmación
               </button>
-            </div>
-          {/if}
+            {/if}
+          </div>
         {/if}
       </div>
     </div>
@@ -707,14 +837,14 @@
       onkeydown={(e) => e.key === "Escape" && !isConfirming && (confirmModalOpen = false)}
     ></div>
 
-    <div class="bg-surface-raised w-full max-w-md rounded-[32px] border border-emerald-500/30 shadow-2xl relative z-10 p-6 md:p-8 space-y-6 text-text-base">
+    <div class="bg-surface-raised w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-[32px] border border-emerald-500/30 shadow-2xl relative z-10 p-6 md:p-8 space-y-5 text-text-base">
       <div class="text-center space-y-2">
         <div class="h-14 w-14 rounded-2xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center mx-auto">
           <CheckCircle size={28} />
         </div>
         <h3 class="text-xl font-black">Autorizar Traslado {transferToConfirm.tras_num}</h3>
         <p class="text-xs text-text-muted leading-relaxed">
-          Se descargará la mercancía del almacén temporal (<strong class="text-text-base">{transferToConfirm.des_tmp || "TEMPORAL"} ({transferToConfirm.alm_tmp || "999"})</strong>) hacia el almacén destino seleccionado:
+          Seleccione los artículos y cantidades a ingresar desde <strong class="text-text-base">{transferToConfirm.des_tmp || "TEMPORAL"} ({transferToConfirm.alm_tmp || "999"})</strong> hacia el almacén destino:
         </p>
       </div>
 
@@ -729,6 +859,7 @@
               toast.success((result.data as any)?.message || "Traslado autorizado.");
               confirmModalOpen = false;
               transferToConfirm = null;
+              confirmItems = [];
               confirmPassword = "";
               await invalidateAll();
             } else if (result.type === "failure") {
@@ -742,6 +873,18 @@
       >
         <input type="hidden" name="branch_id" value={selectedBranch} />
         <input type="hidden" name="tras_num" value={transferToConfirm.tras_num} />
+        <input
+          type="hidden"
+          name="selected_items"
+          value={JSON.stringify(
+            selectedConfirmItems.map((it) => ({
+              reng_num: it.reng_num,
+              co_art: it.co_art,
+              confirm_qty: Math.min(Number(it.confirm_qty || 0), it.total_art),
+            })),
+          )}
+        />
+        <input type="hidden" name="unselected_action" value={confirmUnselectedAction} />
 
         <div class="space-y-1.5 text-left">
           <label for="confirm-alm-dest" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1">
@@ -761,6 +904,126 @@
             {/each}
           </select>
         </div>
+
+        <!-- SELECCIÓN DE ARTÍCULOS -->
+        <div class="space-y-2 text-left">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">
+              Artículos a Confirmar ({selectedConfirmItems.length} de {confirmItems.length})
+            </span>
+            {#if confirmItems.length > 0 && !confirmDetailLoading}
+              <label class="inline-flex items-center gap-2 text-[11px] font-bold text-text-base cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={allConfirmChecked}
+                  onchange={(e) => toggleAllConfirmItems((e.currentTarget as HTMLInputElement).checked)}
+                  class="h-4 w-4 rounded accent-emerald-500 cursor-pointer"
+                />
+                Seleccionar todos
+              </label>
+            {/if}
+          </div>
+
+          {#if confirmDetailLoading}
+            <div class="py-8 border border-border-subtle rounded-2xl bg-surface-base/50 text-center space-y-2">
+              <Loader2 size={24} class="animate-spin text-emerald-500 mx-auto" />
+              <p class="text-xs font-bold text-text-muted">Cargando artículos del traslado...</p>
+            </div>
+          {:else if confirmItems.length === 0}
+            <div class="py-6 border border-border-subtle rounded-2xl bg-surface-base/50 text-center text-xs font-bold text-text-muted">
+              No se encontraron artículos en este traslado.
+            </div>
+          {:else}
+            <div class="border border-border-subtle rounded-2xl overflow-hidden max-h-56 overflow-y-auto bg-surface-base/50">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-surface-soft border-b border-border-subtle text-text-muted font-bold text-[10px] uppercase tracking-wider">
+                    <th class="p-2.5 w-9 text-center">Sel.</th>
+                    <th class="p-2.5">Código</th>
+                    <th class="p-2.5">Artículo</th>
+                    <th class="p-2.5 text-right">Enviado</th>
+                    <th class="p-2.5 text-right w-28">Confirmar</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle/50 font-semibold text-[11px]">
+                  {#each confirmItems as row}
+                    <tr class="hover:bg-surface-soft/40 {!row.checked ? 'opacity-50' : ''}">
+                      <td class="p-2.5 text-center">
+                        <input
+                          type="checkbox"
+                          bind:checked={row.checked}
+                          class="h-4 w-4 rounded accent-emerald-500 cursor-pointer"
+                        />
+                      </td>
+                      <td class="p-2.5 font-mono text-brand-500 font-bold whitespace-nowrap">{row.co_art}</td>
+                      <td class="p-2.5 text-text-base">{row.art_des}</td>
+                      <td class="p-2.5 text-right font-mono whitespace-nowrap text-text-muted">
+                        {formatNumber(row.total_art)} <span class="text-[10px] uppercase">{row.des_uni || row.co_uni}</span>
+                      </td>
+                      <td class="p-2.5 text-right">
+                        <input
+                          type="number"
+                          min="0.0001"
+                          max={row.total_art}
+                          step="any"
+                          disabled={!row.checked}
+                          bind:value={row.confirm_qty}
+                          onchange={() => updateConfirmItemQty(row.reng_num)}
+                          class="w-24 h-8 px-2 rounded-lg bg-surface-base border border-border-bold text-right font-mono font-bold text-xs text-text-base focus:outline-none focus:border-emerald-500 disabled:opacity-40"
+                        />
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {/if}
+        </div>
+
+        {#if hasConfirmRemainder && selectedConfirmItems.length > 0}
+          <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2 text-left">
+            <span class="text-[10px] font-black uppercase tracking-widest text-amber-400 block">
+              Acción para el remanente no seleccionado
+            </span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <label
+                class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all {confirmUnselectedAction === 'keep_pending'
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-text-base'
+                  : 'bg-surface-base/60 border-border-subtle text-text-muted'}"
+              >
+                <input
+                  type="radio"
+                  name="unselected_action_choice"
+                  value="keep_pending"
+                  bind:group={confirmUnselectedAction}
+                  class="mt-0.5 accent-emerald-500 cursor-pointer"
+                />
+                <div>
+                  <span class="font-black block text-[11px]">Dejar remanente en tránsito</span>
+                  <span class="text-[10px] opacity-80">Crea un nuevo traslado pendiente con lo restante.</span>
+                </div>
+              </label>
+
+              <label
+                class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all {confirmUnselectedAction === 'return_origin'
+                  ? 'bg-amber-500/15 border-amber-500/40 text-text-base'
+                  : 'bg-surface-base/60 border-border-subtle text-text-muted'}"
+              >
+                <input
+                  type="radio"
+                  name="unselected_action_choice"
+                  value="return_origin"
+                  bind:group={confirmUnselectedAction}
+                  class="mt-0.5 accent-amber-500 cursor-pointer"
+                />
+                <div>
+                  <span class="font-black block text-[11px]">Devolver al almacén origen</span>
+                  <span class="text-[10px] opacity-80">Retorna lo restante a {transferToConfirm.des_orig || transferToConfirm.alm_orig}.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+        {/if}
 
         <div class="space-y-1.5 text-left">
           <label for="confirm-tras-pass" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1">
@@ -791,14 +1054,14 @@
           </button>
           <button
             type="submit"
-            disabled={isConfirming || !confirmAlmDest || !confirmPassword}
+            disabled={isConfirming || confirmDetailLoading || !confirmAlmDest || !confirmPassword || selectedConfirmItems.length === 0}
             class="flex-1 h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {#if isConfirming}
               <Loader2 size={16} class="animate-spin" />
               Autorizando...
             {:else}
-              Autorizar
+              Autorizar ({selectedConfirmItems.length})
             {/if}
           </button>
         </div>

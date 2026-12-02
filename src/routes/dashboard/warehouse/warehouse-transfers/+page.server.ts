@@ -203,6 +203,9 @@ export const actions: Actions = {
 		const trasNum = String(formData.get('tras_num') || '').trim();
 		const almDest = String(formData.get('alm_dest') || '').trim();
 		const password = String(formData.get('password') || '');
+		const rawSelectedItems = formData.get('selected_items');
+		const rawUnselectedAction = String(formData.get('unselected_action') || 'keep_pending').trim().toLowerCase();
+		const unselectedAction = rawUnselectedAction === 'return_origin' ? 'return_origin' : 'keep_pending';
 
 		if (!trasNum) return fail(400, { message: 'Número de traslado requerido.' });
 		if (!almDest) {
@@ -210,6 +213,28 @@ export const actions: Actions = {
 		}
 		if (!password) {
 			return fail(400, { message: 'La contraseña es requerida para autorizar el traslado.' });
+		}
+
+		let parsedItems: Array<{ reng_num: number; co_art: string; confirm_qty: number }> | undefined;
+		if (rawSelectedItems !== null && String(rawSelectedItems).trim() !== '') {
+			try {
+				const rawArr = JSON.parse(String(rawSelectedItems));
+				if (!Array.isArray(rawArr)) {
+					return fail(400, { message: 'Formato inválido en la selección de artículos.' });
+				}
+				parsedItems = rawArr
+					.map((it: any) => ({
+						reng_num: parseInt(String(it?.reng_num ?? ''), 10),
+						co_art: String(it?.co_art || '').trim(),
+						confirm_qty: Number(it?.confirm_qty ?? it?.total_art ?? 0)
+					}))
+					.filter((it) => Number.isInteger(it.reng_num) && it.reng_num > 0 && Number.isFinite(it.confirm_qty) && it.confirm_qty > 0);
+				if (parsedItems.length === 0) {
+					return fail(400, { message: 'Debe seleccionar al menos un artículo con cantidad mayor a cero para confirmar.' });
+				}
+			} catch {
+				return fail(400, { message: 'No se pudo interpretar la selección de artículos a confirmar.' });
+			}
 		}
 
 		const email = (locals as any).session?.user?.email;
@@ -238,15 +263,21 @@ export const actions: Actions = {
 				fetch
 			);
 
+			const payload: Record<string, any> = {
+				branch_id: branch.id,
+				alm_dest: almDest,
+				profit_user: profile?.profit_user || 'PROFIT',
+				unselected_action: unselectedAction
+			};
+			if (parsedItems) {
+				payload.items = parsedItems;
+			}
+
 			const res = (await agentClient.request<any>(
 				`/traslados-almacen/${encodeURIComponent(trasNum)}/confirmar`,
 				{
 					method: 'POST',
-					body: JSON.stringify({
-						branch_id: branch.id,
-						alm_dest: almDest,
-						profit_user: profile?.profit_user || 'PROFIT'
-					})
+					body: JSON.stringify(payload)
 				}
 			)) as any;
 
@@ -263,7 +294,16 @@ export const actions: Actions = {
 					record_id: trasNum,
 					branch_id: branch.id,
 					old_data: { tras_num: trasNum, confirma: false },
-					new_data: { tras_num: trasNum, alm_dest: almDest, confirma: true, action_type: 'AUTHORIZE' },
+					new_data: {
+						tras_num: trasNum,
+						alm_dest: almDest,
+						confirma: true,
+						action_type: 'AUTHORIZE',
+						confirmed_count: res?.confirmed_count ?? null,
+						remaining_count: res?.remaining_count ?? 0,
+						remainder_tras_num: res?.remainder_tras_num ?? null,
+						unselected_action: res?.unselected_action ?? null
+					},
 					source: 'cloud'
 				});
 			} catch (auditErr) {
@@ -272,7 +312,8 @@ export const actions: Actions = {
 
 			return {
 				success: true,
-				message: res?.message || `Traslado ${trasNum} autorizado exitosamente.`
+				message: res?.message || `Traslado ${trasNum} autorizado exitosamente.`,
+				remainder_tras_num: res?.remainder_tras_num || null
 			};
 		} catch (err: any) {
 			return fail(500, { message: err?.message || `Error al autorizar el traslado ${trasNum}.` });
