@@ -101,6 +101,8 @@
         { id: "inv_adjustments", label: "Ajustes de Inventario", hasVoid: true, hasOthers: true },
         { id: "inv_receipts", label: "Notas de Recepción", hasVoid: true, hasOthers: true },
         { id: "inv_dispatches", label: "Despachos", hasVoid: true, hasOthers: true },
+        { id: "inv_physical_count", label: "Toma Física (Conteo)" },
+        { id: "inv_physical_admin", label: "Toma Física (Admin. y Reportes)", hasOthers: true, hasAuthorize: true },
       ],
     },
     {

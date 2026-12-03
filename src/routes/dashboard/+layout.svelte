@@ -23,6 +23,7 @@
     Cpu,
     FileText,
     FileSpreadsheet,
+    ClipboardCheck,
     ClipboardList,
     Receipt,
     Wallet,
@@ -243,6 +244,18 @@
           label: "Despachos",
           href: "/dashboard/warehouse/dispatches",
           icon: Truck,
+        },
+        {
+          id: "inv_physical_count",
+          label: "Toma Física (Conteo)",
+          href: "/dashboard/warehouse/physical-inventory",
+          icon: ClipboardCheck,
+        },
+        {
+          id: "inv_physical_admin",
+          label: "Toma Física (Admin.)",
+          href: "/dashboard/warehouse/physical-inventory/admin",
+          icon: ClipboardList,
         },
       ],
     },
@@ -538,9 +551,14 @@
   }
 
   function getEffectiveHref(item: any) {
-    const isAdmin = profile?.roles?.some((r: any) => 
-      (typeof r === "string" && (r.toLowerCase().includes("admin") || r.toLowerCase().includes("administrador"))) || 
-      (typeof r === "object" && (r.name?.toLowerCase().includes("admin") || r.name?.toLowerCase().includes("administrador")))
+    const isAdmin = profile?.roles?.some(
+      (r: any) =>
+        (typeof r === "string" &&
+          (r.toLowerCase().includes("admin") ||
+            r.toLowerCase().includes("administrador"))) ||
+        (typeof r === "object" &&
+          (r.name?.toLowerCase().includes("admin") ||
+            r.name?.toLowerCase().includes("administrador"))),
     );
     const perms = profile?.permissions?.[item.id];
     if (isAdmin && (!perms || perms.read !== false)) return item.href;
@@ -549,17 +567,17 @@
       // Si el usuario no tiene permiso de crear y el módulo tiene historial, cargar historial por defecto
       if (!perms.create) {
         const historyModules = [
-          'sales_quotes',
-          'sales_orders',
-          'cash_billing',
-          'cash_payments',
-          'inv_receipts',
-          'inv_dispatches',
-          'pur_orders',
-          'pur_invoices',
-          'pur_documents',
-          'pur_payments',
-          'bank_movements'
+          "sales_quotes",
+          "sales_orders",
+          "cash_billing",
+          "cash_payments",
+          "inv_receipts",
+          "inv_dispatches",
+          "pur_orders",
+          "pur_invoices",
+          "pur_documents",
+          "pur_payments",
+          "bank_movements",
         ];
         if (historyModules.includes(item.id)) {
           return `${item.href}/history`;
@@ -641,14 +659,16 @@
   class="h-svh bg-surface-base flex flex-col md:flex-row font-sans text-text-base transition-colors duration-500 overflow-hidden"
 >
   <!-- ── Mobile Top Bar ───────────────────────────────────── -->
-  <div class="md:hidden h-16 flex items-center justify-between px-4 glass sticky top-0 z-50">
+  <div
+    class="md:hidden h-16 flex items-center justify-between px-4 glass sticky top-0 z-50"
+  >
     <div class="flex items-center font-black text-2xl tracking-tighter">
-      <span class="text-brand-500"
-        >{data.systemSettings?.app_name?.slice(0, 5) ?? "Galpe"}</span
-      >
-      <span class="text-text-base"
-        >{data.systemSettings?.app_name?.slice(5) ?? "App"}</span
-      >
+      <span class="text-brand-500">
+        {data.systemSettings?.app_name?.slice(0, 5) ?? "Galpe"}
+      </span>
+      <span class="text-text-base">
+        {data.systemSettings?.app_name?.slice(5) ?? "App"}
+      </span>
     </div>
 
     <div class="flex items-center gap-2">
@@ -658,9 +678,15 @@
           class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-soft/80 border border-border-subtle text-xs font-bold text-text-base select-none"
           title="Tasa BCV Oficial: {formatTasa(currentTasa)} Bs/$"
         >
-          <span class="flex h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span class="text-[9px] font-black uppercase text-brand-500">BCV</span>
-          <span class="font-mono text-xs font-bold">{formatTasa(currentTasa)}</span>
+          <span
+            class="flex h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"
+          ></span>
+          <span class="text-[9px] font-black uppercase text-brand-500">
+            BCV
+          </span>
+          <span class="font-mono text-xs font-bold">
+            {formatTasa(currentTasa)}
+          </span>
         </a>
       {/if}
 
@@ -692,12 +718,12 @@
           ? 'opacity-100'
           : 'opacity-0 w-0 overflow-hidden'}"
       >
-        <span class="text-brand-500"
-          >{data.systemSettings?.app_name?.slice(0, 5) ?? "Galpe"}</span
-        >
-        <span class="text-text-base"
-          >{data.systemSettings?.app_name?.slice(5) ?? "App"}</span
-        >
+        <span class="text-brand-500">
+          {data.systemSettings?.app_name?.slice(0, 5) ?? "Galpe"}
+        </span>
+        <span class="text-text-base">
+          {data.systemSettings?.app_name?.slice(5) ?? "App"}
+        </span>
       </div>
       {#if !sidebarOpen}
         <div
@@ -800,8 +826,9 @@
                 >
                   <span
                     class="text-[10px] uppercase font-bold text-brand-400 tracking-wider p-2"
-                    >{group.label}</span
                   >
+                    {group.label}
+                  </span>
                 </div>
                 <div class="p-1 space-y-0.5">
                   {#each group.subItems ?? [] as sub}
@@ -973,7 +1000,8 @@
         <span class="text-text-base font-semibold">
           {navGroups
             .flatMap((g) => (g.subItems ? [g, ...g.subItems] : [g]))
-            .find((i) => isActive(i.href || ""))?.label ?? "Resumen"}
+            .filter((i) => isActive(i.href || ""))
+            .sort((a, b) => (b.href?.length || 0) - (a.href?.length || 0))[0]?.label ?? "Resumen"}
         </span>
       </div>
       <div class="flex items-center gap-3">
@@ -981,16 +1009,31 @@
           <a
             href="/dashboard/cash/exchange-rate"
             class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-soft/80 border border-border-subtle shadow-xs text-xs font-bold text-text-base hover:border-brand-500/40 hover:bg-surface-soft transition-all select-none group cursor-pointer"
-            title="Tasa BCV Oficial: {formatTasa(currentTasa)} Bs/$ (Clic para ver módulo de tasas)"
+            title="Tasa BCV Oficial: {formatTasa(
+              currentTasa,
+            )} Bs/$ (Clic para ver módulo de tasas)"
           >
-            <span class="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span class="text-[10px] font-black uppercase tracking-wider text-brand-500">BCV</span>
-            <span class="font-mono font-black text-text-base tracking-tight">{formatTasa(currentTasa)}</span>
+            <span class="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
+            ></span>
+            <span
+              class="text-[10px] font-black uppercase tracking-wider text-brand-500"
+            >
+              BCV
+            </span>
+            <span class="font-mono font-black text-text-base tracking-tight">
+              {formatTasa(currentTasa)}
+            </span>
             <span class="text-[10px] text-text-muted font-bold">Bs/$</span>
           </a>
         {:else if isLoadingTasa}
-          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-soft/50 border border-border-subtle text-xs text-text-muted animate-pulse">
-            <span class="text-[10px] font-black uppercase tracking-wider text-brand-500/60">BCV</span>
+          <div
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-soft/50 border border-border-subtle text-xs text-text-muted animate-pulse"
+          >
+            <span
+              class="text-[10px] font-black uppercase tracking-wider text-brand-500/60"
+            >
+              BCV
+            </span>
             <span class="text-xs">...</span>
           </div>
         {/if}
@@ -1048,9 +1091,9 @@
                 !(mobileMenuOpen && activeMobileGroup?.id === group.id)}
             >
               <group.icon size={22} />
-              <span class="text-[10px] font-bold uppercase tracking-tighter"
-                >{group.label}</span
-              >
+              <span class="text-[10px] font-bold uppercase tracking-tighter">
+                {group.label}
+              </span>
               {#if isActive(groupHref)}
                 <div
                   class="absolute -top-1 w-1 h-1 bg-brand-500 rounded-full"
@@ -1065,9 +1108,9 @@
               class:text-text-muted={!isActive(groupHref)}
             >
               <group.icon size={22} />
-              <span class="text-[10px] font-bold uppercase tracking-tighter"
-                >{group.label}</span
-              >
+              <span class="text-[10px] font-bold uppercase tracking-tighter">
+                {group.label}
+              </span>
               {#if isActive(groupHref)}
                 <div
                   class="absolute -top-1 w-1 h-1 bg-brand-500 rounded-full"
@@ -1091,9 +1134,9 @@
         )}
       >
         <User size={22} />
-        <span class="text-[10px] font-bold uppercase tracking-tighter"
-          >Cuenta</span
-        >
+        <span class="text-[10px] font-bold uppercase tracking-tighter">
+          Cuenta
+        </span>
       </button>
     </nav>
     <footer

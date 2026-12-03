@@ -19,6 +19,7 @@
     buttonClass?: string;
     loading?: boolean;
     direction?: "down" | "up";
+    portal?: boolean;
     class?: string;
     id?: string;
     name?: string;
@@ -35,6 +36,7 @@
     buttonClass = "h-14",
     loading = false,
     direction = "down",
+    portal = false,
     class: extraClass = "",
     id = "",
     name = "",
@@ -44,6 +46,8 @@
   let searchTerm = $state("");
   let inputEl: HTMLInputElement | null = $state(null);
   let containerEl: HTMLDivElement | null = $state(null);
+  let dropdownEl: HTMLDivElement | null = $state(null);
+  let portalStyle = $state("");
   let activeIndex = $state(-1);
 
   const safeOptions = $derived(
@@ -79,11 +83,51 @@
         }),
   );
 
+  function updatePortalPosition() {
+    if (!portal || !containerEl || typeof window === "undefined") return;
+    const rect = containerEl.getBoundingClientRect();
+    const width = Math.max(rect.width, 220);
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUp = direction === "up" || (spaceBelow < 280 && spaceAbove > spaceBelow);
+
+    if (openUp) {
+      portalStyle = `position: fixed; left: ${left}px; width: ${width}px; bottom: ${window.innerHeight - rect.top + 8}px; z-index: 9999;`;
+    } else {
+      portalStyle = `position: fixed; left: ${left}px; width: ${width}px; top: ${rect.bottom + 8}px; z-index: 9999;`;
+    }
+  }
+
+  function portalAction(node: HTMLElement) {
+    if (!portal || typeof document === "undefined") return {};
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        if (node.parentNode) node.parentNode.removeChild(node);
+      },
+    };
+  }
+
+  $effect(() => {
+    if (!isOpen || !portal || typeof window === "undefined") return;
+    updatePortalPosition();
+    const onScrollOrResize = () => updatePortalPosition();
+    window.addEventListener("resize", onScrollOrResize);
+    window.addEventListener("scroll", onScrollOrResize, true);
+    return () => {
+      window.removeEventListener("resize", onScrollOrResize);
+      window.removeEventListener("scroll", onScrollOrResize, true);
+    };
+  });
+
   async function open() {
+    if (portal) updatePortalPosition();
     isOpen = true;
     onopen?.();
     activeIndex = filtered.findIndex((o) => o.value === value);
     await tick();
+    if (portal) updatePortalPosition();
     inputEl?.focus();
   }
 
@@ -136,7 +180,12 @@
   }
 
   function handleClickOutside(e: MouseEvent) {
-    if (containerEl && !containerEl.contains(e.target as Node)) {
+    const target = e.target as Node;
+    if (
+      containerEl &&
+      !containerEl.contains(target) &&
+      (!dropdownEl || !dropdownEl.contains(target))
+    ) {
       close();
     }
   }
@@ -188,11 +237,15 @@
     </span>
   </button>
 
-  <!-- Dropdown panel (position: absolute, elevado con z-[200]) -->
+  <!-- Dropdown panel (position: absolute o fixed en body con portal) -->
   {#if isOpen}
     <div
-      class={`absolute z-[200] ${direction === "up" ? "bottom-full mb-2" : "mt-2"} w-full bg-surface-raised border border-border-subtle rounded-2xl shadow-2xl shadow-black/40 overflow-hidden`}
-      style="min-width: 220px;"
+      bind:this={dropdownEl}
+      use:portalAction
+      class={portal
+        ? "fixed z-[9999] bg-surface-raised border border-border-subtle rounded-2xl shadow-2xl shadow-black/40 overflow-hidden"
+        : `absolute z-[200] ${direction === "up" ? "bottom-full mb-2" : "mt-2"} w-full bg-surface-raised border border-border-subtle rounded-2xl shadow-2xl shadow-black/40 overflow-hidden`}
+      style={portal ? portalStyle : "min-width: 220px;"}
     >
       <!-- Search input -->
       <div class="p-2 border-b border-border-subtle relative">
