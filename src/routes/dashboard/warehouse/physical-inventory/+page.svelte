@@ -713,7 +713,7 @@
                           id="count-qty-input"
                           name="qty"
                           type="number"
-                          min={activeRound === 3 ? "0" : "0.0001"}
+                          min={activeRound === 3 ? "0" : allowDec ? "0.0001" : "1"}
                           step={allowDec ? "any" : "1"}
                           bind:value={countQty}
                           required
@@ -934,10 +934,11 @@
                       </td>
                       <td class="px-5 py-3.5 text-right whitespace-nowrap">
                         {#if isEditing}
+                          {@const allowEditDec = articleAllowsDecimals(entry)}
                           <input
                             type="number"
-                            min={activeRound === 3 ? "0" : "0.0001"}
-                            step="any"
+                            min={activeRound === 3 ? "0" : allowEditDec ? "0.0001" : "1"}
+                            step={allowEditDec ? "any" : "1"}
                             bind:value={editQty}
                             class="w-24 h-9 px-2 rounded-xl bg-surface-base border border-brand-500 text-right font-mono font-black text-xs text-text-base"
                           />
