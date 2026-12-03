@@ -6,6 +6,8 @@ import { createServerClient } from '@supabase/ssr';
 import { env as publicEnv } from '$env/dynamic/public';
 import { env as privateEnv } from '$env/dynamic/private';
 import { getUserProfile } from '$lib/server/auth';
+import { isLocalMode } from '$lib/server/local-db';
+import { getSubscriptionBannerForProfile } from '$lib/server/saas';
 import { jwtVerify } from 'jose';
 
 // Rutas que NO requieren sesión activa
@@ -27,37 +29,49 @@ const verifiedTokensCache = new Map<string, VerifiedTokenCache>();
 const TOKEN_CACHE_TTL_MS = 60 * 1000; // 60 segundos de gracia por token
 
 export const handle: Handle = async ({ event, resolve }) => {
-  // ── 1. Cliente Nube (Supabase SSR) ──
-  const supabase = createServerClient(
-    publicEnv.PUBLIC_SUPABASE_URL || '',
-    publicEnv.PUBLIC_SUPABASE_ANON_KEY || '',
-    {
-      global: { fetch: event.fetch },
-      cookies: {
-        getAll:  () => event.cookies.getAll(),
-        setAll: (cookiesToSet) => {
-          const isHttps = event.url.protocol === 'https:';
-          cookiesToSet.forEach(({ name, value, options }) => {
-            event.cookies.set(name, value, { 
-              ...options, 
-              path: '/',
-              secure: isHttps ? (options.secure ?? true) : false 
-            });
-          });
+  const localMode = isLocalMode();
+
+  // ── 1. Cliente Nube (Supabase SSR) o Stub Local ──
+  const supabase = localMode
+    ? ({
+        auth: {
+          getSession: async () => ({ data: { session: null }, error: null }),
+          getUser: async () => ({ data: { user: null }, error: null }),
+          signOut: async () => ({ error: null }),
+        },
+      } as any)
+    : createServerClient(
+        publicEnv.PUBLIC_SUPABASE_URL || '',
+        publicEnv.PUBLIC_SUPABASE_ANON_KEY || '',
+        {
+          global: { fetch: event.fetch },
+          cookies: {
+            getAll: () => event.cookies.getAll(),
+            setAll: (cookiesToSet) => {
+              const isHttps = event.url.protocol === 'https:';
+              cookiesToSet.forEach(({ name, value, options }) => {
+                event.cookies.set(name, value, {
+                  ...options,
+                  path: '/',
+                  secure: isHttps ? (options.secure ?? true) : false,
+                });
+              });
+            },
+          },
         }
-      }
-    }
-  );
+      );
 
   event.locals.supabase = supabase;
   event.locals.session  = null;
   event.locals.profile  = null;
+  event.locals.subscription = null;
 
   // ── 2. Identificación Principal (Online con Caché de Validación) ────
   let authErrorObj = null;
   let session = null;
 
-  try {
+  if (!localMode) {
+    try {
     const resAuth = await supabase.auth.getSession();
     if (resAuth.data.session) {
       const currentSession = resAuth.data.session;
@@ -115,9 +129,10 @@ export const handle: Handle = async ({ event, resolve }) => {
       }
     }
     if (resAuth.error) authErrorObj = resAuth.error;
-  } catch (err: any) {
-    authErrorObj = err;
-    console.warn('[HOOKS] Supabase Auth falló (¿Offline?):', err.message);
+    } catch (err: any) {
+      authErrorObj = err;
+      console.warn('[HOOKS] Supabase Auth falló (¿Offline?):', err.message);
+    }
   }
 
   // Limpieza preventiva de caché si crece demasiado
@@ -196,6 +211,58 @@ export const handle: Handle = async ({ event, resolve }) => {
         });
       }
       redirect(303, '/?error=profile_not_found');
+    }
+
+    const isSubscriptionRoute = path.startsWith('/dashboard/system/subscription');
+    const subscription = await getSubscriptionBannerForProfile(event.locals.profile, {
+      fresh: isSubscriptionRoute
+    }).catch(() => null);
+    event.locals.subscription = subscription;
+
+    if (subscription?.isBlocked) {
+      const isAllowedWhileBlocked =
+        isSubscriptionRoute ||
+        path.startsWith('/auth/') ||
+        path.startsWith('/api/uploads/') ||
+        path === '/api/theme' ||
+        path === '/api/agent/tasa' ||
+        path === '/api/login' ||
+        path.startsWith('/api/integrations/bancaribe/notifications');
+
+      if (!isAllowedWhileBlocked) {
+        const blockMsg = `La suscripción de ${subscription.companyName} se encuentra ${subscription.effectiveStatus === 'suspended' ? 'suspendida' : 'vencida'}. Regulariza el servicio en Mi Suscripción.`;
+
+        if (isApiRequest) {
+          return new Response(
+            JSON.stringify({
+              error: 'subscription_blocked',
+              status: subscription.effectiveStatus,
+              company: subscription.companyName,
+              message: blockMsg
+            }),
+            {
+              status: 403,
+              headers: { 'content-type': 'application/json' }
+            }
+          );
+        }
+
+        const method = event.request.method.toUpperCase();
+        if (method !== 'GET' && method !== 'HEAD') {
+          return new Response(
+            JSON.stringify({
+              error: 'subscription_blocked',
+              status: subscription.effectiveStatus,
+              company: subscription.companyName,
+              message: blockMsg
+            }),
+            {
+              status: 403,
+              headers: { 'content-type': 'application/json' }
+            }
+          );
+        }
+      }
     }
   }
 

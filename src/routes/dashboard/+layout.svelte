@@ -60,6 +60,8 @@
     Percent,
     Landmark,
     Scale,
+    CreditCard,
+    AlertTriangle,
   } from "lucide-svelte";
   import { slide, fade } from "svelte/transition";
   import { onMount } from "svelte";
@@ -68,6 +70,10 @@
 
   let profile = $derived(data.profile);
   let permissions = $derived(profile?.permissions ?? {});
+  let subscriptionBanner = $derived(data.subscriptionBanner ?? null);
+  let isSaasBillingRoute = $derived(
+    $page.url.pathname.startsWith("/dashboard/system/subscription")
+  );
 
   // Tasa BCV Oficial
   let currentTasa = $state<number | null>(data.tasaBcv ?? null);
@@ -483,6 +489,12 @@
           label: "Integraciones",
           href: "/dashboard/system/integrations",
           icon: Blocks,
+        },
+        {
+          id: "saas_subscription",
+          label: "Mi Suscripción",
+          href: "/dashboard/system/subscription",
+          icon: CreditCard,
         },
         {
           id: "sec_audit",
@@ -1070,7 +1082,55 @@
         </div>
       {/if}
       <div class="max-w-7xl mx-auto pb-20 md:pb-0">
-        {@render children?.()}
+        {#if subscriptionBanner && (subscriptionBanner.effectiveStatus === "expiring_soon" || subscriptionBanner.effectiveStatus === "grace" || subscriptionBanner.effectiveStatus === "expired" || subscriptionBanner.effectiveStatus === "suspended")}
+          <div
+            class="mb-5 rounded-2xl px-4 py-3 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 {subscriptionBanner.effectiveStatus === 'expired' || subscriptionBanner.effectiveStatus === 'suspended'
+              ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-300'
+              : subscriptionBanner.effectiveStatus === 'grace'
+                ? 'bg-orange-500/10 border-orange-500/30 text-orange-700 dark:text-orange-300'
+                : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'}"
+          >
+            <div class="flex items-center gap-2.5 text-xs font-semibold">
+              <AlertTriangle size={17} class="shrink-0" />
+              <span>
+                {#if subscriptionBanner.effectiveStatus === "suspended"}
+                  La suscripción de <strong>{subscriptionBanner.companyName}</strong> está suspendida.
+                {:else if subscriptionBanner.effectiveStatus === "expired"}
+                  La suscripción de <strong>{subscriptionBanner.companyName}</strong> se encuentra vencida.
+                {:else if subscriptionBanner.effectiveStatus === "grace"}
+                  La suscripción venció y está en período de gracia ({subscriptionBanner.graceDaysLeft} día(s) restante(s)).
+                {:else}
+                  Tu plan <strong>{subscriptionBanner.planName ?? ""}</strong> vence en {subscriptionBanner.daysRemaining ?? 0} día(s).
+                {/if}
+              </span>
+            </div>
+            <a
+              href="/dashboard/system/subscription"
+              class="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl text-xs font-bold bg-brand-600 text-white hover:bg-brand-700 transition-colors shrink-0"
+            >
+              Reportar Pago
+            </a>
+          </div>
+        {/if}
+
+        {#if subscriptionBanner?.isBlocked && !isSaasBillingRoute}
+          <div class="glass rounded-3xl border border-red-500/30 p-8 text-center max-w-xl mx-auto my-8 space-y-4">
+            <div class="mx-auto w-14 h-14 rounded-2xl bg-red-500/15 text-red-500 flex items-center justify-center">
+              <AlertTriangle size={28} />
+            </div>
+            <h2 class="text-xl font-bold text-text-base">Suscripción Vencida o Suspendida</h2>
+            <p class="text-sm text-text-muted">
+              El acceso operativo para <strong>{subscriptionBanner.companyName}</strong> se encuentra pausado temporalmente hasta regularizar la suscripción.
+            </p>
+            <div class="pt-2">
+              <a href="/dashboard/system/subscription" class="btn-primary inline-flex text-sm py-2.5 px-6">
+                Ir a Mi Suscripción y Reportar Pago
+              </a>
+            </div>
+          </div>
+        {:else}
+          {@render children?.()}
+        {/if}
       </div>
     </main>
 

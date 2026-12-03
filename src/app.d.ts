@@ -7,6 +7,7 @@ declare global {
 			supabase: SupabaseClient;
 			session: Session | null;
 			profile: import('$lib/server/auth').Profile | null;
+			subscription: import('$lib/server/saas').SubscriptionSummary | null;
 		}
 
 		interface PageData {

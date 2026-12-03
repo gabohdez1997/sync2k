@@ -133,6 +133,26 @@ CREATE TABLE IF NOT EXISTS global_consecutivos (
 );
 
 -- ==============================================================================
+-- 9.5 TABLA: API_INTEGRATIONS (Configuración de HKA, WispHub, Bancaribe, etc.)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS api_integrations (
+  id                TEXT        PRIMARY KEY,
+  provider          TEXT,
+  category          TEXT,
+  name              TEXT,
+  description       TEXT,
+  environment       TEXT,
+  base_url          TEXT,
+  is_active         BOOLEAN     NOT NULL DEFAULT false,
+  credentials       JSONB       NOT NULL DEFAULT '{}'::jsonb,
+  options           JSONB       NOT NULL DEFAULT '{}'::jsonb,
+  last_tested_at    TIMESTAMPTZ,
+  last_test_status  TEXT,
+  last_test_message TEXT,
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ==============================================================================
 -- 10. TABLAS AUXILIARES OFFLINE
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS local_sessions (
@@ -210,12 +230,13 @@ BEGIN
     SELECT
       key,
       jsonb_build_object(
-        'read',   bool_or(COALESCE((value->>'read')::boolean,   false)),
-        'create', bool_or(COALESCE((value->>'create')::boolean, false)),
-        'update', bool_or(COALESCE((value->>'update')::boolean, false)),
-        'delete', bool_or(COALESCE((value->>'delete')::boolean, false)),
-        'void',   bool_or(COALESCE((value->>'void')::boolean,   false)),
-        'others', bool_or(COALESCE((value->>'others')::boolean, false))
+        'read',      bool_or(COALESCE((value->>'read')::boolean,      false)),
+        'create',    bool_or(COALESCE((value->>'create')::boolean,    false)),
+        'update',    bool_or(COALESCE((value->>'update')::boolean,    false)),
+        'delete',    bool_or(COALESCE((value->>'delete')::boolean,    false)),
+        'void',      bool_or(COALESCE((value->>'void')::boolean,      false)),
+        'others',    bool_or(COALESCE((value->>'others')::boolean,    false)),
+        'authorize', bool_or(COALESCE((value->>'authorize')::boolean, false))
       ) AS perms
     FROM user_roles ur
     JOIN roles r ON r.id = ur.role_id

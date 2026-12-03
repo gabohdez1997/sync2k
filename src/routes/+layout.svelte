@@ -4,19 +4,21 @@
 	import { initTheme } from '$lib/theme.svelte';
 	import { onMount } from 'svelte';
 
-	import { supabase } from '$lib/supabase';
+	import { isSupabaseConfigured, supabase } from '$lib/supabase';
 
 	let { data, children } = $props();
 
 	onMount(() => {
 		initTheme();
 
-		// Auto-renovación silenciosa del token de Supabase en segundo plano
-		const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-			if (event === 'TOKEN_REFRESHED') {
-				console.log('🔄 [AUTH] Token de sesión renovado automáticamente.');
-			}
-		});
+		// Auto-renovación silenciosa del token de Supabase en segundo plano (solo en modo cloud)
+		const authListener = isSupabaseConfigured
+			? supabase.auth.onAuthStateChange((event: string) => {
+					if (event === 'TOKEN_REFRESHED') {
+						console.log('🔄 [AUTH] Token de sesión renovado automáticamente.');
+					}
+				}).data
+			: null;
 
 		const handleChunkError = (event: ErrorEvent | PromiseRejectionEvent) => {
 			const errorMsg = 'reason' in event ? event.reason?.message : event.message;

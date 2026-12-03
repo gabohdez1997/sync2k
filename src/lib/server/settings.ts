@@ -1,5 +1,6 @@
 // src/lib/server/settings.ts
 import { getSupabaseAdmin } from './supabase';
+import { isLocalMode } from './local-db';
 
 export interface SystemSettings {
   app_name: string;
@@ -59,7 +60,8 @@ export async function getSystemSettings(fetchFn?: typeof fetch): Promise<SystemS
       ...DEFAULT_SETTINGS,
       ...data
     };
-    cachedSettings = { settings, expiresAt: now + SETTINGS_CACHE_TTL_MS };
+    const ttl = isLocalMode() ? 5_000 : SETTINGS_CACHE_TTL_MS;
+    cachedSettings = { settings, expiresAt: now + ttl };
     return settings;
   } catch (err) {
     console.warn('[SETTINGS] Error fetching system settings, using defaults.');

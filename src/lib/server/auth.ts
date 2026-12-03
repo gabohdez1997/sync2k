@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from '$lib/server/supabase';
 import { getActiveBranches } from '$lib/server/branches';
+import { isLocalMode } from '$lib/server/local-db';
 
 export type CRUD = {
   read: boolean;
@@ -117,62 +118,66 @@ export async function getUserProfile(userId: string, fetchFn?: typeof fetch): Pr
   }
 
   const fetchPromise = (async () => {
+    const localMode = isLocalMode();
     const supabaseAdmin = getSupabaseAdmin(fetchFn);
-    let isOfflineFallback = false;
+    let isOfflineFallback = localMode;
     let rawData = null;
 
-    try {
-      // ── 1. Intento Online (Supabase Cloud) ──
-      const { data: results, error } = await supabaseAdmin
-        .from('profile_complete')
-        .select('*')
-        .eq('id', userId);
+    if (!localMode) {
+      try {
+        // ── 1. Intento Online (Supabase Cloud) ──
+        const { data: results, error } = await supabaseAdmin
+          .from('profile_complete')
+          .select('*')
+          .eq('id', userId);
 
-      if (error) {
-        console.warn(`[AUTH ONLINE] Supabase error para ${userId}: ${error.message} (Code: ${error.code || 'N/A'})`);
-        
-        // Si la BD de Supabase está saturada (500, 502, timeout, etc.) y tenemos caché stale, usarlo sin expulsar al usuario
+        if (error) {
+          console.warn(`[AUTH ONLINE] Supabase error para ${userId}: ${error.message} (Code: ${error.code || 'N/A'})`);
+
+          if (cached && cached.staleUntil > now) {
+            console.warn(`[AUTH ONLINE] Usando perfil en caché stale de respaldo para ${userId} tras error de Supabase.`);
+            return cached.profile;
+          }
+
+          const isNetworkOrServerError =
+            error.message?.includes('fetch failed') ||
+            error.message?.includes('Failed to fetch') ||
+            error.message?.includes('502') ||
+            error.message?.includes('500') ||
+            error.message?.includes('503') ||
+            error.message?.includes('504') ||
+            error.message?.includes('upstream connect error') ||
+            error.message?.includes('timeout') ||
+            error.message?.includes('ETIMEDOUT');
+
+          if (isNetworkOrServerError) {
+            isOfflineFallback = true;
+          } else {
+            return null;
+          }
+        } else if (!results || results.length === 0) {
+          console.warn(`[AUTH ONLINE] Perfil no encontrado para UID: ${userId}`);
+          if (cached && cached.staleUntil > now) return cached.profile;
+          return null;
+        } else {
+          rawData = results[0];
+        }
+
+      } catch (err: any) {
+        console.warn(`[AUTH] Excepción consultando Supabase para ${userId}:`, err.message);
         if (cached && cached.staleUntil > now) {
-          console.warn(`[AUTH ONLINE] Usando perfil en caché stale de respaldo para ${userId} tras error de Supabase.`);
+          console.warn(`[AUTH] Usando perfil en caché stale para ${userId} tras excepción.`);
           return cached.profile;
         }
-
-        const isNetworkOrServerError = 
-          error.message?.includes('fetch failed') || 
-          error.message?.includes('Failed to fetch') ||
-          error.message?.includes('502') ||
-          error.message?.includes('500') ||
-          error.message?.includes('503') ||
-          error.message?.includes('504') ||
-          error.message?.includes('upstream connect error') ||
-          error.message?.includes('timeout') ||
-          error.message?.includes('ETIMEDOUT');
-
-        if (isNetworkOrServerError) {
-          isOfflineFallback = true;
-        } else {
-          return null;
-        }
-      } else if (!results || results.length === 0) {
-        console.warn(`[AUTH ONLINE] Perfil no encontrado para UID: ${userId}`);
-        if (cached && cached.staleUntil > now) return cached.profile;
-        return null;
-      } else {
-        rawData = results[0];
+        isOfflineFallback = true;
       }
-
-    } catch (err: any) {
-      console.warn(`[AUTH] Excepción consultando Supabase para ${userId}:`, err.message);
-      if (cached && cached.staleUntil > now) {
-        console.warn(`[AUTH] Usando perfil en caché stale para ${userId} tras excepción.`);
-        return cached.profile;
-      }
-      isOfflineFallback = true;
     }
 
-    // ── 2. Intento Offline (PostgreSQL Local) ──
+    // ── 2. Lectura Local (MODE=local o Fallback Offline) ──
     if (isOfflineFallback) {
-      console.warn(`[AUTH] 🔴 Supabase no disponible o saturado. Intentando perfil de ${userId} desde BD Local...`);
+      if (!localMode) {
+        console.warn(`[AUTH] 🔴 Supabase no disponible o saturado. Intentando perfil de ${userId} desde BD Local...`);
+      }
       try {
         const { queryLocalDb } = await import('$lib/server/local-db');
         const res = await queryLocalDb('SELECT * FROM profile_complete WHERE id = $1', [userId]);
@@ -326,7 +331,7 @@ export async function getUserProfile(userId: string, fetchFn?: typeof fetch): Pr
 
     profileCache.set(userId, {
       profile,
-      expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
+      expiresAt: Date.now() + (localMode ? 5_000 : PROFILE_CACHE_TTL_MS),
       staleUntil: Date.now() + PROFILE_STALE_TTL_MS
     });
 

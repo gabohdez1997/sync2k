@@ -1,0 +1,75 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sync2k-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_USER:-sync2k}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-sync2k_secret}
+      POSTGRES_DB: ${PG_DB:-sync2k_local}
+    ports:
+      - "${PG_PORT:-5432}:5432"
+    volumes:
+      - sync2k_pgdata:/var/lib/postgresql/data
+      - ./supabase/schema_local_completo.sql:/docker-entrypoint-initdb.d/01_schema_local.sql:ro
+      - ./supabase/migrations/020_saas_companies_subscriptions.sql:/docker-entrypoint-initdb.d/02_saas_companies_subscriptions.sql:ro
+      - ./supabase/migrations/021_company_database_provisioning.sql:/docker-entrypoint-initdb.d/03_company_db_provisioning.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-sync2k} -d ${PG_DB:-sync2k_local}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  sync2k:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sync2k-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      LOCAL_PG_URL: postgresql://${PG_USER:-sync2k}:${PG_PASSWORD:-sync2k_secret}@postgres:5432/${PG_DB:-sync2k_local}
+      LOCAL_JWT_SECRET: ${LOCAL_JWT_SECRET:-cambia_este_secreto_local_jwt}
+      UPLOADS_DIR: /app/uploads
+      SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
+      PUBLIC_SUPABASE_URL: ${PUBLIC_SUPABASE_URL:-}
+      PUBLIC_SUPABASE_ANON_KEY: ${PUBLIC_SUPABASE_ANON_KEY:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      PRIVATE_AGENT_API_KEY: ${PRIVATE_AGENT_API_KEY:-}
+      MODE: ${MODE:-local}
+    volumes:
+      - sync2k_uploads:/app/uploads
+
+  sync2k-admin:
+    build:
+      context: ../sync2k-admin
+      dockerfile: Dockerfile
+    container_name: sync2k-admin
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${ADMIN_PORT:-4000}:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      HOST: 0.0.0.0
+      ORIGIN: ${ADMIN_ORIGIN:-http://localhost:4000}
+      LOCAL_PG_URL: postgresql://${PG_USER:-sync2k}:${PG_PASSWORD:-sync2k_secret}@postgres:5432/${PG_DB:-sync2k_local}
+      UPLOADS_DIR: /app/uploads
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@sync2k.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin1234!}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:-cambia_este_secreto_admin_jwt}
+      SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
+    volumes:
+      - sync2k_uploads:/app/uploads
+
+volumes:
+  sync2k_pgdata:
+  sync2k_uploads:

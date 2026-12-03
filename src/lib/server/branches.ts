@@ -2,6 +2,7 @@
 // Gestión de sucursales con caché en memoria y resiliencia ante saturación de Supabase
 
 import { getSupabaseAdmin } from './supabase';
+import { isLocalMode } from './local-db';
 
 export function normalizeAllowDecimalsUnits(val: any): string {
   if (!val) return 'MTS, MTS2, KG';
@@ -197,7 +198,7 @@ export async function getActiveBranches(fetchFn?: typeof fetch): Promise<BranchR
 
       cachedBranches = {
         branches: formatted,
-        expiresAt: now + BRANCHES_CACHE_TTL_MS,
+        expiresAt: now + (isLocalMode() ? 5_000 : BRANCHES_CACHE_TTL_MS),
         staleUntil: now + BRANCHES_STALE_TTL_MS
       };
 
