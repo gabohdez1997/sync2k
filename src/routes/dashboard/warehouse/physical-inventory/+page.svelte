@@ -70,7 +70,9 @@
       .filter(Boolean)
       .map((u: any) => {
         const code = String(u?.co_ubicacion || u?.id || "").trim();
-        const desc = String(u?.des_ubicacion || u?.descripcion || u?.name || code).trim();
+        const desc = String(
+          u?.des_ubicacion || u?.descripcion || u?.name || code,
+        ).trim();
         return {
           value: code,
           label: desc && desc !== code ? `${code} - ${desc}` : code,
@@ -81,7 +83,9 @@
   );
 
   const selectedLocationDesc = $derived.by(() => {
-    const found = locationOptions.find((o: any) => o.value === selectedProfitLocation);
+    const found = locationOptions.find(
+      (o: any) => o.value === selectedProfitLocation,
+    );
     return found?.desc || selectedProfitLocation || "";
   });
 
@@ -90,19 +94,27 @@
     return found?.desc || editLocation || "";
   });
 
-  const allowedDecimalSet = $derived(
-    new Set(
-      String(data.allowDecimalsUnits || "MTS, MTS2, KG")
-        .split(",")
-        .map((u) => u.trim().toUpperCase())
-        .filter(Boolean),
-    ),
+  const allowedDecimalUnitsList = $derived(
+    String(data.allowDecimalsUnits || "MTS, MTS2, KG")
+      .split(",")
+      .map((u) => u.trim().toUpperCase())
+      .filter(Boolean),
   );
 
   function articleAllowsDecimals(art: any): boolean {
-    const u1 = String(art?.co_uni || "").trim().toUpperCase();
-    const u2 = String(art?.des_uni || "").trim().toUpperCase();
-    return allowedDecimalSet.has(u1) || allowedDecimalSet.has(u2);
+    const u1 = String(art?.co_uni || "")
+      .trim()
+      .toUpperCase();
+    const u2 = String(art?.des_uni || art?.unidad || "")
+      .trim()
+      .toUpperCase();
+    return allowedDecimalUnitsList.some(
+      (a) => a && (u1 === a || u2 === a || u1.includes(a) || u2.includes(a)),
+    );
+  }
+
+  function getQtyStep(art: any): number {
+    return articleAllowsDecimals(art) ? 0.5 : 1;
   }
 
   function getArticleImageUrl(campo7: string | undefined | null): string {
@@ -113,7 +125,9 @@
   }
 
   function selectSession(sessionId: string) {
-    goto(`/dashboard/warehouse/physical-inventory?session_id=${encodeURIComponent(sessionId)}`);
+    goto(
+      `/dashboard/warehouse/physical-inventory?session_id=${encodeURIComponent(sessionId)}`,
+    );
   }
 
   function selectAssignment(assign: any) {
@@ -136,8 +150,12 @@
       const qUpper = q.toUpperCase();
       const exactTarget = round3Targets.find(
         (t: any) =>
-          String(t.co_art || "").trim().toUpperCase() === qUpper ||
-          String(t.ref || "").trim().toUpperCase() === qUpper,
+          String(t.co_art || "")
+            .trim()
+            .toUpperCase() === qUpper ||
+          String(t.ref || "")
+            .trim()
+            .toUpperCase() === qUpper,
       );
       if (exactTarget) {
         pickArticle(exactTarget);
@@ -168,8 +186,12 @@
         const qUpper = q.toUpperCase();
         const exact = searchResults.find(
           (a: any) =>
-            String(a.co_art || "").trim().toUpperCase() === qUpper ||
-            String(a.ref || "").trim().toUpperCase() === qUpper,
+            String(a.co_art || "")
+              .trim()
+              .toUpperCase() === qUpper ||
+            String(a.ref || "")
+              .trim()
+              .toUpperCase() === qUpper,
         );
         if (exact) {
           pickArticle(exact);
@@ -186,7 +208,7 @@
 
   function pickArticle(article: any) {
     selectedArticle = article;
-    countQty = activeRound === 3 ? "0" : "1";
+    countQty = activeRound === 3 ? "0" : String(getQtyStep(article));
     countNotes = "";
     // Recordar la última ubicación Profit seleccionada en el estante; si no hay, sugerir la primera del artículo
     if (!selectedProfitLocation && article?.co_ubicacion) {
@@ -228,7 +250,13 @@
     myEntries.filter((e: any) => e.status === "confirmado").length,
   );
   const myUniqueArticlesCount = $derived(
-    new Set(myEntries.map((e: any) => String(e.co_art || "").trim().toUpperCase())).size,
+    new Set(
+      myEntries.map((e: any) =>
+        String(e.co_art || "")
+          .trim()
+          .toUpperCase(),
+      ),
+    ).size,
   );
   const myTotalUnits = $derived(
     myEntries.reduce((acc: number, e: any) => acc + Number(e.qty || 0), 0),
@@ -243,12 +271,15 @@
   <!-- CABECERA -->
   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
     <div>
-      <h1 class="text-3xl font-black tracking-tight flex items-center gap-3 text-text-base">
+      <h1
+        class="text-3xl font-black tracking-tight flex items-center gap-3 text-text-base"
+      >
         <ClipboardCheck size={34} class="text-brand-500" />
         Toma Física de Inventario
       </h1>
       <p class="text-text-muted mt-1 text-sm">
-        Conteo físico a ciegas por Sitio, Grupo y Almacén con registro de ubicación Profit.
+        Conteo físico a ciegas por Sitio, Grupo y Almacén con registro de
+        ubicación Profit.
       </p>
     </div>
 
@@ -271,36 +302,55 @@
   </div>
 
   {#if !session}
-    <div class="glass p-12 rounded-[36px] border border-white/5 text-center space-y-3">
+    <div
+      class="glass p-12 rounded-[36px] border border-white/5 text-center space-y-3"
+    >
       <ClipboardCheck size={48} class="mx-auto text-text-muted opacity-30" />
-      <h2 class="text-xl font-black text-text-base">Sin jornadas de inventario abiertas</h2>
+      <h2 class="text-xl font-black text-text-base">
+        Sin jornadas de inventario abiertas
+      </h2>
       <p class="text-sm text-text-muted max-w-md mx-auto">
-        No hay jornadas de toma física habilitadas para tus sucursales en este momento.
+        No hay jornadas de toma física habilitadas para tus sucursales en este
+        momento.
       </p>
     </div>
   {:else if data.myGroups.length === 0}
-    <div class="glass p-12 rounded-[36px] border border-amber-500/20 text-center space-y-3">
+    <div
+      class="glass p-12 rounded-[36px] border border-amber-500/20 text-center space-y-3"
+    >
       <Users size={48} class="mx-auto text-amber-400 opacity-70" />
-      <h2 class="text-xl font-black text-text-base">Usuario sin grupo asignado</h2>
+      <h2 class="text-xl font-black text-text-base">
+        Usuario sin grupo asignado
+      </h2>
       <p class="text-sm text-text-muted max-w-md mx-auto">
-        Aún no has sido asignado a ningún grupo en la jornada <strong>{session.name}</strong> ({session.des_alma || session.co_alma}). Solicita al administrador asociar tu usuario a un Grupo y Sitio.
+        Aún no has sido asignado a ningún grupo en la jornada <strong>
+          {session.name}
+        </strong>
+        ({session.des_alma || session.co_alma}). Solicita al administrador
+        asociar tu usuario a un Grupo y Sitio.
       </p>
     </div>
   {:else if !activeRound}
-    <div class="glass p-12 rounded-[36px] border border-brand-500/20 text-center space-y-3">
+    <div
+      class="glass p-12 rounded-[36px] border border-brand-500/20 text-center space-y-3"
+    >
       <Clock size={48} class="mx-auto text-brand-400 opacity-70" />
       <h2 class="text-xl font-black text-text-base">Jornada en preparación</h2>
       <p class="text-sm text-text-muted max-w-md mx-auto">
-        La jornada <strong>{session.name}</strong> está abierta, esperando que el supervisor active la Ronda 1, Ronda 2 o Ronda 3.
+        La jornada <strong>{session.name}</strong> está abierta, esperando que el
+        supervisor active la Ronda 1, Ronda 2 o Ronda 3.
       </p>
     </div>
   {:else}
     <!-- NAVEGACIÓN POR PESTAÑAS (MISMO ESTILO QUE PEDIDOS) -->
-    <div class="glass p-2 rounded-3xl border border-white/5 grid grid-cols-3 gap-2">
+    <div
+      class="glass p-2 rounded-3xl border border-white/5 grid grid-cols-3 gap-2"
+    >
       <button
         type="button"
         onclick={() => (activeTab = 0)}
-        class="h-12 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer {activeTab === 0
+        class="h-12 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer {activeTab ===
+        0
           ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/20'
           : 'text-text-muted hover:text-text-base hover:bg-surface-soft'}"
       >
@@ -313,7 +363,8 @@
         type="button"
         disabled={!assignment}
         onclick={() => assignment && (activeTab = 1)}
-        class="h-12 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 {activeTab === 1
+        class="h-12 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 {activeTab ===
+        1
           ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/20'
           : 'text-text-muted hover:text-text-base hover:bg-surface-soft'}"
       >
@@ -326,12 +377,15 @@
         type="button"
         disabled={!assignment}
         onclick={() => assignment && (activeTab = 2)}
-        class="h-12 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 {activeTab === 2
+        class="h-12 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 {activeTab ===
+        2
           ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/20'
           : 'text-text-muted hover:text-text-base hover:bg-surface-soft'}"
       >
         <ShieldCheck size={16} />
-        <span class="hidden sm:inline">3. Confirmación ({myEntries.length})</span>
+        <span class="hidden sm:inline">
+          3. Confirmación ({myEntries.length})
+        </span>
         <span class="sm:hidden">3. Confirmar ({myEntries.length})</span>
       </button>
     </div>
@@ -341,12 +395,24 @@
       <div class="space-y-6" in:fade={{ duration: 120 }}>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div class="glass p-5 rounded-3xl border border-white/5 space-y-1">
-            <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">Sucursal / Almacén</span>
-            <p class="text-base font-black text-text-base">{session.branch_name}</p>
-            <p class="text-xs font-bold text-brand-400">{session.des_alma || session.co_alma} ({session.co_alma})</p>
+            <span
+              class="text-[10px] font-black uppercase tracking-widest text-text-muted"
+            >
+              Sucursal / Almacén
+            </span>
+            <p class="text-base font-black text-text-base">
+              {session.branch_name}
+            </p>
+            <p class="text-xs font-bold text-brand-400">
+              {session.des_alma || session.co_alma} ({session.co_alma})
+            </p>
           </div>
           <div class="glass p-5 rounded-3xl border border-white/5 space-y-1">
-            <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">Ronda Activa</span>
+            <span
+              class="text-[10px] font-black uppercase tracking-widest text-text-muted"
+            >
+              Ronda Activa
+            </span>
             <p class="text-lg font-black text-amber-400">
               {activeRound === 1
                 ? "1er Conteo"
@@ -357,11 +423,17 @@
             <p class="text-xs text-text-muted">Conteo físico a ciegas</p>
           </div>
           <div class="glass p-5 rounded-3xl border border-white/5 space-y-1">
-            <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">Mi(s) Grupo(s)</span>
+            <span
+              class="text-[10px] font-black uppercase tracking-widest text-text-muted"
+            >
+              Mi(s) Grupo(s)
+            </span>
             <p class="text-base font-black text-emerald-400">
               {data.myGroups.map((g: any) => g.name).join(", ")}
             </p>
-            <p class="text-xs text-text-muted">Acumulación multi-usuario activa</p>
+            <p class="text-xs text-text-muted">
+              Acumulación multi-usuario activa
+            </p>
           </div>
         </div>
 
@@ -374,7 +446,9 @@
           {#if data.assignments.length === 0}
             <div class="py-10 text-center space-y-2 text-text-muted">
               <AlertCircle size={32} class="mx-auto opacity-40" />
-              <p class="text-sm font-bold">Tu grupo no tiene sitios asignados en la Ronda {activeRound}.</p>
+              <p class="text-sm font-bold">
+                Tu grupo no tiene sitios asignados en la Ronda {activeRound}.
+              </p>
             </div>
           {:else}
             <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -390,12 +464,18 @@
                 >
                   <div class="flex items-start justify-between gap-2">
                     <div>
-                      <span class="text-[10px] font-black uppercase tracking-widest text-brand-400 block">
+                      <span
+                        class="text-[10px] font-black uppercase tracking-widest text-brand-400 block"
+                      >
                         {assign.group?.name || "Grupo"}
                       </span>
-                      <h3 class="text-lg font-black text-text-base mt-0.5">{assign.site?.name}</h3>
+                      <h3 class="text-lg font-black text-text-base mt-0.5">
+                        {assign.site?.name}
+                      </h3>
                       {#if assign.site?.description}
-                        <p class="text-xs text-text-muted mt-1">{assign.site.description}</p>
+                        <p class="text-xs text-text-muted mt-1">
+                          {assign.site.description}
+                        </p>
                       {/if}
                     </div>
                     <span
@@ -405,13 +485,26 @@
                           ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
                           : 'bg-surface-base border-border-subtle text-text-muted'}"
                     >
-                      {isDone ? "Confirmado" : assign.status === "en_progreso" ? "En Progreso" : "Pendiente"}
+                      {isDone
+                        ? "Confirmado"
+                        : assign.status === "en_progreso"
+                          ? "En Progreso"
+                          : "Pendiente"}
                     </span>
                   </div>
 
-                  <div class="mt-4 pt-3 border-t border-border-subtle/40 flex items-center justify-between text-xs font-bold text-brand-400">
-                    <span>{isDone ? "Ver registros confirmados" : "Entrar a contar este sitio"}</span>
-                    <ChevronRight size={16} class="group-hover:translate-x-1 transition-transform" />
+                  <div
+                    class="mt-4 pt-3 border-t border-border-subtle/40 flex items-center justify-between text-xs font-bold text-brand-400"
+                  >
+                    <span>
+                      {isDone
+                        ? "Ver registros confirmados"
+                        : "Entrar a contar este sitio"}
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      class="group-hover:translate-x-1 transition-transform"
+                    />
                   </div>
                 </button>
               {/each}
@@ -420,22 +513,36 @@
         </div>
       </div>
 
-    <!-- TAB 1: CONTEO DE ARTÍCULOS (A CIEGAS) -->
+      <!-- TAB 1: CONTEO DE ARTÍCULOS (A CIEGAS) -->
     {:else if activeTab === 1 && assignment}
       <div class="space-y-6" in:fade={{ duration: 120 }}>
         <!-- BANNER CONTEXTO ACTIVO -->
-        <div class="glass px-5 py-4 rounded-3xl border border-brand-500/20 flex flex-wrap items-center justify-between gap-3">
+        <div
+          class="glass px-5 py-4 rounded-3xl border border-brand-500/20 flex flex-wrap items-center justify-between gap-3"
+        >
           <div class="flex flex-wrap items-center gap-3 text-xs">
-            <span class="px-3 py-1.5 rounded-xl bg-brand-500/15 border border-brand-500/30 text-brand-400 font-black uppercase">
+            <span
+              class="px-3 py-1.5 rounded-xl bg-brand-500/15 border border-brand-500/30 text-brand-400 font-black uppercase"
+            >
               Ronda {activeRound}
             </span>
             <span class="font-black text-sm text-text-base">
-              Sitio: <strong class="text-brand-400">{assignment.site?.name}</strong>
+              Sitio: <strong class="text-brand-400">
+                {assignment.site?.name}
+              </strong>
             </span>
             <span class="text-text-muted">|</span>
-            <span class="font-bold text-text-muted">Grupo: <strong class="text-text-base">{assignment.group?.name}</strong></span>
+            <span class="font-bold text-text-muted">
+              Grupo: <strong class="text-text-base">
+                {assignment.group?.name}
+              </strong>
+            </span>
             <span class="text-text-muted">|</span>
-            <span class="font-bold text-text-muted">Almacén: <strong class="text-text-base">{session.des_alma || session.co_alma}</strong></span>
+            <span class="font-bold text-text-muted">
+              Almacén: <strong class="text-text-base">
+                {session.des_alma || session.co_alma}
+              </strong>
+            </span>
           </div>
 
           <button
@@ -449,18 +556,25 @@
         </div>
 
         {#if assignment.status === "confirmado"}
-          <div class="glass p-6 rounded-3xl border border-emerald-500/30 bg-emerald-500/5 text-center space-y-2">
+          <div
+            class="glass p-6 rounded-3xl border border-emerald-500/30 bg-emerald-500/5 text-center space-y-2"
+          >
             <CheckCircle2 size={32} class="mx-auto text-emerald-400" />
-            <h3 class="text-base font-black text-emerald-400">Sitio Confirmado y Cerrado</h3>
+            <h3 class="text-base font-black text-emerald-400">
+              Sitio Confirmado y Cerrado
+            </h3>
             <p class="text-xs text-text-muted">
-              Este sitio ya fue cerrado para la Ronda {activeRound}. Puedes revisar tus registros en la pestaña de Confirmación.
+              Este sitio ya fue cerrado para la Ronda {activeRound}. Puedes
+              revisar tus registros en la pestaña de Confirmación.
             </p>
           </div>
         {:else}
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <!-- COLUMNA IZQUIERDA: BUSCADOR + QR O COLA RONDA 3 -->
             <div class="lg:col-span-6 space-y-4">
-              <div class="glass p-5 rounded-3xl border border-white/5 space-y-4">
+              <div
+                class="glass p-5 rounded-3xl border border-white/5 space-y-4"
+              >
                 <div class="flex items-center gap-2">
                   <form
                     class="relative flex-1 h-14"
@@ -504,19 +618,28 @@
 
                 {#if activeRound === 3}
                   <div class="space-y-2">
-                    <div class="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-text-muted px-1">
-                      <span>Cola de Desempate ({filteredR3Targets.length})</span>
-                      <span class="text-amber-400">A ciegas (permite 0 si no existe)</span>
+                    <div
+                      class="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-text-muted px-1"
+                    >
+                      <span>
+                        Cola de Desempate ({filteredR3Targets.length})
+                      </span>
+                      <span class="text-amber-400">
+                        A ciegas (permite 0 si no existe)
+                      </span>
                     </div>
 
                     {#if filteredR3Targets.length === 0}
-                      <div class="py-10 text-center text-xs text-text-muted border border-border-subtle rounded-2xl">
+                      <div
+                        class="py-10 text-center text-xs text-text-muted border border-border-subtle rounded-2xl"
+                      >
                         No hay artículos pendientes de 3er conteo en este sitio.
                       </div>
                     {:else}
                       <div class="max-h-[420px] overflow-y-auto space-y-2 pr-1">
                         {#each filteredR3Targets as t}
-                          {@const isCurrent = selectedArticle?.co_art === t.co_art}
+                          {@const isCurrent =
+                            selectedArticle?.co_art === t.co_art}
                           <button
                             type="button"
                             onclick={() => pickArticle(t)}
@@ -526,19 +649,34 @@
                           >
                             <div class="min-w-0">
                               <div class="flex items-center gap-2">
-                                <span class="font-mono text-xs font-black text-brand-400">{t.co_art}</span>
+                                <span
+                                  class="font-mono text-xs font-black text-brand-400"
+                                >
+                                  {t.co_art}
+                                </span>
                                 {#if t.ref}
-                                  <span class="text-[10px] font-mono text-text-muted">Ref: {t.ref}</span>
+                                  <span
+                                    class="text-[10px] font-mono text-text-muted"
+                                  >
+                                    Ref: {t.ref}
+                                  </span>
                                 {/if}
                               </div>
-                              <p class="text-xs font-bold text-text-base truncate mt-0.5">{t.art_des}</p>
+                              <p
+                                class="text-xs font-bold text-text-base truncate mt-0.5"
+                              >
+                                {t.art_des}
+                              </p>
                             </div>
                             <span
-                              class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase shrink-0 {t.counted_by_me || t.status === 'contado'
+                              class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase shrink-0 {t.counted_by_me ||
+                              t.status === 'contado'
                                 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                                 : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'}"
                             >
-                              {t.counted_by_me || t.status === "contado" ? "Contado" : "Pendiente"}
+                              {t.counted_by_me || t.status === "contado"
+                                ? "Contado"
+                                : "Pendiente"}
                             </span>
                           </button>
                         {/each}
@@ -550,7 +688,8 @@
                   {#if searchResults.length > 0}
                     <div class="space-y-2 max-h-[430px] overflow-y-auto pr-1">
                       {#each searchResults as art}
-                        {@const isCurrent = selectedArticle?.co_art === art.co_art}
+                        {@const isCurrent =
+                          selectedArticle?.co_art === art.co_art}
                         {@const imgUrl = getArticleImageUrl(art.campo7)}
                         <button
                           type="button"
@@ -559,33 +698,67 @@
                             ? 'bg-brand-500/15 border-brand-500/50'
                             : 'bg-surface-base/60 border-border-subtle hover:border-brand-500/30'}"
                         >
-                          <div class="h-12 w-12 rounded-xl bg-surface-soft border border-border-subtle flex items-center justify-center shrink-0 overflow-hidden">
+                          <div
+                            class="h-12 w-12 rounded-xl bg-surface-soft border border-border-subtle flex items-center justify-center shrink-0 overflow-hidden"
+                          >
                             {#if imgUrl}
-                              <img src={imgUrl} alt={art.art_des} class="w-full h-full object-contain p-1" />
+                              <img
+                                src={imgUrl}
+                                alt={art.art_des}
+                                class="w-full h-full object-contain p-1"
+                              />
                             {:else}
-                              <Package size={20} class="text-text-muted opacity-40" />
+                              <Package
+                                size={20}
+                                class="text-text-muted opacity-40"
+                              />
                             {/if}
                           </div>
                           <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                              <span class="font-mono text-xs font-black text-brand-400">{art.co_art}</span>
+                              <span
+                                class="font-mono text-xs font-black text-brand-400"
+                              >
+                                {art.co_art}
+                              </span>
                               {#if art.modelo}
-                                <span class="text-[10px] px-1.5 py-0.5 rounded bg-surface-soft text-text-muted font-bold">Mod: {art.modelo}</span>
+                                <span
+                                  class="text-[10px] px-1.5 py-0.5 rounded bg-surface-soft text-text-muted font-bold"
+                                >
+                                  Mod: {art.modelo}
+                                </span>
                               {/if}
                               {#if art.ref}
-                                <span class="text-[10px] font-mono text-text-muted">Ref: {art.ref}</span>
+                                <span
+                                  class="text-[10px] font-mono text-text-muted"
+                                >
+                                  Ref: {art.ref}
+                                </span>
                               {/if}
                             </div>
-                            <p class="text-xs font-bold text-text-base line-clamp-2 mt-0.5">{art.art_des}</p>
+                            <p
+                              class="text-xs font-bold text-text-base line-clamp-2 mt-0.5"
+                            >
+                              {art.art_des}
+                            </p>
                           </div>
-                          <span class="text-[10px] font-black uppercase text-brand-400 shrink-0">{art.des_uni || art.co_uni}</span>
+                          <span
+                            class="text-[10px] font-black uppercase text-brand-400 shrink-0"
+                          >
+                            {art.des_uni || art.co_uni}
+                          </span>
                         </button>
                       {/each}
                     </div>
                   {:else}
-                    <div class="py-12 text-center space-y-2 text-text-muted border border-dashed border-border-subtle rounded-2xl">
+                    <div
+                      class="py-12 text-center space-y-2 text-text-muted border border-dashed border-border-subtle rounded-2xl"
+                    >
                       <Search size={28} class="mx-auto opacity-30" />
-                      <p class="text-xs font-bold">Escanea el código QR o busca por código / descripción para comenzar a contar.</p>
+                      <p class="text-xs font-bold">
+                        Escanea el código QR o busca por código / descripción
+                        para comenzar a contar.
+                      </p>
                     </div>
                   {/if}
                 {/if}
@@ -596,11 +769,17 @@
             <div class="lg:col-span-6">
               {#if selectedArticle}
                 {@const artImg = getArticleImageUrl(selectedArticle.campo7)}
-                {@const allowDec = articleAllowsDecimals(selectedArticle)}
-                <div class="glass p-6 rounded-[32px] border border-brand-500/30 space-y-5 shadow-2xl">
+                {@const qtyStep = getQtyStep(selectedArticle)}
+                <div
+                  class="glass p-6 rounded-[32px] border border-brand-500/30 space-y-5 shadow-2xl"
+                >
                   <!-- FICHA ARTÍCULO -->
-                  <div class="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
-                    <div class="h-28 w-28 rounded-2xl bg-surface-soft border border-border-subtle flex items-center justify-center shrink-0 overflow-hidden">
+                  <div
+                    class="flex flex-col sm:flex-row gap-4 items-center sm:items-start"
+                  >
+                    <div
+                      class="h-28 w-28 rounded-2xl bg-surface-soft border border-border-subtle flex items-center justify-center shrink-0 overflow-hidden"
+                    >
                       {#if artImg}
                         <button
                           type="button"
@@ -611,30 +790,54 @@
                           }}
                           class="w-full h-full cursor-zoom-in p-1"
                         >
-                          <img src={artImg} alt={selectedArticle.art_des} class="w-full h-full object-contain" />
+                          <img
+                            src={artImg}
+                            alt={selectedArticle.art_des}
+                            class="w-full h-full object-contain"
+                          />
                         </button>
                       {:else}
                         <Package size={40} class="text-text-muted opacity-30" />
                       {/if}
                     </div>
 
-                    <div class="flex-1 min-w-0 space-y-2 text-center sm:text-left">
-                      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                        <span class="px-2.5 py-1 rounded-lg bg-brand-500/15 border border-brand-500/30 font-mono text-xs font-black text-brand-400">
+                    <div
+                      class="flex-1 min-w-0 space-y-2 text-center sm:text-left"
+                    >
+                      <div
+                        class="flex flex-wrap items-center justify-center sm:justify-start gap-2"
+                      >
+                        <span
+                          class="px-2.5 py-1 rounded-lg bg-brand-500/15 border border-brand-500/30 font-mono text-xs font-black text-brand-400"
+                        >
                           {selectedArticle.co_art}
                         </span>
-                        <span class="px-2.5 py-1 rounded-lg bg-surface-soft border border-border-subtle text-xs font-black uppercase text-text-base">
+                        <span
+                          class="px-2.5 py-1 rounded-lg bg-surface-soft border border-border-subtle text-xs font-black uppercase text-text-base"
+                        >
                           {selectedArticle.des_uni || selectedArticle.co_uni}
                         </span>
                       </div>
 
-                      <h3 class="text-base font-black text-text-base leading-snug">
+                      <h3
+                        class="text-base font-black text-text-base leading-snug"
+                      >
                         {selectedArticle.art_des}
                       </h3>
 
-                      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-text-muted">
-                        <span>Modelo: <strong class="text-text-base font-mono">{selectedArticle.modelo || "---"}</strong></span>
-                        <span>Referencia: <strong class="text-text-base font-mono">{selectedArticle.ref || "---"}</strong></span>
+                      <div
+                        class="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-text-muted"
+                      >
+                        <span>
+                          Modelo: <strong class="text-text-base font-mono">
+                            {selectedArticle.modelo || "---"}
+                          </strong>
+                        </span>
+                        <span>
+                          Referencia: <strong class="text-text-base font-mono">
+                            {selectedArticle.ref || "---"}
+                          </strong>
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -648,7 +851,10 @@
                       return async ({ result }) => {
                         isSubmittingEntry = false;
                         if (result.type === "success") {
-                          toast.success((result.data as any)?.message || "Conteo registrado.");
+                          toast.success(
+                            (result.data as any)?.message ||
+                              "Conteo registrado.",
+                          );
                           selectedArticle = null;
                           searchTerm = "";
                           searchResults = [];
@@ -656,7 +862,10 @@
                           countQty = activeRound === 3 ? "0" : "1";
                           await invalidateAll();
                         } else if (result.type === "failure") {
-                          toast.error((result.data as any)?.message || "No se pudo registrar el conteo.");
+                          toast.error(
+                            (result.data as any)?.message ||
+                              "No se pudo registrar el conteo.",
+                          );
                         } else {
                           toast.error("Error al registrar el conteo.");
                         }
@@ -664,20 +873,64 @@
                     }}
                     class="space-y-4 pt-2 border-t border-border-subtle/50"
                   >
-                    <input type="hidden" name="assignment_id" value={assignment.id} />
-                    <input type="hidden" name="co_art" value={selectedArticle.co_art} />
-                    <input type="hidden" name="art_des" value={selectedArticle.art_des} />
-                    <input type="hidden" name="modelo" value={selectedArticle.modelo || ""} />
-                    <input type="hidden" name="ref" value={selectedArticle.ref || ""} />
-                    <input type="hidden" name="co_uni" value={selectedArticle.co_uni || "UND"} />
-                    <input type="hidden" name="des_uni" value={selectedArticle.des_uni || selectedArticle.co_uni || "UND"} />
-                    <input type="hidden" name="campo7" value={selectedArticle.campo7 || ""} />
-                    <input type="hidden" name="co_ubicacion_profit" value={selectedProfitLocation} />
-                    <input type="hidden" name="des_ubicacion_profit" value={selectedLocationDesc} />
+                    <input
+                      type="hidden"
+                      name="assignment_id"
+                      value={assignment.id}
+                    />
+                    <input
+                      type="hidden"
+                      name="co_art"
+                      value={selectedArticle.co_art}
+                    />
+                    <input
+                      type="hidden"
+                      name="art_des"
+                      value={selectedArticle.art_des}
+                    />
+                    <input
+                      type="hidden"
+                      name="modelo"
+                      value={selectedArticle.modelo || ""}
+                    />
+                    <input
+                      type="hidden"
+                      name="ref"
+                      value={selectedArticle.ref || ""}
+                    />
+                    <input
+                      type="hidden"
+                      name="co_uni"
+                      value={selectedArticle.co_uni || "UND"}
+                    />
+                    <input
+                      type="hidden"
+                      name="des_uni"
+                      value={selectedArticle.des_uni ||
+                        selectedArticle.co_uni ||
+                        "UND"}
+                    />
+                    <input
+                      type="hidden"
+                      name="campo7"
+                      value={selectedArticle.campo7 || ""}
+                    />
+                    <input
+                      type="hidden"
+                      name="co_ubicacion_profit"
+                      value={selectedProfitLocation}
+                    />
+                    <input
+                      type="hidden"
+                      name="des_ubicacion_profit"
+                      value={selectedLocationDesc}
+                    />
 
                     <!-- SELECTOR UBICACIÓN DE PROFIT (PROPUESTA, SIN ACTUALIZAR PROFIT) -->
                     <div class="space-y-1.5">
-                      <label class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1">
+                      <label
+                        class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1"
+                      >
                         Ubicación física donde se cuenta (Catálogo Profit)
                       </label>
                       <Combobox
@@ -694,16 +947,22 @@
 
                     <!-- CANTIDAD CONTADA -->
                     <div class="space-y-1.5">
-                      <label for="count-qty-input" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1">
-                        Cantidad Contada ({selectedArticle.des_uni || selectedArticle.co_uni}) *
+                      <label
+                        for="count-qty-input"
+                        class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1"
+                      >
+                        Cantidad Contada ({selectedArticle.des_uni ||
+                          selectedArticle.co_uni}) *
                       </label>
                       <div class="flex items-center gap-2">
                         <button
                           type="button"
                           onclick={() => {
                             const cur = Number(countQty || 0);
-                            const minV = activeRound === 3 ? 0 : 1;
-                            countQty = String(Math.max(minV, cur - 1));
+                            const minV = activeRound === 3 ? 0 : qtyStep;
+                            const next =
+                              Math.round((cur - qtyStep) * 100) / 100;
+                            countQty = String(Math.max(minV, next));
                           }}
                           class="h-14 w-14 rounded-2xl bg-surface-soft hover:bg-surface-strong border border-border-subtle flex items-center justify-center cursor-pointer"
                         >
@@ -713,8 +972,8 @@
                           id="count-qty-input"
                           name="qty"
                           type="number"
-                          min={activeRound === 3 ? "0" : allowDec ? "0.0001" : "1"}
-                          step={allowDec ? "any" : "1"}
+                          min={activeRound === 3 ? "0" : String(qtyStep)}
+                          step={String(qtyStep)}
                           bind:value={countQty}
                           required
                           class="flex-1 h-14 bg-surface-base border border-border-bold rounded-2xl text-center text-2xl font-black font-mono text-text-base focus:outline-none focus:border-brand-500"
@@ -723,7 +982,9 @@
                           type="button"
                           onclick={() => {
                             const cur = Number(countQty || 0);
-                            countQty = String(cur + 1);
+                            const next =
+                              Math.round((cur + qtyStep) * 100) / 100;
+                            countQty = String(next);
                           }}
                           class="h-14 w-14 rounded-2xl bg-surface-soft hover:bg-surface-strong border border-border-subtle flex items-center justify-center cursor-pointer"
                         >
@@ -733,7 +994,10 @@
                     </div>
 
                     <div class="space-y-1.5">
-                      <label for="count-notes" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1">
+                      <label
+                        for="count-notes"
+                        class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1"
+                      >
                         Observación (opcional)
                       </label>
                       <input
@@ -771,11 +1035,17 @@
                   </form>
                 </div>
               {:else}
-                <div class="glass p-12 rounded-[32px] border border-white/5 text-center space-y-3">
+                <div
+                  class="glass p-12 rounded-[32px] border border-white/5 text-center space-y-3"
+                >
                   <Box size={44} class="mx-auto text-brand-400 opacity-30" />
-                  <h3 class="text-base font-black text-text-base">Selecciona o escanea un artículo</h3>
+                  <h3 class="text-base font-black text-text-base">
+                    Selecciona o escanea un artículo
+                  </h3>
                   <p class="text-xs text-text-muted max-w-sm mx-auto">
-                    Al seleccionar un artículo verás su ficha completa y podrás indicar la ubicación de Profit y la cantidad contada en este sitio.
+                    Al seleccionar un artículo verás su ficha completa y podrás
+                    indicar la ubicación de Profit y la cantidad contada en este
+                    sitio.
                   </p>
                 </div>
               {/if}
@@ -784,36 +1054,65 @@
         {/if}
       </div>
 
-    <!-- TAB 2: CONFIRMACIÓN Y REVISIÓN -->
+      <!-- TAB 2: CONFIRMACIÓN Y REVISIÓN -->
     {:else if activeTab === 2 && assignment}
       <div class="space-y-6" in:fade={{ duration: 120 }}>
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="glass p-5 rounded-3xl border border-white/5">
-            <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">Mis Registros</span>
-            <div class="text-2xl font-black text-text-base mt-1">{myEntries.length}</div>
+            <span
+              class="text-[10px] font-black uppercase tracking-widest text-text-muted"
+            >
+              Mis Registros
+            </span>
+            <div class="text-2xl font-black text-text-base mt-1">
+              {myEntries.length}
+            </div>
           </div>
           <div class="glass p-5 rounded-3xl border border-white/5">
-            <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">Artículos Distintos</span>
-            <div class="text-2xl font-black text-brand-400 mt-1">{myUniqueArticlesCount}</div>
+            <span
+              class="text-[10px] font-black uppercase tracking-widest text-text-muted"
+            >
+              Artículos Distintos
+            </span>
+            <div class="text-2xl font-black text-brand-400 mt-1">
+              {myUniqueArticlesCount}
+            </div>
           </div>
           <div class="glass p-5 rounded-3xl border border-white/5">
-            <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">En Borrador</span>
-            <div class="text-2xl font-black text-amber-400 mt-1">{draftCount}</div>
+            <span
+              class="text-[10px] font-black uppercase tracking-widest text-text-muted"
+            >
+              En Borrador
+            </span>
+            <div class="text-2xl font-black text-amber-400 mt-1">
+              {draftCount}
+            </div>
           </div>
           <div class="glass p-5 rounded-3xl border border-white/5">
-            <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">Unidades Mías</span>
-            <div class="text-2xl font-black text-emerald-400 mt-1">{formatNumber(myTotalUnits)}</div>
+            <span
+              class="text-[10px] font-black uppercase tracking-widest text-text-muted"
+            >
+              Unidades Mías
+            </span>
+            <div class="text-2xl font-black text-emerald-400 mt-1">
+              {formatNumber(myTotalUnits)}
+            </div>
           </div>
         </div>
 
-        <div class="glass rounded-[32px] border border-white/5 overflow-hidden shadow-2xl">
-          <div class="p-5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-4">
+        <div
+          class="glass rounded-[32px] border border-white/5 overflow-hidden shadow-2xl"
+        >
+          <div
+            class="p-5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-4"
+          >
             <div>
               <h2 class="text-lg font-black text-text-base">
                 Artículos Contados — {assignment.site?.name} (Ronda {activeRound})
               </h2>
               <p class="text-xs text-text-muted">
-                Revisa tus registros y ubicaciones indicadas antes de confirmar. Borradores: {draftCount} · Confirmados: {confirmedCount}.
+                Revisa tus registros y ubicaciones indicadas antes de confirmar.
+                Borradores: {draftCount} · Confirmados: {confirmedCount}.
               </p>
             </div>
 
@@ -828,15 +1127,25 @@
                       return async ({ result }) => {
                         isConfirmingSite = false;
                         if (result.type === "success") {
-                          toast.success((result.data as any)?.message || "Conteos confirmados.");
+                          toast.success(
+                            (result.data as any)?.message ||
+                              "Conteos confirmados.",
+                          );
                           await invalidateAll();
                         } else if (result.type === "failure") {
-                          toast.error((result.data as any)?.message || "Error al confirmar.");
+                          toast.error(
+                            (result.data as any)?.message ||
+                              "Error al confirmar.",
+                          );
                         }
                       };
                     }}
                   >
-                    <input type="hidden" name="assignment_id" value={assignment.id} />
+                    <input
+                      type="hidden"
+                      name="assignment_id"
+                      value={assignment.id}
+                    />
                     <input type="hidden" name="close_site" value="false" />
                     <button
                       type="submit"
@@ -857,15 +1166,24 @@
                     return async ({ result }) => {
                       isConfirmingSite = false;
                       if (result.type === "success") {
-                        toast.success((result.data as any)?.message || "Sitio finalizado.");
+                        toast.success(
+                          (result.data as any)?.message || "Sitio finalizado.",
+                        );
                         await invalidateAll();
                       } else if (result.type === "failure") {
-                        toast.error((result.data as any)?.message || "Error cerrando sitio.");
+                        toast.error(
+                          (result.data as any)?.message ||
+                            "Error cerrando sitio.",
+                        );
                       }
                     };
                   }}
                 >
-                  <input type="hidden" name="assignment_id" value={assignment.id} />
+                  <input
+                    type="hidden"
+                    name="assignment_id"
+                    value={assignment.id}
+                  />
                   <input type="hidden" name="close_site" value="true" />
                   <button
                     type="submit"
@@ -882,13 +1200,17 @@
 
           {#if myEntries.length === 0}
             <div class="p-12 text-center text-sm text-text-muted">
-              Aún no has registrado artículos en este sitio. Ve a la pestaña <strong>2. Conteo de Artículos</strong>.
+              Aún no has registrado artículos en este sitio. Ve a la pestaña <strong>
+                2. Conteo de Artículos
+              </strong>.
             </div>
           {:else}
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
-                  <tr class="bg-surface-soft/50 border-b border-border-subtle text-[10px] font-black uppercase tracking-wider text-text-muted">
+                  <tr
+                    class="bg-surface-soft/50 border-b border-border-subtle text-[10px] font-black uppercase tracking-wider text-text-muted"
+                  >
                     <th class="px-5 py-4">Hora</th>
                     <th class="px-5 py-4">Código</th>
                     <th class="px-5 py-4">Artículo</th>
@@ -898,20 +1220,28 @@
                     <th class="px-5 py-4 text-right">Acción</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-border-subtle/40 text-xs font-semibold">
+                <tbody
+                  class="divide-y divide-border-subtle/40 text-xs font-semibold"
+                >
                   {#each myEntries as entry}
                     {@const isEditing = editingEntryId === entry.id}
                     <tr class="hover:bg-surface-soft/30">
-                      <td class="px-5 py-3.5 font-mono text-text-muted whitespace-nowrap">
+                      <td
+                        class="px-5 py-3.5 font-mono text-text-muted whitespace-nowrap"
+                      >
                         {dayjs(entry.created_at).format("DD/MM hh:mm A")}
                       </td>
-                      <td class="px-5 py-3.5 font-mono font-black text-brand-400 whitespace-nowrap">
+                      <td
+                        class="px-5 py-3.5 font-mono font-black text-brand-400 whitespace-nowrap"
+                      >
                         {entry.co_art}
                       </td>
                       <td class="px-5 py-3.5 text-text-base">
                         <div class="font-bold">{entry.art_des}</div>
                         {#if entry.notes}
-                          <div class="text-[10px] text-text-muted italic">{entry.notes}</div>
+                          <div class="text-[10px] text-text-muted italic">
+                            {entry.notes}
+                          </div>
                         {/if}
                       </td>
                       <td class="px-5 py-3.5 min-w-[200px]">
@@ -934,26 +1264,37 @@
                       </td>
                       <td class="px-5 py-3.5 text-right whitespace-nowrap">
                         {#if isEditing}
-                          {@const allowEditDec = articleAllowsDecimals(entry)}
+                          {@const editStep = getQtyStep(entry)}
                           <input
                             type="number"
-                            min={activeRound === 3 ? "0" : allowEditDec ? "0.0001" : "1"}
-                            step={allowEditDec ? "any" : "1"}
+                            min={activeRound === 3 ? "0" : String(editStep)}
+                            step={String(editStep)}
                             bind:value={editQty}
                             class="w-24 h-9 px-2 rounded-xl bg-surface-base border border-brand-500 text-right font-mono font-black text-xs text-text-base"
                           />
                         {:else}
-                          <span class="font-mono font-black text-sm text-text-base">{formatNumber(entry.qty)}</span>
-                          <span class="text-[10px] uppercase text-text-muted ml-1">{entry.des_uni || entry.co_uni}</span>
+                          <span
+                            class="font-mono font-black text-sm text-text-base"
+                          >
+                            {formatNumber(entry.qty)}
+                          </span>
+                          <span
+                            class="text-[10px] uppercase text-text-muted ml-1"
+                          >
+                            {entry.des_uni || entry.co_uni}
+                          </span>
                         {/if}
                       </td>
                       <td class="px-5 py-3.5 text-center">
                         <span
-                          class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border {entry.status === 'confirmado'
+                          class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border {entry.status ===
+                          'confirmado'
                             ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
                             : 'bg-amber-500/10 border-amber-500/30 text-amber-400'}"
                         >
-                          {entry.status === "confirmado" ? "Confirmado" : "Borrador"}
+                          {entry.status === "confirmado"
+                            ? "Confirmado"
+                            : "Borrador"}
                         </span>
                       </td>
                       <td class="px-5 py-3.5 text-right whitespace-nowrap">
@@ -972,15 +1313,34 @@
                                       cancelEditEntry();
                                       await invalidateAll();
                                     } else if (result.type === "failure") {
-                                      toast.error((result.data as any)?.message || "Error guardando.");
+                                      toast.error(
+                                        (result.data as any)?.message ||
+                                          "Error guardando.",
+                                      );
                                     }
                                   };
                                 }}
                               >
-                                <input type="hidden" name="entry_id" value={entry.id} />
-                                <input type="hidden" name="qty" value={editQty} />
-                                <input type="hidden" name="co_ubicacion_profit" value={editLocation} />
-                                <input type="hidden" name="des_ubicacion_profit" value={editLocationDesc} />
+                                <input
+                                  type="hidden"
+                                  name="entry_id"
+                                  value={entry.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="qty"
+                                  value={editQty}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="co_ubicacion_profit"
+                                  value={editLocation}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="des_ubicacion_profit"
+                                  value={editLocationDesc}
+                                />
                                 <button
                                   type="submit"
                                   disabled={isSavingEdit}
@@ -1018,12 +1378,19 @@
                                       toast.success("Registro eliminado.");
                                       await invalidateAll();
                                     } else if (result.type === "failure") {
-                                      toast.error((result.data as any)?.message || "No se pudo eliminar.");
+                                      toast.error(
+                                        (result.data as any)?.message ||
+                                          "No se pudo eliminar.",
+                                      );
                                     }
                                   };
                                 }}
                               >
-                                <input type="hidden" name="entry_id" value={entry.id} />
+                                <input
+                                  type="hidden"
+                                  name="entry_id"
+                                  value={entry.id}
+                                />
                                 <button
                                   type="submit"
                                   class="p-2 rounded-xl bg-surface-soft hover:bg-red-500/15 text-text-muted hover:text-red-400 border border-border-subtle cursor-pointer"
@@ -1050,5 +1417,8 @@
   {/if}
 </div>
 
-<ImageViewer bind:isOpen={viewerOpen} imageUrl={viewerUrl} altText={viewerAlt} />
-
+<ImageViewer
+  bind:isOpen={viewerOpen}
+  imageUrl={viewerUrl}
+  altText={viewerAlt}
+/>
