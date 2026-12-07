@@ -33,7 +33,9 @@ services:
       - "${APP_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
-      LOCAL_PG_URL: postgresql://${PG_USER:-sync2k}:${PG_PASSWORD:-sync2k_secret}@postgres:5432/${PG_DB:-sync2k_local}
+      LOCAL_PG_URL: postgresql://${PG_USER:-sync2k}:${PG_PASSWORD:-sync2k_secret}@postgres:5432/${DEFAULT_CLIENT_DB:-sync2k_galpe}
+      SAAS_PG_URL: postgresql://${PG_USER:-sync2k}:${PG_PASSWORD:-sync2k_secret}@postgres:5432/${PG_DB:-sync2k_local}
+      COMPANY_CODE: ${COMPANY_CODE:-galpe}
       LOCAL_JWT_SECRET: ${LOCAL_JWT_SECRET:-cambia_este_secreto_local_jwt}
       UPLOADS_DIR: /app/uploads
       SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}

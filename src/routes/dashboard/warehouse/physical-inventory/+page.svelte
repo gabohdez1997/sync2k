@@ -4,7 +4,7 @@
   import { fade } from "svelte/transition";
   import { toast } from "svelte-sonner";
   import dayjs from "dayjs";
-  import { PUBLIC_SUPABASE_URL } from "$env/static/public";
+  import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
@@ -118,10 +118,10 @@
   }
 
   function getArticleImageUrl(campo7: string | undefined | null): string {
-    const clean = String(campo7 || "").trim();
-    if (!clean) return "";
-    if (clean.startsWith("http")) return clean;
-    return `${PUBLIC_SUPABASE_URL}/storage/v1/object/public/articulos/${clean}`;
+    return resolveArticleImageUrl(campo7, {
+      isLocalMode: data?.isLocalMode,
+      supabaseUrl: data?.publicSupabaseUrl,
+    });
   }
 
   function selectSession(sessionId: string) {

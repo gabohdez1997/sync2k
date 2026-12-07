@@ -27,7 +27,7 @@
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   // Estructura de menú (debe coincidir con el nav del dashboard)
-  const navStructure = [
+  const baseNavStructure = [
     {
       id: "general",
       label: "General",
@@ -288,6 +288,32 @@
     },
   ];
 
+  function buildNavStructure(isPlatformOwner: boolean) {
+    if (!isPlatformOwner) return baseNavStructure;
+    return [
+      ...baseNavStructure.map((cat) =>
+        cat.id === "security"
+          ? {
+              ...cat,
+              options: cat.options.filter((o) => o.id !== "saas_subscription"),
+            }
+          : cat,
+      ),
+      {
+        id: "superadmin",
+        label: "SuperAdmin (Plataforma)",
+        icon: ShieldCheck,
+        options: [
+          { id: "saas_dashboard", label: "Resumen SaaS", onlyRead: true },
+          { id: "saas_companies", label: "Empresas y Planes" },
+          { id: "saas_payments", label: "Reportes de Pago" },
+        ],
+      },
+    ];
+  }
+
+  let navStructure = $derived(buildNavStructure(Boolean(data.isPlatformOwner)));
+
   // ── State ──────────────────────────────────────────────────────────────────
 
   // Lista de roles (usamos data.roles como base inicial)
@@ -330,6 +356,7 @@
     banks: true,
     reports: true,
     security: true,
+    superadmin: true,
   });
 
   // Loader states
@@ -339,7 +366,7 @@
   // Inicializar permisos vacíos
   function buildEmptyPermissions() {
     const perms: typeof rolePermissions = {};
-    navStructure.forEach((cat) =>
+    buildNavStructure(Boolean(data.isPlatformOwner)).forEach((cat) =>
       cat.options.forEach((opt) => {
         perms[opt.id] = {
           read: false,

@@ -1,6 +1,8 @@
+import bcrypt from 'bcryptjs';
+import { env } from '$env/dynamic/private';
 import { getSupabaseAdmin } from '$lib/server/supabase';
 import { getActiveBranches } from '$lib/server/branches';
-import { isLocalMode } from '$lib/server/local-db';
+import { getActiveTenant, getTenantCacheKey, isLocalMode, queryLocalDb } from '$lib/server/local-db';
 
 export type CRUD = {
   read: boolean;
@@ -34,6 +36,7 @@ export type Profile = {
   allowed_warehouses: string[];
   profit_user: string | null;
   profit_pass: string | null;
+  is_superadmin?: boolean;
   theme_config: {
     mode: 'light' | 'dark' | 'system';
     accentHue: number;
@@ -41,11 +44,54 @@ export type Profile = {
   } | null;
 };
 
+export const SUPERADMIN_MODULES = new Set([
+  'saas_dashboard',
+  'saas_companies',
+  'saas_payments',
+]);
+
+export function isExplicitSuperAdmin(profile: Profile | null | undefined): boolean {
+  if (!profile) return false;
+  if (profile.is_superadmin === true) return true;
+
+  const superAdminEmails = (env.SUPERADMIN_EMAILS || process.env.SUPERADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (profile.email && superAdminEmails.includes(profile.email.toLowerCase())) {
+    return true;
+  }
+
+  return false;
+}
+
+export async function verifyCurrentUserPassword(userId: string, password: string): Promise<boolean> {
+  if (!userId || !password) return false;
+  try {
+    const res = await queryLocalDb(
+      `SELECT password_hash FROM profiles WHERE id = $1 LIMIT 1`,
+      [userId]
+    );
+    const hash = res.rows[0]?.password_hash;
+    if (!hash) return false;
+    return await bcrypt.compare(password, String(hash));
+  } catch {
+    return false;
+  }
+}
+
 export function hasPermission(
   profile: Profile,
   optionId: string,
   action: keyof CRUD = 'read'
 ): boolean {
+  if (SUPERADMIN_MODULES.has(optionId)) {
+    if (!getActiveTenant()?.isPlatformOwner) return false;
+    if (isExplicitSuperAdmin(profile)) return true;
+    return profile.permissions?.[optionId]?.[action] === true;
+  }
+
   if (!profile.permissions) {
     console.warn(`[PERMISSIONS] El perfil de ${profile.email} no tiene objeto de permisos.`);
     return false;
@@ -91,6 +137,9 @@ const PROFILE_STALE_TTL_MS = 60 * 60 * 1000; // 1 hora de respaldo stale en caso
 
 export function clearProfileCache(userId?: string) {
   if (userId) {
+    const cacheKey = `${getTenantCacheKey()}:${userId}`;
+    profileCache.delete(cacheKey);
+    inFlightProfiles.delete(cacheKey);
     profileCache.delete(userId);
     inFlightProfiles.delete(userId);
   } else {
@@ -104,8 +153,9 @@ export function clearProfileCache(userId?: string) {
  * Prioriza Supabase (Cloud). Si falla por red o saturación 500/502, usa PostgreSQL (Local) o sirve caché stale.
  */
 export async function getUserProfile(userId: string, fetchFn?: typeof fetch): Promise<Profile | null> {
+  const cacheKey = `${getTenantCacheKey()}:${userId}`;
   const now = Date.now();
-  const cached = profileCache.get(userId);
+  const cached = profileCache.get(cacheKey);
 
   // 1. Si el caché está fresco, retornar de inmediato
   if (cached && cached.expiresAt > now) {
@@ -113,8 +163,8 @@ export async function getUserProfile(userId: string, fetchFn?: typeof fetch): Pr
   }
 
   // 2. Si ya hay una consulta en curso a Supabase para este usuario, reutilizar la misma promesa (Promise Deduplication)
-  if (inFlightProfiles.has(userId)) {
-    return inFlightProfiles.get(userId)!;
+  if (inFlightProfiles.has(cacheKey)) {
+    return inFlightProfiles.get(cacheKey)!;
   }
 
   const fetchPromise = (async () => {
@@ -315,6 +365,17 @@ export async function getUserProfile(userId: string, fetchFn?: typeof fetch): Pr
       // Ignorar fallo al fusionar permiso authorize desde roles
     }
 
+    // Fallback: Si la vista profile_complete no tiene is_superadmin (ej. BD de cliente sin esa columna)
+    let resolvedSuperAdmin = Boolean(rawData.is_superadmin);
+    if (rawData.is_superadmin === undefined && isOfflineFallback) {
+      try {
+        const resSa = await queryLocalDb('SELECT is_superadmin FROM profiles WHERE id = $1', [userId]);
+        if (resSa.rows[0]) resolvedSuperAdmin = Boolean(resSa.rows[0].is_superadmin);
+      } catch {
+        // Ignorar si la columna no existe en esta BD
+      }
+    }
+
     const profile: Profile = {
       id:                rawData.id,
       full_name:         rawData.full_name ?? null,
@@ -326,10 +387,11 @@ export async function getUserProfile(userId: string, fetchFn?: typeof fetch): Pr
       allowed_warehouses: rawData.allowed_warehouses ?? [],
       profit_user:       rawData.profit_user ?? null,
       profit_pass:       rawData.profit_pass ?? null,
+      is_superadmin:     resolvedSuperAdmin,
       theme_config:      rawData.theme_config || null,
     };
 
-    profileCache.set(userId, {
+    profileCache.set(cacheKey, {
       profile,
       expiresAt: Date.now() + (localMode ? 5_000 : PROFILE_CACHE_TTL_MS),
       staleUntil: Date.now() + PROFILE_STALE_TTL_MS
@@ -338,10 +400,10 @@ export async function getUserProfile(userId: string, fetchFn?: typeof fetch): Pr
     return profile;
   })();
 
-  inFlightProfiles.set(userId, fetchPromise);
+  inFlightProfiles.set(cacheKey, fetchPromise);
   try {
     return await fetchPromise;
   } finally {
-    inFlightProfiles.delete(userId);
+    inFlightProfiles.delete(cacheKey);
   }
 }

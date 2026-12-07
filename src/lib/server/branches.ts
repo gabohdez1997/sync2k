@@ -2,7 +2,7 @@
 // Gestión de sucursales con caché en memoria y resiliencia ante saturación de Supabase
 
 import { getSupabaseAdmin } from './supabase';
-import { isLocalMode } from './local-db';
+import { getTenantCacheKey, isLocalMode } from './local-db';
 
 export function normalizeAllowDecimalsUnits(val: any): string {
   if (!val) return 'MTS, MTS2, KG';
@@ -69,14 +69,18 @@ interface CachedBranches {
   staleUntil: number;
 }
 
-let cachedBranches: CachedBranches | null = null;
-let inFlightBranchesPromise: Promise<BranchRecord[]> | null = null;
+const cachedBranchesByTenant = new Map<string, CachedBranches>();
+const inFlightBranchesByTenant = new Map<string, Promise<BranchRecord[]>>();
 
 const BRANCHES_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos fresco
 const BRANCHES_STALE_TTL_MS = 60 * 60 * 1000; // 1 hora de margen de respaldo si la BD colapsa
 
-export function clearBranchesCache() {
-  cachedBranches = null;
+export function clearBranchesCache(allTenants = false) {
+  if (allTenants) {
+    cachedBranchesByTenant.clear();
+  } else {
+    cachedBranchesByTenant.delete(getTenantCacheKey());
+  }
 }
 
 /**
@@ -84,6 +88,8 @@ export function clearBranchesCache() {
  * Utiliza caché en memoria y Promise deduplication para no saturar Supabase.
  */
 export async function getActiveBranches(fetchFn?: typeof fetch): Promise<BranchRecord[]> {
+  const tenantKey = getTenantCacheKey();
+  const cachedBranches = cachedBranchesByTenant.get(tenantKey) ?? null;
   const now = Date.now();
 
   // 1. Si el caché está fresco, retornar de inmediato
@@ -92,11 +98,11 @@ export async function getActiveBranches(fetchFn?: typeof fetch): Promise<BranchR
   }
 
   // 2. Si ya hay una consulta en curso a Supabase, unirse a ella (Promise Deduplication)
-  if (inFlightBranchesPromise) {
-    return inFlightBranchesPromise;
+  if (inFlightBranchesByTenant.has(tenantKey)) {
+    return inFlightBranchesByTenant.get(tenantKey)!;
   }
 
-  inFlightBranchesPromise = (async () => {
+  const fetchPromise = (async () => {
     try {
       const supabaseAdmin = getSupabaseAdmin(fetchFn);
       let { data: dbBranches, error } = await supabaseAdmin
@@ -196,11 +202,11 @@ export async function getActiveBranches(fetchFn?: typeof fetch): Promise<BranchR
         };
       });
 
-      cachedBranches = {
+      cachedBranchesByTenant.set(tenantKey, {
         branches: formatted,
         expiresAt: now + (isLocalMode() ? 5_000 : BRANCHES_CACHE_TTL_MS),
         staleUntil: now + BRANCHES_STALE_TTL_MS
-      };
+      });
 
       return formatted;
     } catch (err: any) {
@@ -210,11 +216,12 @@ export async function getActiveBranches(fetchFn?: typeof fetch): Promise<BranchR
       }
       return [];
     } finally {
-      inFlightBranchesPromise = null;
+      inFlightBranchesByTenant.delete(tenantKey);
     }
   })();
 
-  return inFlightBranchesPromise;
+  inFlightBranchesByTenant.set(tenantKey, fetchPromise);
+  return fetchPromise;
 }
 
 export const getBranches = getActiveBranches;

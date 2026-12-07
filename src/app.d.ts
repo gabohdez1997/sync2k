@@ -8,10 +8,14 @@ declare global {
 			session: Session | null;
 			profile: import('$lib/server/auth').Profile | null;
 			subscription: import('$lib/server/saas').SubscriptionSummary | null;
+			tenant?: import('$lib/server/local-db').TenantContext | null;
 		}
 
 		interface PageData {
 			session: Session | null;
+			isLocalMode?: boolean;
+			tenantCode?: string | null;
+			publicSupabaseUrl?: string;
 			profile?: {
 				id: string;
 				full_name: string | null;

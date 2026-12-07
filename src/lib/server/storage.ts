@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { env } from '$env/dynamic/private';
+import { getActiveTenant } from '$lib/server/local-db';
 
 export type UploadFolder = 'logos' | 'receipts' | 'branding' | 'articulos';
 
@@ -18,6 +19,19 @@ const ALLOWED_MIME_EXT: Record<string, string> = {
 export function getUploadsBaseDir(): string {
   const configured = env.UPLOADS_DIR?.trim();
   return configured ? path.resolve(configured) : path.resolve('uploads');
+}
+
+function getTenantUploadDir(folder: UploadFolder): string {
+  const baseDir = getUploadsBaseDir();
+  if (folder === 'logos') {
+    return path.join(baseDir, folder);
+  }
+  const code = getActiveTenant()?.companyCode?.trim().toLowerCase() || '';
+  const safeCode = code.replace(/[^a-z0-9._-]/g, '_');
+  if (!safeCode || safeCode === 'default') {
+    return path.join(baseDir, folder);
+  }
+  return path.join(baseDir, safeCode, folder);
 }
 
 export function isValidUploadFolder(folder: string): folder is UploadFolder {
@@ -63,7 +77,7 @@ export async function saveLocalUpload(file: File, folder: UploadFolder): Promise
     throw new Error(`Formato de archivo no permitido (${mime || 'desconocido'}). Usa ${allowedText}.`);
   }
 
-  const targetDir = path.join(getUploadsBaseDir(), folder);
+  const targetDir = getTenantUploadDir(folder);
   await fs.mkdir(targetDir, { recursive: true });
 
   const filename = `${crypto.randomUUID()}.${ext}`;
@@ -78,15 +92,46 @@ export async function readLocalUpload(folder: UploadFolder, filename: string): P
   if (!isSafeUploadFilename(filename)) {
     return null;
   }
-  const fullPath = path.join(getUploadsBaseDir(), folder, filename);
-  try {
-    const data = await fs.readFile(fullPath);
-    return {
-      data,
-      contentType: getContentTypeFromFilename(filename),
-    };
-  } catch (err: any) {
-    if (err?.code === 'ENOENT') return null;
-    throw err;
+  const primaryDir = getTenantUploadDir(folder);
+  const fallbackDir = path.join(getUploadsBaseDir(), folder);
+  const candidates = primaryDir === fallbackDir ? [primaryDir] : [primaryDir, fallbackDir];
+
+  for (const dir of candidates) {
+    const fullPath = path.join(dir, filename);
+    try {
+      const data = await fs.readFile(fullPath);
+      return {
+        data,
+        contentType: getContentTypeFromFilename(filename),
+      };
+    } catch (err: any) {
+      if (err?.code === 'ENOENT') continue;
+      throw err;
+    }
   }
+
+  if ((folder === 'receipts' || folder === 'branding') && getActiveTenant()?.isPlatformOwner) {
+    try {
+      const baseDir = getUploadsBaseDir();
+      const entries = await fs.readdir(baseDir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+        const candidatePath = path.join(baseDir, entry.name, folder, filename);
+        try {
+          const data = await fs.readFile(candidatePath);
+          return {
+            data,
+            contentType: getContentTypeFromFilename(filename),
+          };
+        } catch (err: any) {
+          if (err?.code === 'ENOENT') continue;
+          throw err;
+        }
+      }
+    } catch {
+      // Ignorar errores leyendo subdirectorios
+    }
+  }
+
+  return null;
 }

@@ -1,5 +1,6 @@
 // src/lib/server/integrations.ts
 import { getSupabaseAdmin } from '$lib/server/supabase';
+import { getTenantCacheKey } from '$lib/server/local-db';
 import fs from 'fs';
 import path from 'path';
 
@@ -219,8 +220,14 @@ export const DEFAULT_INTEGRATIONS: Record<string, IntegrationConfig> = {
 const LOCAL_DATA_DIR = path.resolve('data');
 const LOCAL_INTEGRATIONS_FILE = path.join(LOCAL_DATA_DIR, 'integrations.json');
 
-// Memory cache for serverless environments
-let memoryCache: Record<string, IntegrationConfig> | null = null;
+// Memory cache keyed por tenant para entornos multi-tenant y serverless
+const memoryCacheByTenant = new Map<string, Record<string, IntegrationConfig>>();
+
+function getIntegrationsFileForTenant(tenantKey: string): string {
+  if (!tenantKey || tenantKey === 'default') return LOCAL_INTEGRATIONS_FILE;
+  const safeTenant = tenantKey.replace(/[^a-z0-9._-]/g, '_');
+  return path.join(LOCAL_DATA_DIR, safeTenant, 'integrations.json');
+}
 
 function mergeAllowedIntegrations(parsed: Record<string, any> | null | undefined): Record<string, IntegrationConfig> {
   const result: Record<string, IntegrationConfig> = {};
@@ -246,29 +253,41 @@ function mergeAllowedIntegrations(parsed: Record<string, any> | null | undefined
 }
 
 function readLocalFallback(): Record<string, IntegrationConfig> {
-  if (memoryCache) return memoryCache;
-  try {
-    if (fs.existsSync(LOCAL_INTEGRATIONS_FILE)) {
-      const raw = fs.readFileSync(LOCAL_INTEGRATIONS_FILE, 'utf-8');
-      const parsed = JSON.parse(raw);
-      memoryCache = mergeAllowedIntegrations(parsed);
-      return memoryCache;
+  const tenantKey = getTenantCacheKey();
+  const cached = memoryCacheByTenant.get(tenantKey);
+  if (cached) return cached;
+
+  const tenantFile = getIntegrationsFileForTenant(tenantKey);
+  const candidates = tenantFile === LOCAL_INTEGRATIONS_FILE ? [LOCAL_INTEGRATIONS_FILE] : [tenantFile, LOCAL_INTEGRATIONS_FILE];
+  for (const filePath of candidates) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const parsed = JSON.parse(raw);
+        const merged = mergeAllowedIntegrations(parsed);
+        memoryCacheByTenant.set(tenantKey, merged);
+        return merged;
+      }
+    } catch (err) {
+      console.warn('[INTEGRATIONS] Fallback local no legible:', err);
     }
-  } catch (err) {
-    console.warn('[INTEGRATIONS] Fallback local no legible:', err);
   }
-  memoryCache = mergeAllowedIntegrations(null);
-  return memoryCache;
+  const defaults = mergeAllowedIntegrations(null);
+  memoryCacheByTenant.set(tenantKey, defaults);
+  return defaults;
 }
 
 function writeLocalFallback(configs: Record<string, IntegrationConfig>) {
+  const tenantKey = getTenantCacheKey();
   const filtered = mergeAllowedIntegrations(configs);
-  memoryCache = filtered;
+  memoryCacheByTenant.set(tenantKey, filtered);
   try {
-    if (!fs.existsSync(LOCAL_DATA_DIR)) {
-      fs.mkdirSync(LOCAL_DATA_DIR, { recursive: true });
+    const targetFile = getIntegrationsFileForTenant(tenantKey);
+    const targetDir = path.dirname(targetFile);
+    if (!fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true });
     }
-    fs.writeFileSync(LOCAL_INTEGRATIONS_FILE, JSON.stringify(filtered, null, 2), 'utf-8');
+    fs.writeFileSync(targetFile, JSON.stringify(filtered, null, 2), 'utf-8');
   } catch (err) {
     console.warn('[INTEGRATIONS] No se pudo escribir fallback local en disco (posible serverless):', err);
   }

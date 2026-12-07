@@ -189,15 +189,225 @@ CREATE TABLE IF NOT EXISTS sync_log (
   finished_at     TIMESTAMPTZ
 );
 
-CREATE INDEX IF NOT EXISTS idx_profiles_email       ON profiles(email);
-CREATE INDEX IF NOT EXISTS idx_profiles_active      ON profiles(active);
-CREATE INDEX IF NOT EXISTS idx_roles_name           ON roles(name);
-CREATE INDEX IF NOT EXISTS idx_user_roles_user      ON user_roles(user_id);
-CREATE INDEX IF NOT EXISTS idx_user_roles_role      ON user_roles(role_id);
-CREATE INDEX IF NOT EXISTS idx_branches_active      ON branches(active);
-CREATE INDEX IF NOT EXISTS idx_printers_branch      ON printers(branch_id);
-CREATE INDEX IF NOT EXISTS idx_audit_created        ON audit_log(created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_audit_module_date    ON audit_log(module, created_at DESC);
+CREATE TABLE IF NOT EXISTS stock_transfers (
+  id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  transfer_number  TEXT        NOT NULL,
+  source_branch_id UUID        NOT NULL REFERENCES branches(id),
+  target_branch_id UUID        NOT NULL REFERENCES branches(id),
+  source_ajue_num  TEXT,
+  target_ajue_num  TEXT,
+  status           TEXT        NOT NULL DEFAULT 'TRANSITO',
+  motivo           TEXT        DEFAULT 'Traslado de inventario entre sedes',
+  created_by       TEXT        NOT NULL,
+  accepted_by      TEXT,
+  accepted_at      TIMESTAMPTZ,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS stock_transfer_items (
+  id             UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  transfer_id    UUID        NOT NULL REFERENCES stock_transfers(id) ON DELETE CASCADE,
+  co_art         TEXT        NOT NULL,
+  art_des        TEXT,
+  co_alma_source TEXT        NOT NULL DEFAULT '01',
+  co_alma_target TEXT        NOT NULL DEFAULT '01',
+  total_art      NUMERIC     NOT NULL DEFAULT 1,
+  accepted_art   NUMERIC     NOT NULL DEFAULT 0,
+  costo_unit     NUMERIC     NOT NULL DEFAULT 0,
+  co_uni         VARCHAR(20) DEFAULT 'UND',
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS inventory_sessions (
+  id                UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  branch_id         TEXT        NOT NULL,
+  branch_name       TEXT        NOT NULL DEFAULT '',
+  co_alma           TEXT        NOT NULL,
+  des_alma          TEXT        NOT NULL DEFAULT '',
+  name              TEXT        NOT NULL,
+  notes             TEXT        NOT NULL DEFAULT '',
+  status            TEXT        NOT NULL DEFAULT 'ronda_1' CHECK (status IN ('abierta', 'ronda_1', 'ronda_2', 'ronda_3', 'cerrada')),
+  snapshot_taken_at TIMESTAMPTZ,
+  snapshot_count    INTEGER     NOT NULL DEFAULT 0,
+  created_by        UUID,
+  created_by_name   TEXT        NOT NULL DEFAULT '',
+  closed_at         TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS inventory_sites (
+  id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id  UUID        NOT NULL REFERENCES inventory_sessions(id) ON DELETE CASCADE,
+  code        TEXT        NOT NULL DEFAULT '',
+  name        TEXT        NOT NULL,
+  description TEXT        NOT NULL DEFAULT '',
+  sort_order  INTEGER     NOT NULL DEFAULT 0,
+  active      BOOLEAN     NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_inv_sites_session_name UNIQUE (session_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_groups (
+  id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id      UUID        NOT NULL REFERENCES inventory_sessions(id) ON DELETE CASCADE,
+  name            TEXT        NOT NULL,
+  description     TEXT        NOT NULL DEFAULT '',
+  is_round3_group BOOLEAN     NOT NULL DEFAULT FALSE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_inv_groups_session_name UNIQUE (session_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_group_members (
+  id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id UUID        NOT NULL REFERENCES inventory_sessions(id) ON DELETE CASCADE,
+  group_id   UUID        NOT NULL REFERENCES inventory_groups(id) ON DELETE CASCADE,
+  user_id    UUID        NOT NULL,
+  user_name  TEXT        NOT NULL DEFAULT '',
+  user_email TEXT        NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_inv_group_member UNIQUE (group_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_assignments (
+  id                UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id        UUID        NOT NULL REFERENCES inventory_sessions(id) ON DELETE CASCADE,
+  round_number      SMALLINT    NOT NULL CHECK (round_number IN (1, 2, 3)),
+  site_id           UUID        NOT NULL REFERENCES inventory_sites(id) ON DELETE CASCADE,
+  group_id          UUID        NOT NULL REFERENCES inventory_groups(id) ON DELETE CASCADE,
+  status            TEXT        NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'en_progreso', 'confirmado')),
+  confirmed_at      TIMESTAMPTZ,
+  confirmed_by      UUID,
+  confirmed_by_name TEXT        NOT NULL DEFAULT '',
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_inv_assignment_round_site UNIQUE (session_id, round_number, site_id)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_count_entries (
+  id                   UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id           UUID           NOT NULL REFERENCES inventory_sessions(id) ON DELETE CASCADE,
+  assignment_id        UUID           NOT NULL REFERENCES inventory_assignments(id) ON DELETE CASCADE,
+  round_number         SMALLINT       NOT NULL CHECK (round_number IN (1, 2, 3)),
+  site_id              UUID           NOT NULL REFERENCES inventory_sites(id) ON DELETE CASCADE,
+  group_id             UUID           NOT NULL REFERENCES inventory_groups(id) ON DELETE CASCADE,
+  co_art               TEXT           NOT NULL,
+  art_des              TEXT           NOT NULL DEFAULT '',
+  modelo               TEXT           NOT NULL DEFAULT '',
+  ref                  TEXT           NOT NULL DEFAULT '',
+  co_uni               TEXT           NOT NULL DEFAULT 'UND',
+  des_uni              TEXT           NOT NULL DEFAULT 'UND',
+  campo7               TEXT           NOT NULL DEFAULT '',
+  qty                  NUMERIC(18, 5) NOT NULL CHECK (qty >= 0),
+  co_ubicacion_profit  TEXT           NOT NULL DEFAULT '',
+  des_ubicacion_profit TEXT           NOT NULL DEFAULT '',
+  user_id              UUID           NOT NULL,
+  user_name            TEXT           NOT NULL DEFAULT '',
+  status               TEXT           NOT NULL DEFAULT 'borrador' CHECK (status IN ('borrador', 'confirmado')),
+  notes                TEXT           NOT NULL DEFAULT '',
+  created_at           TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+  updated_at           TIMESTAMPTZ    NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS inventory_system_snapshots (
+  id            UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id    UUID           NOT NULL REFERENCES inventory_sessions(id) ON DELETE CASCADE,
+  co_art        TEXT           NOT NULL,
+  art_des       TEXT           NOT NULL DEFAULT '',
+  modelo        TEXT           NOT NULL DEFAULT '',
+  ref           TEXT           NOT NULL DEFAULT '',
+  co_uni        TEXT           NOT NULL DEFAULT 'UND',
+  des_uni       TEXT           NOT NULL DEFAULT 'UND',
+  co_lin        TEXT           NOT NULL DEFAULT '',
+  lin_des       TEXT           NOT NULL DEFAULT '',
+  co_cat        TEXT           NOT NULL DEFAULT '',
+  cat_des       TEXT           NOT NULL DEFAULT '',
+  campo7        TEXT           NOT NULL DEFAULT '',
+  stock_act     NUMERIC(18, 5) NOT NULL DEFAULT 0,
+  stock_des     NUMERIC(18, 5) NOT NULL DEFAULT 0,
+  co_ubicacion  TEXT           NOT NULL DEFAULT '',
+  co_ubicacion2 TEXT           NOT NULL DEFAULT '',
+  co_ubicacion3 TEXT           NOT NULL DEFAULT '',
+  created_at    TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_inv_snapshot_session_art UNIQUE (session_id, co_art)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_round3_targets (
+  id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id    UUID        NOT NULL REFERENCES inventory_sessions(id) ON DELETE CASCADE,
+  co_art        TEXT        NOT NULL,
+  art_des       TEXT        NOT NULL DEFAULT '',
+  modelo        TEXT        NOT NULL DEFAULT '',
+  ref           TEXT        NOT NULL DEFAULT '',
+  co_uni        TEXT        NOT NULL DEFAULT 'UND',
+  des_uni       TEXT        NOT NULL DEFAULT 'UND',
+  campo7        TEXT        NOT NULL DEFAULT '',
+  site_id       UUID        NOT NULL REFERENCES inventory_sites(id) ON DELETE CASCADE,
+  assignment_id UUID        REFERENCES inventory_assignments(id) ON DELETE SET NULL,
+  status        TEXT        NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'contado')),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_inv_r3_target UNIQUE (session_id, co_art, site_id)
+);
+
+CREATE TABLE IF NOT EXISTS hka_emitted_invoices (
+  id                    TEXT        PRIMARY KEY,
+  profit_doc_num        TEXT,
+  id_servicio           BIGINT,
+  periodo               TEXT        NOT NULL DEFAULT '',
+  cliente_nombre        TEXT        NOT NULL DEFAULT '',
+  cliente_cedula        TEXT        NOT NULL DEFAULT '',
+  tipo_identificacion   TEXT,
+  numero_identificacion TEXT,
+  tipo_documento        TEXT        NOT NULL DEFAULT '01',
+  serie                 TEXT        NOT NULL DEFAULT '',
+  numero_documento      TEXT        NOT NULL DEFAULT '',
+  numero_control        TEXT        NOT NULL DEFAULT '',
+  rango_asignado        TEXT,
+  url_consulta          TEXT,
+  imprenta_digital      TEXT,
+  monto_usd             NUMERIC,
+  monto_ves             NUMERIC     NOT NULL DEFAULT 0,
+  base_imponible_ves    NUMERIC     NOT NULL DEFAULT 0,
+  iva_ves               NUMERIC     NOT NULL DEFAULT 0,
+  tasa_bcv              NUMERIC,
+  tasa_bcv_fecha        TEXT,
+  hka_codigo            TEXT        NOT NULL DEFAULT '',
+  hka_mensaje           TEXT        NOT NULL DEFAULT '',
+  hka_fecha_asignacion  TEXT,
+  hka_hora_asignacion   TEXT,
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by            TEXT,
+  raw_resultado         JSONB
+);
+
+CREATE INDEX IF NOT EXISTS idx_profiles_email                 ON profiles(email);
+CREATE INDEX IF NOT EXISTS idx_profiles_active                ON profiles(active);
+CREATE INDEX IF NOT EXISTS idx_roles_name                     ON roles(name);
+CREATE INDEX IF NOT EXISTS idx_user_roles_user                ON user_roles(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_roles_role                ON user_roles(role_id);
+CREATE INDEX IF NOT EXISTS idx_branches_active                ON branches(active);
+CREATE INDEX IF NOT EXISTS idx_printers_branch                ON printers(branch_id);
+CREATE INDEX IF NOT EXISTS idx_audit_created                  ON audit_log(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_module_date              ON audit_log(module, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_stock_transfers_source         ON stock_transfers(source_branch_id);
+CREATE INDEX IF NOT EXISTS idx_stock_transfers_target         ON stock_transfers(target_branch_id);
+CREATE INDEX IF NOT EXISTS idx_stock_transfers_created        ON stock_transfers(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_stock_transfer_items_transfer  ON stock_transfer_items(transfer_id);
+CREATE INDEX IF NOT EXISTS idx_inv_sessions_branch_status     ON inventory_sessions(branch_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_inv_sites_session_order        ON inventory_sites(session_id, sort_order, name);
+CREATE INDEX IF NOT EXISTS idx_inv_groups_session             ON inventory_groups(session_id, name);
+CREATE INDEX IF NOT EXISTS idx_inv_group_members_user         ON inventory_group_members(session_id, user_id);
+CREATE INDEX IF NOT EXISTS idx_inv_assignments_group          ON inventory_assignments(session_id, group_id, round_number);
+CREATE INDEX IF NOT EXISTS idx_inv_entries_session_art        ON inventory_count_entries(session_id, co_art);
+CREATE INDEX IF NOT EXISTS idx_inv_entries_session_round_site ON inventory_count_entries(session_id, round_number, site_id);
+CREATE INDEX IF NOT EXISTS idx_inv_entries_assignment_user    ON inventory_count_entries(assignment_id, user_id);
+CREATE INDEX IF NOT EXISTS idx_inv_snapshot_session_art       ON inventory_system_snapshots(session_id, co_art);
+CREATE INDEX IF NOT EXISTS idx_inv_r3_session_site            ON inventory_round3_targets(session_id, site_id, status);
+CREATE INDEX IF NOT EXISTS idx_hka_emitted_periodo            ON hka_emitted_invoices(periodo, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hka_emitted_profit_doc         ON hka_emitted_invoices(profit_doc_num);
+CREATE INDEX IF NOT EXISTS idx_hka_emitted_control            ON hka_emitted_invoices(numero_control);
+CREATE INDEX IF NOT EXISTS idx_hka_emitted_serie_doc          ON hka_emitted_invoices(serie, numero_documento);
 
 CREATE OR REPLACE FUNCTION update_updated_at()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
@@ -215,6 +425,18 @@ CREATE TRIGGER trg_roles_updated BEFORE UPDATE ON roles FOR EACH ROW EXECUTE FUN
 
 DROP TRIGGER IF EXISTS trg_branches_updated ON branches;
 CREATE TRIGGER trg_branches_updated BEFORE UPDATE ON branches FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+DROP TRIGGER IF EXISTS trg_stock_transfers_updated ON stock_transfers;
+CREATE TRIGGER trg_stock_transfers_updated BEFORE UPDATE ON stock_transfers FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+DROP TRIGGER IF EXISTS trg_inv_sessions_updated ON inventory_sessions;
+CREATE TRIGGER trg_inv_sessions_updated BEFORE UPDATE ON inventory_sessions FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+DROP TRIGGER IF EXISTS trg_inv_assignments_updated ON inventory_assignments;
+CREATE TRIGGER trg_inv_assignments_updated BEFORE UPDATE ON inventory_assignments FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+DROP TRIGGER IF EXISTS trg_inv_entries_updated ON inventory_count_entries;
+CREATE TRIGGER trg_inv_entries_updated BEFORE UPDATE ON inventory_count_entries FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 CREATE OR REPLACE FUNCTION get_merged_permissions(p_user_id UUID)
 RETURNS JSONB LANGUAGE plpgsql STABLE AS $$

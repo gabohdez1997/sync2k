@@ -20,8 +20,7 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
-  import { supabase } from "$lib/supabase";
-  import { PUBLIC_SUPABASE_URL } from "$env/static/public";
+  import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import type { PageData, ActionData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -132,11 +131,12 @@
   let cacheBusters = $state<Record<string, number>>({});
 
   function getImgSrc(article: any): string {
-    if (!article.campo7 || article.campo7.trim() === "") return "";
-    if (article.campo7.startsWith("http")) return article.campo7;
     const code = (article.co_art || article.codigo || article.id || "").trim();
-    const bust = cacheBusters[code] ? `?t=${cacheBusters[code]}` : "";
-    return `${PUBLIC_SUPABASE_URL}/storage/v1/object/public/articulos/${article.campo7.trim()}${bust}`;
+    return resolveArticleImageUrl(article.campo7, {
+      isLocalMode: data?.isLocalMode,
+      supabaseUrl: data?.publicSupabaseUrl,
+      cacheBust: cacheBusters[code] || null,
+    });
   }
 
   function triggerFileInput(article: any) {

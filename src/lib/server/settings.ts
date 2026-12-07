@@ -1,6 +1,6 @@
 // src/lib/server/settings.ts
 import { getSupabaseAdmin } from './supabase';
-import { isLocalMode } from './local-db';
+import { getTenantCacheKey, isLocalMode } from './local-db';
 
 export interface SystemSettings {
   app_name: string;
@@ -27,11 +27,15 @@ interface CachedSettings {
   expiresAt: number;
 }
 
-let cachedSettings: CachedSettings | null = null;
+const cachedSettingsByTenant = new Map<string, CachedSettings>();
 const SETTINGS_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos de cache en memoria
 
-export function clearSettingsCache() {
-  cachedSettings = null;
+export function clearSettingsCache(allTenants = false) {
+  if (allTenants) {
+    cachedSettingsByTenant.clear();
+  } else {
+    cachedSettingsByTenant.delete(getTenantCacheKey());
+  }
 }
 
 /**
@@ -39,6 +43,8 @@ export function clearSettingsCache() {
  * Si la tabla no existe o falla, devuelve valores por defecto.
  */
 export async function getSystemSettings(fetchFn?: typeof fetch): Promise<SystemSettings> {
+  const tenantKey = getTenantCacheKey();
+  const cachedSettings = cachedSettingsByTenant.get(tenantKey) ?? null;
   const now = Date.now();
   if (cachedSettings && cachedSettings.expiresAt > now) {
     return cachedSettings.settings;
@@ -61,7 +67,7 @@ export async function getSystemSettings(fetchFn?: typeof fetch): Promise<SystemS
       ...data
     };
     const ttl = isLocalMode() ? 5_000 : SETTINGS_CACHE_TTL_MS;
-    cachedSettings = { settings, expiresAt: now + ttl };
+    cachedSettingsByTenant.set(tenantKey, { settings, expiresAt: now + ttl });
     return settings;
   } catch (err) {
     console.warn('[SETTINGS] Error fetching system settings, using defaults.');

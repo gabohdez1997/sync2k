@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import { createClient } from '@supabase/supabase-js';
 import { env as publicEnv } from '$env/dynamic/public';
 import { getSupabaseAdmin } from '$lib/server/supabase';
+import { isLocalMode } from '$lib/server/local-db';
 import type { Profile } from '$lib/server/auth';
 import type { RequestHandler } from './$types';
 
@@ -244,12 +245,12 @@ export const POST: RequestHandler = async ({ request, locals, fetch }) => {
 		}
 
 		let passwordVerified = false;
-		let useOfflineFallback = false;
+		let useOfflineFallback = isLocalMode();
 
 		const supabaseUrl = publicEnv.PUBLIC_SUPABASE_URL || process.env.PUBLIC_SUPABASE_URL || '';
 		const supabaseAnonKey = publicEnv.PUBLIC_SUPABASE_ANON_KEY || process.env.PUBLIC_SUPABASE_ANON_KEY || '';
 
-		if (supabaseUrl && supabaseAnonKey) {
+		if (!useOfflineFallback && supabaseUrl && supabaseAnonKey) {
 			try {
 				const statelessSupabase = createClient(supabaseUrl, supabaseAnonKey, {
 					global: { fetch },

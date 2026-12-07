@@ -1,11 +1,19 @@
 import { env } from '$env/dynamic/private';
-import type { Profile } from '$lib/server/auth';
+import { isExplicitSuperAdmin, type Profile } from '$lib/server/auth';
 import {
+  clearTenantResolverCache,
+  getActiveTenant,
   getSaasPool,
+  getTenantCacheKey,
   isSeparateSaasDb,
   queryLocalDb,
   querySaasDb,
 } from '$lib/server/local-db';
+import {
+  inspectClientDatabase,
+  sanitizeDbName,
+  type ClientDbInspection,
+} from '$lib/server/provisioning';
 
 export type CompanyStatus = 'active' | 'trial' | 'suspended' | 'cancelled';
 export type BillingCycle = 'monthly' | 'yearly' | 'custom';
@@ -35,6 +43,14 @@ export interface Company {
   footer_text: string | null;
   status: CompanyStatus;
   is_platform_owner: boolean;
+  db_name: string | null;
+  db_host: string | null;
+  db_port: number;
+  db_provisioned: boolean;
+  db_provisioned_at: string | null;
+  agent_url: string | null;
+  agent_token: string | null;
+  app_domain: string | null;
   settings: Record<string, any>;
   created_at: string;
   updated_at: string;
@@ -106,6 +122,7 @@ export interface SubscriptionSummary {
 export interface CompanyWithSubscription extends Company {
   subscription: (CompanySubscription & { plan?: Partial<SubscriptionPlan> }) | null;
   summary: SubscriptionSummary;
+  dbInspection?: ClientDbInspection | null;
 }
 
 export interface PaymentMethod {
@@ -205,34 +222,9 @@ export function formatPgError(err: any): PgErrorInfo {
 
 export function isPlatformSuperAdmin(profile: Profile | null | undefined): boolean {
   if (!profile) return false;
+  if (!getActiveTenant()?.isPlatformOwner) return false;
 
-  const superAdminEmails = (env.SUPERADMIN_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-  if (profile.email && superAdminEmails.includes(profile.email.toLowerCase())) {
-    return true;
-  }
-
-  if (profile.permissions?.saas_companies?.read === true) {
-    return true;
-  }
-
-  const hasSuperOrAdminRole = profile.roles?.some((r: any) => {
-    const roleName = (typeof r === 'string' ? r : r?.name || '').toLowerCase();
-    return (
-      roleName.includes('superadmin') ||
-      roleName.includes('admin') ||
-      roleName.includes('administrador')
-    );
-  });
-
-  if (hasSuperOrAdminRole && profile.permissions?.saas_companies?.read !== false) {
-    return true;
-  }
-
-  return false;
+  return isExplicitSuperAdmin(profile) || profile.permissions?.saas_companies?.read === true;
 }
 
 async function saasTableExists(tableName: string): Promise<boolean> {
@@ -271,12 +263,17 @@ function getLocalDbNameFromEnv(): string | null {
 export async function resolveUserCompanyId(profile: Profile | null | undefined): Promise<string | null> {
   if (!profile) return null;
 
-  const envCompanyCode = env.COMPANY_CODE?.trim();
-  if (envCompanyCode) {
+  const activeTenant = getActiveTenant();
+  if (activeTenant?.companyId) {
+    return activeTenant.companyId;
+  }
+
+  const resolvedCompanyCode = activeTenant?.companyCode || env.COMPANY_CODE?.trim();
+  if (resolvedCompanyCode) {
     try {
       const byCode = await querySaasDb(
         `SELECT id FROM companies WHERE LOWER(code) = LOWER($1) LIMIT 1`,
-        [envCompanyCode]
+        [resolvedCompanyCode]
       );
       if (byCode.rows[0]?.id) {
         return String(byCode.rows[0].id);
@@ -286,7 +283,7 @@ export async function resolveUserCompanyId(profile: Profile | null | undefined):
     }
   }
 
-  const localDbName = getLocalDbNameFromEnv();
+  const localDbName = activeTenant?.dbName || getLocalDbNameFromEnv();
   if (localDbName) {
     try {
       if (await saasColumnExists('companies', 'db_name')) {
@@ -432,6 +429,14 @@ function mapCompanyRow(row: any): Company {
     footer_text: row.footer_text ?? null,
     status: row.status as CompanyStatus,
     is_platform_owner: Boolean(row.is_platform_owner),
+    db_name: row.db_name ?? null,
+    db_host: row.db_host ?? null,
+    db_port: Number(row.db_port || 5432),
+    db_provisioned: Boolean(row.db_provisioned),
+    db_provisioned_at: row.db_provisioned_at ? new Date(row.db_provisioned_at).toISOString() : null,
+    agent_url: row.agent_url ?? null,
+    agent_token: row.agent_token ?? null,
+    app_domain: row.app_domain ?? null,
     settings: typeof row.settings === 'object' && row.settings ? row.settings : {},
     created_at: new Date(row.created_at).toISOString(),
     updated_at: new Date(row.updated_at).toISOString(),
@@ -567,7 +572,8 @@ async function getUsageMaps(currentCompanyId?: string | null): Promise<{
 }
 
 export async function listCompaniesWithSubscriptions(
-  currentCompanyId?: string | null
+  currentCompanyId?: string | null,
+  options?: { inspectDbs?: boolean }
 ): Promise<CompanyWithSubscription[]> {
   const res = await querySaasDb(
     `SELECT
@@ -604,9 +610,21 @@ export async function listCompaniesWithSubscriptions(
   );
 
   const { branchesByCompany, usersByCompany } = await getUsageMaps(currentCompanyId);
+  const mappedCompanies = res.rows.map((row) => mapCompanyRow(row));
 
-  return res.rows.map((row) => {
-    const company = mapCompanyRow(row);
+  const inspectionResults = options?.inspectDbs
+    ? await Promise.allSettled(
+        mappedCompanies.map((c) =>
+          c.db_name ? inspectClientDatabase(c.db_name, c.db_host, c.db_port) : Promise.resolve(null)
+        )
+      )
+    : [];
+
+  return res.rows.map((row, idx) => {
+    const company = mappedCompanies[idx];
+    const inspRes = inspectionResults[idx];
+    const dbInspection = inspRes?.status === 'fulfilled' ? inspRes.value : null;
+
     const subscription = row.sub_id
       ? {
           id: String(row.sub_id),
@@ -643,8 +661,12 @@ export async function listCompaniesWithSubscriptions(
       : null;
 
     const usage = {
-      branchesCount: branchesByCompany.get(company.id) ?? 0,
-      usersCount: usersByCompany.get(company.id) ?? 0,
+      branchesCount: dbInspection?.reachable
+        ? dbInspection.branchesCount
+        : (branchesByCompany.get(company.id) ?? 0),
+      usersCount: dbInspection?.reachable
+        ? dbInspection.usersCount
+        : (usersByCompany.get(company.id) ?? 0),
     };
 
     const summary = computeSubscriptionSummary(company, subscription, usage);
@@ -653,6 +675,7 @@ export async function listCompaniesWithSubscriptions(
       ...company,
       subscription,
       summary,
+      dbInspection,
     };
   });
 }
@@ -669,8 +692,11 @@ export function invalidateSubscriptionCache(): void {
   subscriptionBannerCache.clear();
 }
 
-export async function getCompanyById(companyId: string): Promise<CompanyWithSubscription | null> {
-  const companies = await listCompaniesWithSubscriptions(companyId);
+export async function getCompanyById(
+  companyId: string,
+  options?: { inspectDbs?: boolean }
+): Promise<CompanyWithSubscription | null> {
+  const companies = await listCompaniesWithSubscriptions(companyId, options);
   return companies.find((c) => c.id === companyId) ?? null;
 }
 
@@ -679,7 +705,7 @@ export async function getSubscriptionBannerForProfile(
   options?: { fresh?: boolean }
 ): Promise<SubscriptionSummary | null> {
   if (!profile) return null;
-  const cacheKey = env.COMPANY_CODE?.trim().toLowerCase() || profile.id;
+  const cacheKey = getTenantCacheKey() || profile.id;
   const now = Date.now();
   if (!options?.fresh) {
     const cached = subscriptionBannerCache.get(cacheKey);
@@ -719,6 +745,12 @@ export interface UpsertCompanyInput {
   footer_text?: string | null;
   status?: CompanyStatus;
   is_platform_owner?: boolean;
+  db_name?: string | null;
+  db_host?: string | null;
+  db_port?: number | null;
+  agent_url?: string | null;
+  agent_token?: string | null;
+  app_domain?: string | null;
   plan_id?: string | null;
   billing_cycle?: BillingCycle;
   ends_at?: string | null;
@@ -735,12 +767,15 @@ export async function createCompany(input: UpsertCompanyInput): Promise<Company>
       await client.query(`UPDATE companies SET is_platform_owner = false WHERE is_platform_owner = true`);
     }
 
+    const safeDbName = sanitizeDbName(input.db_name?.trim() || input.code);
+
     const res = await client.query(
       `INSERT INTO companies (
         code, name, business_name, rif, email, phone, address, logo_url,
-        primary_color, app_title, footer_text, status, is_platform_owner
+        primary_color, app_title, footer_text, status, is_platform_owner,
+        db_name, db_host, db_port, agent_url, agent_token, app_domain
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
       RETURNING *`,
       [
         input.code.trim().toLowerCase(),
@@ -756,6 +791,12 @@ export async function createCompany(input: UpsertCompanyInput): Promise<Company>
         input.footer_text?.trim() || null,
         input.status || 'active',
         Boolean(input.is_platform_owner),
+        safeDbName,
+        input.db_host?.trim() || null,
+        Number(input.db_port || 5432),
+        input.agent_url?.trim() || null,
+        input.agent_token?.trim() || null,
+        input.app_domain?.trim() || null,
       ]
     );
 
@@ -793,6 +834,8 @@ export async function createCompany(input: UpsertCompanyInput): Promise<Company>
     }
 
     await client.query('COMMIT');
+    clearTenantResolverCache();
+    invalidateSubscriptionCache();
     return company;
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -814,7 +857,25 @@ export async function updateCompany(companyId: string, input: UpsertCompanyInput
         `UPDATE companies SET is_platform_owner = false WHERE is_platform_owner = true AND id <> $1`,
         [companyId]
       );
+    } else {
+      const currentRes = await client.query(
+        `SELECT is_platform_owner FROM companies WHERE id = $1 LIMIT 1`,
+        [companyId]
+      );
+      if (currentRes.rows[0]?.is_platform_owner) {
+        const otherOwnersRes = await client.query(
+          `SELECT COUNT(*)::int AS total FROM companies WHERE is_platform_owner = true AND id <> $1`,
+          [companyId]
+        );
+        if (Number(otherOwnersRes.rows[0]?.total ?? 0) === 0) {
+          throw new Error(
+            'Debe existir al menos una empresa propietaria de la plataforma. Para transferir la propiedad, marca otra empresa como propietaria.'
+          );
+        }
+      }
     }
+
+    const safeDbName = sanitizeDbName(input.db_name?.trim() || input.code);
 
     const res = await client.query(
       `UPDATE companies
@@ -832,6 +893,12 @@ export async function updateCompany(companyId: string, input: UpsertCompanyInput
          footer_text = $12,
          status = $13,
          is_platform_owner = $14,
+         db_name = $15,
+         db_host = $16,
+         db_port = $17,
+         agent_url = $18,
+         agent_token = $19,
+         app_domain = $20,
          updated_at = now()
        WHERE id = $1
        RETURNING *`,
@@ -850,6 +917,12 @@ export async function updateCompany(companyId: string, input: UpsertCompanyInput
         input.footer_text?.trim() || null,
         input.status || 'active',
         Boolean(input.is_platform_owner),
+        safeDbName,
+        input.db_host?.trim() || null,
+        Number(input.db_port || 5432),
+        input.agent_url?.trim() || null,
+        input.agent_token?.trim() || null,
+        input.app_domain?.trim() || null,
       ]
     );
 
@@ -858,6 +931,8 @@ export async function updateCompany(companyId: string, input: UpsertCompanyInput
     }
 
     await client.query('COMMIT');
+    clearTenantResolverCache();
+    invalidateSubscriptionCache();
     return mapCompanyRow(res.rows[0]);
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -872,7 +947,25 @@ export async function setCompanyStatus(companyId: string, status: CompanyStatus)
     `UPDATE companies SET status = $2, updated_at = now() WHERE id = $1`,
     [companyId, status]
   );
+  clearTenantResolverCache();
   invalidateSubscriptionCache();
+}
+
+export async function deleteCompanyRecord(companyId: string): Promise<Company> {
+  const existing = await querySaasDb(`SELECT * FROM companies WHERE id = $1 LIMIT 1`, [companyId]);
+  if ((existing.rowCount ?? 0) === 0) {
+    throw new Error('Empresa no encontrada.');
+  }
+
+  const company = mapCompanyRow(existing.rows[0]);
+  if (company.is_platform_owner) {
+    throw new Error('No se puede eliminar la empresa propietaria de la plataforma.');
+  }
+
+  await querySaasDb(`DELETE FROM companies WHERE id = $1`, [companyId]);
+  clearTenantResolverCache();
+  invalidateSubscriptionCache();
+  return company;
 }
 
 export async function listPlans(onlyActive = false): Promise<SubscriptionPlan[]> {
@@ -1377,4 +1470,49 @@ export async function rejectPaymentReport(
 
   invalidateSubscriptionCache();
   return mapPaymentReportRow(res.rows[0]);
+}
+
+export async function getPendingReportsCount(): Promise<number> {
+  const res = await querySaasDb(`SELECT COUNT(*)::int AS total FROM payment_reports WHERE status = 'pending'`);
+  return Number(res.rows[0]?.total ?? 0);
+}
+
+export async function getDashboardMetrics() {
+  const [companies, reports] = await Promise.all([
+    listCompaniesWithSubscriptions(null, { inspectDbs: true }),
+    listPaymentReports({ status: 'all' }),
+  ]);
+
+  const activeCompanies = companies.filter((c) => c.summary.effectiveStatus === 'active').length;
+  const warningCompanies = companies.filter(
+    (c) =>
+      c.summary.effectiveStatus === 'expiring_soon' ||
+      c.summary.effectiveStatus === 'grace' ||
+      c.summary.effectiveStatus === 'no_subscription'
+  ).length;
+  const blockedCompanies = companies.filter(
+    (c) =>
+      c.summary.effectiveStatus === 'expired' ||
+      c.summary.effectiveStatus === 'suspended'
+  ).length;
+
+  const pendingReports = reports.filter((r) => r.status === 'pending');
+  const approvedTotalUsd = reports
+    .filter((r) => r.status === 'approved')
+    .reduce((acc, r) => acc + (r.amount_usd ?? (r.currency === 'VES' ? 0 : r.amount)), 0);
+
+  const attentionCompanies = companies
+    .filter((c) => c.summary.effectiveStatus !== 'active')
+    .slice(0, 8);
+
+  return {
+    totalCompanies: companies.length,
+    activeCompanies,
+    warningCompanies,
+    blockedCompanies,
+    pendingReportsCount: pendingReports.length,
+    approvedTotalUsd,
+    attentionCompanies,
+    recentPendingReports: pendingReports.slice(0, 6),
+  };
 }

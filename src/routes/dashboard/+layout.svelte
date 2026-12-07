@@ -74,6 +74,16 @@
   let isSaasBillingRoute = $derived(
     $page.url.pathname.startsWith("/dashboard/system/subscription")
   );
+  let brandName = $derived((data.systemSettings?.app_name || "Sync2K").trim());
+  let brandLogoUrl = $derived((data.systemSettings?.app_logo_url || "").trim());
+  let brandLogoError = $state(false);
+  $effect(() => {
+    brandLogoUrl;
+    brandLogoError = false;
+  });
+  let showBrandLogo = $derived(
+    Boolean(brandLogoUrl && brandLogoUrl !== "/logo.png" && !brandLogoError)
+  );
 
   // Tasa BCV Oficial
   let currentTasa = $state<number | null>(data.tasaBcv ?? null);
@@ -504,6 +514,31 @@
         },
       ],
     },
+    {
+      id: "superadmin",
+      label: "SuperAdmin",
+      icon: ShieldCheck,
+      subItems: [
+        {
+          id: "saas_dashboard",
+          label: "Resumen SaaS",
+          href: "/dashboard/superadmin",
+          icon: LayoutDashboard,
+        },
+        {
+          id: "saas_companies",
+          label: "Empresas y Planes",
+          href: "/dashboard/superadmin/companies",
+          icon: Building,
+        },
+        {
+          id: "saas_payments",
+          label: "Reportes de Pago",
+          href: "/dashboard/superadmin/payment-reports",
+          icon: Receipt,
+        },
+      ],
+    },
   ];
 
   // Estado de grupos expandidos (solo para Desktop Sidebar y Móvil)
@@ -515,6 +550,7 @@
     banks: false,
     reports: false,
     security: false,
+    superadmin: false,
   });
 
   // Grupo actualmente en hover o persistente (para el sidebar contraído)
@@ -557,12 +593,29 @@
   function isActive(href: string | undefined) {
     if (!href) return false;
     if (href === $page.url.pathname) return true;
-    if (href !== "/dashboard" && $page.url.pathname.startsWith(href))
+    if (
+      href !== "/dashboard" &&
+      href !== "/dashboard/superadmin" &&
+      $page.url.pathname.startsWith(href)
+    )
       return true;
     return false;
   }
 
   function getEffectiveHref(item: any) {
+    if (item.id === "saas_subscription" && data.isPlatformOwner) {
+      return null;
+    }
+    if (
+      item.id === "saas_dashboard" ||
+      item.id === "saas_companies" ||
+      item.id === "saas_payments"
+    ) {
+      if (!data.isPlatformOwner) return null;
+      if (data.isSuperAdmin) return item.href;
+      return profile?.permissions?.[item.id]?.read === true ? item.href : null;
+    }
+
     const isAdmin = profile?.roles?.some(
       (r: any) =>
         (typeof r === "string" &&
@@ -654,7 +707,7 @@
 
     // 3. Coincidencia por prefijo de menú
     for (const [href, label] of menuTitleMap.entries()) {
-      if (href !== "/dashboard" && path.startsWith(href)) {
+      if (href !== "/dashboard" && href !== "/dashboard/superadmin" && path.startsWith(href)) {
         return label;
       }
     }
@@ -674,13 +727,19 @@
   <div
     class="md:hidden h-16 flex items-center justify-between px-4 glass sticky top-0 z-50"
   >
-    <div class="flex items-center font-black text-2xl tracking-tighter">
-      <span class="text-brand-500">
-        {data.systemSettings?.app_name?.slice(0, 5) ?? "Galpe"}
-      </span>
-      <span class="text-text-base">
-        {data.systemSettings?.app_name?.slice(5) ?? "App"}
-      </span>
+    <div class="flex items-center min-w-0 max-w-[55%]">
+      {#if showBrandLogo}
+        <img
+          src={brandLogoUrl}
+          alt={brandName}
+          onerror={() => (brandLogoError = true)}
+          class="h-9 max-w-[150px] w-auto object-contain object-left"
+        />
+      {:else}
+        <span class="font-black text-xl sm:text-2xl tracking-tighter text-brand-500 truncate">
+          {brandName}
+        </span>
+      {/if}
     </div>
 
     <div class="flex items-center gap-2">
@@ -723,30 +782,40 @@
   >
     <!-- Brand -->
     <div
-      class="h-16 flex items-center px-4 border-b border-border-subtle gap-3 shrink-0"
+      class="h-16 flex items-center px-4 border-b border-border-subtle gap-2 shrink-0"
     >
-      <div
-        class="flex items-center font-black text-2xl tracking-tighter shrink-0 transition-opacity {sidebarOpen
-          ? 'opacity-100'
-          : 'opacity-0 w-0 overflow-hidden'}"
-      >
-        <span class="text-brand-500">
-          {data.systemSettings?.app_name?.slice(0, 5) ?? "Galpe"}
-        </span>
-        <span class="text-text-base">
-          {data.systemSettings?.app_name?.slice(5) ?? "App"}
-        </span>
-      </div>
-      {#if !sidebarOpen}
+      {#if sidebarOpen}
+        <div class="flex-1 min-w-0 flex items-center">
+          {#if showBrandLogo}
+            <img
+              src={brandLogoUrl}
+              alt={brandName}
+              onerror={() => (brandLogoError = true)}
+              class="max-h-10 max-w-full w-auto object-contain object-left"
+            />
+          {:else}
+            <span class="font-black text-2xl tracking-tighter text-brand-500 truncate">
+              {brandName}
+            </span>
+          {/if}
+        </div>
+      {:else if showBrandLogo}
+        <img
+          src={brandLogoUrl}
+          alt={brandName}
+          onerror={() => (brandLogoError = true)}
+          class="h-8 w-8 object-contain mx-auto shrink-0"
+        />
+      {:else}
         <div
           class="flex items-center font-black text-xl tracking-tighter shrink-0 mx-auto text-brand-500"
         >
-          {data.systemSettings?.app_name?.[0] ?? "G"}
+          {brandName[0]?.toUpperCase() ?? "S"}
         </div>
       {/if}
       <button
         onclick={() => (sidebarOpen = !sidebarOpen)}
-        class="ml-auto p-1.5 text-text-muted hover:text-text-base rounded-lg hover:bg-surface-soft transition"
+        class="ml-auto shrink-0 p-1.5 text-text-muted hover:text-text-base rounded-lg hover:bg-surface-soft transition"
       >
         <ChevronRight
           size={18}
@@ -815,12 +884,19 @@
                   {#if sub}
                     <a
                       href={sub.href}
-                      class="flex items-center gap-2.5 py-2 text-xs font-medium transition-colors hover:text-brand-400"
+                      class="flex items-center justify-between gap-2 py-2 pr-2 text-xs font-medium transition-colors hover:text-brand-400"
                       class:text-brand-500={isActive(sub.href)}
                       class:text-text-muted={!isActive(sub.href)}
                     >
-                      <sub.icon size={14} class="opacity-60" />
-                      {sub.label}
+                      <span class="flex items-center gap-2.5 min-w-0">
+                        <sub.icon size={14} class="opacity-60 shrink-0" />
+                        <span class="truncate">{sub.label}</span>
+                      </span>
+                      {#if sub.id === "saas_payments" && (data.pendingPaymentReportsCount ?? 0) > 0}
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-500">
+                          {data.pendingPaymentReportsCount}
+                        </span>
+                      {/if}
                     </a>
                   {/if}
                 {/each}
@@ -850,12 +926,19 @@
                         onclick={() => {
                           stickyGroup = null;
                         }}
-                        class="flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors hover:bg-brand-500/10"
+                        class="flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium rounded-lg transition-colors hover:bg-brand-500/10"
                         class:text-brand-400={isActive(sub.href)}
                         class:text-text-muted={!isActive(sub.href)}
                       >
-                        <sub.icon size={14} class="opacity-60" />
-                        {sub.label}
+                        <span class="flex items-center gap-2.5 min-w-0">
+                          <sub.icon size={14} class="opacity-60 shrink-0" />
+                          <span class="truncate">{sub.label}</span>
+                        </span>
+                        {#if sub.id === "saas_payments" && (data.pendingPaymentReportsCount ?? 0) > 0}
+                          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-500">
+                            {data.pendingPaymentReportsCount}
+                          </span>
+                        {/if}
                       </a>
                     {/if}
                   {/each}
@@ -987,12 +1070,19 @@
               <a
                 href={sub.href}
                 onclick={() => (mobileMenuOpen = false)}
-                class="flex items-center gap-4 p-4 rounded-2xl bg-white/10 text-text-base text-lg font-medium active:bg-brand-500 active:text-white transition-all border border-white/5"
+                class="flex items-center justify-between gap-4 p-4 rounded-2xl bg-white/10 text-text-base text-lg font-medium active:bg-brand-500 active:text-white transition-all border border-white/5"
               >
-                <div class="p-2 rounded-xl bg-white/5">
-                  <sub.icon size={20} class="opacity-70" />
-                </div>
-                {sub.label}
+                <span class="flex items-center gap-4 min-w-0">
+                  <div class="p-2 rounded-xl bg-white/5">
+                    <sub.icon size={20} class="opacity-70" />
+                  </div>
+                  <span class="truncate">{sub.label}</span>
+                </span>
+                {#if sub.id === "saas_payments" && (data.pendingPaymentReportsCount ?? 0) > 0}
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-400">
+                    {data.pendingPaymentReportsCount}
+                  </span>
+                {/if}
               </a>
             {/each}
           {/if}

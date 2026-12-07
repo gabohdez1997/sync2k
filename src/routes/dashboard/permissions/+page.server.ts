@@ -33,6 +33,7 @@ export const load: PageServerLoad = protectLoad('sec_roles', async ({ locals }) 
   return {
     roles: roles ?? [],
     branches: branches ?? [],
+    isPlatformOwner: Boolean(locals.tenant?.isPlatformOwner),
     canCreate,
     canUpdate,
     canDelete

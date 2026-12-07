@@ -130,8 +130,14 @@ export const POST: RequestHandler = async ({ request, locals, cookies, fetch }) 
       const { env } = await import('$env/dynamic/private');
       const secretRaw = env.LOCAL_JWT_SECRET || 'secret_fallback';
       const secret = new TextEncoder().encode(secretRaw);
+      const companyCode =
+        locals.tenant?.companyCode || env.COMPANY_CODE?.trim().toLowerCase() || null;
 
-      const token = await new SignJWT({ sub: String(localProfile.id), email: localProfile.email })
+      const token = await new SignJWT({
+        sub: String(localProfile.id),
+        email: localProfile.email,
+        ...(companyCode ? { company_code: companyCode } : {})
+      })
         .setProtectedHeader({ alg: 'HS256' })
         .setIssuedAt()
         .setExpirationTime('30d')

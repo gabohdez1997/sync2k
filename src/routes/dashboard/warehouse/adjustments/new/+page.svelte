@@ -6,7 +6,7 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
-  import { PUBLIC_SUPABASE_URL } from "$env/static/public";
+  import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import {
     SlidersHorizontal,
     Plus,
@@ -840,15 +840,11 @@
                     <!-- svelte-ignore a11y_click_events_have_key_events -->
                     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                     <img
-                      src={article.campo7.startsWith("http")
-                        ? article.campo7
-                        : `${PUBLIC_SUPABASE_URL}/storage/v1/object/public/articulos/${article.campo7}`}
+                      src={resolveArticleImageUrl(article.campo7, { isLocalMode: data?.isLocalMode, supabaseUrl: data?.publicSupabaseUrl })}
                       alt={article.descripcion || article.art_des}
                       class="w-full h-full object-contain p-2 drop-shadow-md group-hover:scale-105 transition-transform duration-500 cursor-pointer"
                       onclick={() => {
-                        viewerUrl = article.campo7.startsWith("http")
-                          ? article.campo7
-                          : `${PUBLIC_SUPABASE_URL}/storage/v1/object/public/articulos/${article.campo7}`;
+                        viewerUrl = resolveArticleImageUrl(article.campo7, { isLocalMode: data?.isLocalMode, supabaseUrl: data?.publicSupabaseUrl });
                         viewerOpen = true;
                       }}
                       onerror={(e) => {

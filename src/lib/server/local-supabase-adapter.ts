@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
-import { queryLocalDb } from '$lib/server/local-db';
+import { getActiveTenant, queryLocalDb } from '$lib/server/local-db';
 import { getUploadsBaseDir } from '$lib/server/storage';
 
 const SAFE_IDENT_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
@@ -17,6 +17,12 @@ const UUID_CAPABLE_COLUMNS = new Set([
   'target_branch_id',
   'transfer_id',
   'company_id',
+  'session_id',
+  'site_id',
+  'group_id',
+  'assignment_id',
+  'created_by',
+  'confirmed_by',
 ]);
 
 const JSONB_COLUMNS = new Set([
@@ -122,6 +128,7 @@ class LocalQueryBuilder implements PromiseLike<QueryResult<any>> {
   private headOnly = false;
   private payload: any = null;
   private upsertConflict = 'id';
+  private upsertIgnoreDuplicates = false;
   private filters: FilterCondition[] = [];
   private orders: Array<{ col: string; ascending: boolean; nullsFirst?: boolean }> = [];
   private limitVal: number | null = null;
@@ -152,9 +159,10 @@ class LocalQueryBuilder implements PromiseLike<QueryResult<any>> {
     return this;
   }
 
-  upsert(rows: any, opts?: { onConflict?: string }): this {
+  upsert(rows: any, opts?: { onConflict?: string; ignoreDuplicates?: boolean }): this {
     this.mode = 'upsert';
     this.payload = rows;
+    this.upsertIgnoreDuplicates = Boolean(opts?.ignoreDuplicates);
     if (opts?.onConflict) {
       this.upsertConflict = opts.onConflict;
     }
@@ -454,6 +462,8 @@ class LocalQueryBuilder implements PromiseLike<QueryResult<any>> {
     wantsTransferItems: boolean;
     wantsTransferSourceBranch: boolean;
     wantsTransferTargetBranch: boolean;
+    wantsInventoryGroup: boolean;
+    wantsInventorySession: boolean;
   } {
     const tokens = splitTopLevelCommas(this.selectRaw || '*');
     let wantsStar = false;
@@ -462,6 +472,8 @@ class LocalQueryBuilder implements PromiseLike<QueryResult<any>> {
     let wantsTransferItems = false;
     let wantsTransferSourceBranch = false;
     let wantsTransferTargetBranch = false;
+    let wantsInventoryGroup = false;
+    let wantsInventorySession = false;
     const cols: string[] = [];
 
     for (const tok of tokens) {
@@ -480,6 +492,10 @@ class LocalQueryBuilder implements PromiseLike<QueryResult<any>> {
           wantsTransferSourceBranch = true;
         } else if (this.table === 'stock_transfers' && tok.startsWith('target_branch:')) {
           wantsTransferTargetBranch = true;
+        } else if (this.table === 'inventory_group_members' && /^inventory_groups\b/.test(tok)) {
+          wantsInventoryGroup = true;
+        } else if (this.table === 'inventory_assignments' && /^inventory_sessions\b/.test(tok)) {
+          wantsInventorySession = true;
         }
         continue;
       }
@@ -500,6 +516,8 @@ class LocalQueryBuilder implements PromiseLike<QueryResult<any>> {
       if (wantsTransferItems && !cols.includes('"id"')) cols.push('"id"');
       if (wantsTransferSourceBranch && !cols.includes('"source_branch_id"')) cols.push('"source_branch_id"');
       if (wantsTransferTargetBranch && !cols.includes('"target_branch_id"')) cols.push('"target_branch_id"');
+      if (wantsInventoryGroup && !cols.includes('"group_id"')) cols.push('"group_id"');
+      if (wantsInventorySession && !cols.includes('"session_id"')) cols.push('"session_id"');
     }
 
     return {
@@ -509,6 +527,8 @@ class LocalQueryBuilder implements PromiseLike<QueryResult<any>> {
       wantsTransferItems,
       wantsTransferSourceBranch,
       wantsTransferTargetBranch,
+      wantsInventoryGroup,
+      wantsInventorySession,
     };
   }
 
@@ -613,6 +633,40 @@ class LocalQueryBuilder implements PromiseLike<QueryResult<any>> {
       }
     }
 
+    if (spec.wantsInventoryGroup) {
+      const groupIds = Array.from(new Set(rows.map((r) => r.group_id).filter(Boolean).map(String)));
+      const gMap = new Map<string, any>();
+      if (groupIds.length > 0) {
+        const gRes = await queryLocalDb(
+          `SELECT id::text AS id, name, description, is_round3_group FROM inventory_groups WHERE id::text = ANY($1::text[])`,
+          [groupIds]
+        );
+        for (const g of gRes.rows) {
+          gMap.set(String(g.id), g);
+        }
+      }
+      for (const r of rows) {
+        r.inventory_groups = r.group_id ? gMap.get(String(r.group_id)) || null : null;
+      }
+    }
+
+    if (spec.wantsInventorySession) {
+      const sessionIds = Array.from(new Set(rows.map((r) => r.session_id).filter(Boolean).map(String)));
+      const sMap = new Map<string, any>();
+      if (sessionIds.length > 0) {
+        const sRes = await queryLocalDb(
+          `SELECT id::text AS id, status, branch_id, branch_name, co_alma, des_alma, name FROM inventory_sessions WHERE id::text = ANY($1::text[])`,
+          [sessionIds]
+        );
+        for (const s of sRes.rows) {
+          sMap.set(String(s.id), s);
+        }
+      }
+      for (const r of rows) {
+        r.inventory_sessions = r.session_id ? sMap.get(String(r.session_id)) || null : null;
+      }
+    }
+
     return rows;
   }
 
@@ -713,7 +767,7 @@ class LocalQueryBuilder implements PromiseLike<QueryResult<any>> {
             .join(', ');
           const conflictColNames = new Set(this.upsertConflict.split(',').map((c) => c.trim()));
           const updateCols = cols.filter((c) => !conflictColNames.has(c));
-          if (updateCols.length > 0) {
+          if (updateCols.length > 0 && !this.upsertIgnoreDuplicates) {
             const updateAssigns = updateCols
               .map((c) => `${assertSafeIdent(c)} = EXCLUDED.${assertSafeIdent(c)}`)
               .join(', ');
@@ -944,7 +998,13 @@ export function createLocalSupabaseAdmin() {
       async createBucket(bucket: string, _opts?: any) {
         try {
           const safeBucket = sanitizeStorageName(bucket);
-          await fs.mkdir(path.join(getUploadsBaseDir(), safeBucket), { recursive: true });
+          const tenantCode = getActiveTenant()?.companyCode?.trim().toLowerCase() || '';
+          const safeTenant = tenantCode.replace(/[^a-z0-9._-]/g, '_');
+          const dir =
+            safeTenant && safeTenant !== 'default' && safeBucket !== 'logos'
+              ? path.join(getUploadsBaseDir(), safeTenant, safeBucket)
+              : path.join(getUploadsBaseDir(), safeBucket);
+          await fs.mkdir(dir, { recursive: true });
           return { data: { name: bucket }, error: null };
         } catch (err: any) {
           return { data: null, error: { message: err?.message || 'Error creando carpeta de almacenamiento' } };
@@ -953,7 +1013,13 @@ export function createLocalSupabaseAdmin() {
 
       from(bucket: string) {
         const safeBucket = sanitizeStorageName(bucket);
-        const bucketDir = path.join(getUploadsBaseDir(), safeBucket);
+        const tenantCode = getActiveTenant()?.companyCode?.trim().toLowerCase() || '';
+        const safeTenant = tenantCode.replace(/[^a-z0-9._-]/g, '_');
+        const fallbackDir = path.join(getUploadsBaseDir(), safeBucket);
+        const bucketDir =
+          safeTenant && safeTenant !== 'default' && safeBucket !== 'logos'
+            ? path.join(getUploadsBaseDir(), safeTenant, safeBucket)
+            : fallbackDir;
 
         return {
           async upload(filePath: string, body: any, _opts?: any) {
@@ -996,6 +1062,9 @@ export function createLocalSupabaseAdmin() {
               for (const p of paths || []) {
                 const safeFile = sanitizeStorageName(p);
                 await fs.unlink(path.join(bucketDir, safeFile)).catch(() => {});
+                if (bucketDir !== fallbackDir) {
+                  await fs.unlink(path.join(fallbackDir, safeFile)).catch(() => {});
+                }
               }
               return { data: {}, error: null };
             } catch (err: any) {
@@ -1004,12 +1073,14 @@ export function createLocalSupabaseAdmin() {
           },
 
           async list() {
-            try {
-              const entries = await fs.readdir(bucketDir);
-              return { data: entries.map((name) => ({ name })), error: null };
-            } catch {
-              return { data: [], error: null };
+            const names = new Set<string>();
+            for (const dir of bucketDir === fallbackDir ? [bucketDir] : [bucketDir, fallbackDir]) {
+              try {
+                const entries = await fs.readdir(dir);
+                for (const name of entries) names.add(name);
+              } catch {}
             }
+            return { data: Array.from(names).map((name) => ({ name })), error: null };
           },
         };
       },

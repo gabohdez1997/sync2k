@@ -6,7 +6,12 @@ import { createServerClient } from '@supabase/ssr';
 import { env as publicEnv } from '$env/dynamic/public';
 import { env as privateEnv } from '$env/dynamic/private';
 import { getUserProfile } from '$lib/server/auth';
-import { isLocalMode } from '$lib/server/local-db';
+import {
+  isLocalMode,
+  resolveTenantForHost,
+  runWithTenantContext,
+  type TenantContext,
+} from '$lib/server/local-db';
 import { getSubscriptionBannerForProfile } from '$lib/server/saas';
 import { jwtVerify } from 'jose';
 
@@ -30,8 +35,20 @@ const TOKEN_CACHE_TTL_MS = 60 * 1000; // 60 segundos de gracia por token
 
 export const handle: Handle = async ({ event, resolve }) => {
   const localMode = isLocalMode();
+  let activeTenant: TenantContext | null = null;
 
-  // ── 1. Cliente Nube (Supabase SSR) o Stub Local ──
+  if (localMode) {
+    const hostHeader =
+      event.request.headers.get('x-forwarded-host') ||
+      event.request.headers.get('host') ||
+      event.url.host;
+    activeTenant = await resolveTenantForHost(hostHeader).catch(() => null);
+  }
+
+  event.locals.tenant = activeTenant;
+
+  const executeHandle = async () => {
+    // ── 1. Cliente Nube (Supabase SSR) o Stub Local ──
   const supabase = localMode
     ? ({
         auth: {
@@ -153,14 +170,20 @@ export const handle: Handle = async ({ event, resolve }) => {
         const secretRaw = privateEnv.LOCAL_JWT_SECRET || 'secret_fallback';
         const secret = new TextEncoder().encode(secretRaw);
         const { payload } = await jwtVerify(localToken, secret);
-        
-        if (payload && payload.sub) {
+        const tokenCompany = payload?.company_code ? String(payload.company_code).toLowerCase() : null;
+        const tenantMismatch =
+          Boolean(tokenCompany && activeTenant?.companyCode) &&
+          tokenCompany !== activeTenant!.companyCode.toLowerCase();
+
+        if (payload && payload.sub && !tenantMismatch) {
           isOfflineMode = true;
           session = {
             user: { id: payload.sub, email: payload.email as string },
             access_token: localToken,
             refresh_token: ''
           } as any;
+        } else if (tenantMismatch) {
+          event.cookies.delete('sync2k_local_session', { path: '/' });
         }
       } catch (err) {
         // Token inválido o expirado. Limpiar.
@@ -271,4 +294,10 @@ export const handle: Handle = async ({ event, resolve }) => {
     filterSerializedResponseHeaders: (name) =>
       name === 'content-range' || name === 'x-supabase-api-version'
   });
+  };
+
+  if (activeTenant) {
+    return runWithTenantContext(activeTenant, executeHandle);
+  }
+  return executeHandle();
 };
