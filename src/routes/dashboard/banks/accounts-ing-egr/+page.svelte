@@ -33,6 +33,7 @@
   import { toast } from "svelte-sonner";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import type { PageData, ActionData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -94,9 +95,6 @@
       showModal = false;
     } else if (form?.message) {
       toast.error(form.message);
-    }
-    if (data.error) {
-      toast.error(data.error);
     }
   });
 
@@ -387,26 +385,7 @@
   </div>
 
   {#if data.error}
-    <div
-      class="glass border-red-500/20 p-12 rounded-[40px] flex flex-col items-center justify-center text-center space-y-4"
-    >
-      <div
-        class="h-20 w-20 rounded-full bg-red-500/10 flex items-center justify-center text-red-500"
-      >
-        <AlertCircle size={40} />
-      </div>
-      <div class="space-y-1">
-        <h3 class="text-2xl font-black">Conexión Interrumpida</h3>
-        <p class="text-text-muted max-w-md mx-auto">{data.error}</p>
-      </div>
-      <button
-        type="button"
-        onclick={() => window.location.reload()}
-        class="px-8 py-3 bg-white/5 hover:bg-white/10 rounded-2xl font-bold transition-all cursor-pointer"
-      >
-        Reintentar Conexión
-      </button>
-    </div>
+    <ConnectionErrorCard error={data.error} />
   {:else}
     <!-- Table -->
     <div

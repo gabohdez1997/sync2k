@@ -21,9 +21,11 @@
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import type { PageData, ActionData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
 
   const canUpdate = data.crud?.update ?? false;
 
@@ -444,7 +446,9 @@
 
   <!-- ── CONTENT ─────────────────────────────────────────────────────────── -->
   <main class="flex-1 overflow-y-auto px-6 py-6 custom-scrollbar relative z-10">
-    {#if isSearching}
+    {#if loadError}
+      <ConnectionErrorCard error={loadError} />
+    {:else if isSearching}
       <div class="h-64 flex items-center justify-center">
         <div class="animate-spin text-brand-500">
           <Loader2 size={32} />

@@ -3,6 +3,7 @@ import { protectLoad } from '$lib/server/permissions';
 import { supabaseAdmin } from '$lib/server/supabase';
 import { hasPermission } from '$lib/server/auth';
 import { getHkaConfig } from '$lib/server/services/hka';
+import { checkAgentHealth } from '$lib/server/agent';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = protectLoad('cash_credits', async ({ url, locals, fetch }) => {
@@ -52,6 +53,8 @@ export const load: PageServerLoad = protectLoad('cash_credits', async ({ url, lo
         }
     }
 
+    const agentError = await checkAgentHealth(selectedBranch, profile, fetch);
+
     return {
         title: 'Devoluciones de Ventas',
         branches: allowedBranches,
@@ -60,6 +63,7 @@ export const load: PageServerLoad = protectLoad('cash_credits', async ({ url, lo
         selectedBranchId: selectedBranch ? selectedBranch.id : '',
         permissions,
         hkaActive,
-        hkaEnvironment
+        hkaEnvironment,
+        error: agentError
     };
 });

@@ -17,8 +17,10 @@
     Filter
   } from 'lucide-svelte';
   import type { PageData, ActionData } from './$types';
+  import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
 
   let { data, form }: { data: PageData, form: ActionData } = $props();
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
 
   let sublines = $derived((data as any).sublines ?? []);
   let lines = $derived((data as any).lines ?? []);
@@ -169,6 +171,9 @@
     </div>
   </div>
 
+  {#if loadError}
+    <ConnectionErrorCard error={loadError} />
+  {:else}
   <!-- Stats -->
   <div class="flex items-center gap-6">
     <div class="px-5 py-3 bg-surface-raised border border-border-subtle rounded-2xl flex items-center gap-3">
@@ -234,6 +239,7 @@
       </table>
     </div>
   </div>
+  {/if}
 </div>
 
 <!-- ═══ MODAL ═══ -->

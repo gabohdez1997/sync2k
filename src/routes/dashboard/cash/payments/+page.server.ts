@@ -50,13 +50,28 @@ export const load: PageServerLoad = protectLoad('cash_payments', async ({ url, l
 
 	if (selectedBranchId) {
 		try {
+			let firstCatalogError: string | null = null;
+			const recordErr = (msg: string | null | undefined) => {
+				if (!firstCatalogError && msg) firstCatalogError = msg;
+			};
+
 			const fetchCatalog = async (name: string) => {
-				const res = await fetch(`/api/agent/catalogos/${name}?branch_id=${selectedBranchId}`);
-				if (res.ok) {
-					const jsonRes = await res.json();
-					return jsonRes.success && jsonRes.data ? jsonRes.data : [];
+				try {
+					const res = await fetch(`/api/agent/catalogos/${name}?branch_id=${selectedBranchId}`);
+					const jsonRes = await res.json().catch(() => ({}));
+					if (!res.ok) {
+						recordErr(jsonRes.message || jsonRes.error || `Error del servidor (${res.status})`);
+						return [];
+					}
+					if (jsonRes.success === false) {
+						recordErr(jsonRes.message || jsonRes.error || 'Error al conectar con el agente.');
+						return [];
+					}
+					return jsonRes.data || [];
+				} catch (e: any) {
+					recordErr(e?.message || 'Error de conexión con el agente.');
+					return [];
 				}
-				return [];
 			};
 
 			const [cRes, cbRes, bRes, tRes, islrRes] = await Promise.all([
@@ -65,8 +80,18 @@ export const load: PageServerLoad = protectLoad('cash_payments', async ({ url, l
 				fetchCatalog('bancos'),
 				fetchCatalog('tarjetas_credito'),
 				fetch(`/api/agent/payables/conceptos-islr?branch_id=${selectedBranchId}`)
-					.then((r) => (r.ok ? r.json() : { data: [], tabuladores: [], unidad_tributaria: 43 }))
-					.catch(() => ({ data: [], tabuladores: [], unidad_tributaria: 43 }))
+					.then(async (r) => {
+						const j = await r.json().catch(() => ({}));
+						if (!r.ok || j.success === false) {
+							recordErr(j.message || j.error || `Error del servidor (${r.status})`);
+							return { data: [], tabuladores: [], unidad_tributaria: 43 };
+						}
+						return j;
+					})
+					.catch((e: any) => {
+						recordErr(e?.message);
+						return { data: [], tabuladores: [], unidad_tributaria: 43 };
+					})
 			]);
 
 			cajas = cRes;
@@ -76,6 +101,9 @@ export const load: PageServerLoad = protectLoad('cash_payments', async ({ url, l
 			conceptosIslr = islrRes.data || [];
 			tabuladores = islrRes.tabuladores || [];
 			unidadTributaria = islrRes.unidad_tributaria || 43;
+			if (!errorMsg && firstCatalogError) {
+				errorMsg = firstCatalogError;
+			}
 		} catch (err: any) {
 			errorMsg = `Error al cargar catálogos desde el agente: ${err.message}`;
 		}

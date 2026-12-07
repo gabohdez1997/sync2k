@@ -19,6 +19,8 @@
   import type { ActionData, PageData } from "./$types";
   import dayjs from "dayjs";
   import { toast } from "svelte-sonner";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import { notifyError } from "$lib/utils/errorHandler";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -59,6 +61,20 @@
   }
 
   const today = dayjs().format("DD/MM/YYYY");
+
+  const branchErrors = $derived(
+    (data.branchRates || []).filter((b: any) => Boolean((b as any).error)) as Array<{ name: string; error: string }>
+  );
+
+  $effect(() => {
+    if (branchErrors.length === 0) return;
+    const firstErr = branchErrors[0];
+    const msg =
+      branchErrors.length === 1
+        ? `${firstErr.name}: ${firstErr.error}`
+        : `${branchErrors.length} sucursales sin conexión con el agente.`;
+    notifyError(msg, { id: `exchange-rate-err:${msg}` });
+  });
 </script>
 
 <div class="flex flex-col gap-8 max-w-6xl mx-auto" in:fade>
@@ -246,6 +262,16 @@
 
       <div class="flex flex-col gap-3">
         {#each data.branchRates as branch}
+          {@const branchError = 'error' in branch ? branch.error : null}
+          {#if branchError}
+            <ConnectionErrorCard
+              error={branchError}
+              title="{branch.name} · Conexión Interrumpida"
+              compact
+              showToast={false}
+              onRetry={() => invalidateAll()}
+            />
+          {:else}
           <div
             class="glass p-5 rounded-2xl border border-white/5 flex items-center justify-between group hover:bg-white/[0.02] transition-colors"
           >
@@ -287,15 +313,7 @@
               </div>
 
               <div class="w-10 h-10 flex items-center justify-center">
-                {#if branch.error}
-                  <button 
-                    class="text-red-400 hover:scale-110 transition-transform" 
-                    title={branch.error}
-                    onclick={() => invalidateAll()}
-                  >
-                    <XCircle size={24} />
-                  </button>
-                {:else if branch.currentRate === data.bcvRate}
+                {#if branch.currentRate === data.bcvRate}
                   <button 
                     class="text-emerald-500 hover:scale-110 transition-transform" 
                     title="Sincronizada. Clic para refrescar."
@@ -315,6 +333,7 @@
               </div>
             </div>
           </div>
+          {/if}
         {/each}
       </div>
 

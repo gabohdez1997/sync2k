@@ -1,5 +1,5 @@
 import { protectLoad } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -52,6 +52,9 @@ export const load: PageServerLoad = protectLoad('pur_documents', async ({ url, l
     let bankDefaults: any = { cta_ingr_egr_egreso: '02' };
     let editDocument: any = null;
     let editError: string | null = null;
+    let loadError: string | null = !selectedBranch?.agent_url
+        ? 'La sucursal seleccionada no tiene un agente configurado.'
+        : null;
 
     if (selectedBranch && selectedBranch.agent_url) {
         try {
@@ -62,11 +65,11 @@ export const load: PageServerLoad = protectLoad('pur_documents', async ({ url, l
             }, profile, fetch);
 
             const requests: Promise<any>[] = [
-                agentClient.request<any>('/catalogos/tasa').catch(() => null),
-                agentClient.request<any>('/catalogos/condiciones-pago').catch(() => null),
-                agentClient.request<any>('/documentos-compra/cuentas').catch(() => null),
-                agentClient.request<any>('/documentos-compra/tipos').catch(() => null),
-                agentClient.request<any>('/bancos/catalogos').catch(() => null)
+                agentClient.request<any>('/catalogos/tasa').catch((err: any) => ({ success: false, message: err?.message })),
+                agentClient.request<any>('/catalogos/condiciones-pago').catch((err: any) => ({ success: false, message: err?.message })),
+                agentClient.request<any>('/documentos-compra/cuentas').catch((err: any) => ({ success: false, message: err?.message })),
+                agentClient.request<any>('/documentos-compra/tipos').catch((err: any) => ({ success: false, message: err?.message })),
+                agentClient.request<any>('/bancos/catalogos').catch((err: any) => ({ success: false, message: err?.message }))
             ];
 
             if (isEditMode) {
@@ -78,6 +81,13 @@ export const load: PageServerLoad = protectLoad('pur_documents', async ({ url, l
             }
 
             const [tasaRes, condRes, ctasRes, tiposRes, bancosRes, docRes] = await Promise.all(requests);
+
+            loadError =
+                getAgentError(tasaRes) ||
+                getAgentError(condRes) ||
+                getAgentError(ctasRes) ||
+                getAgentError(tiposRes) ||
+                getAgentError(bancosRes);
 
             const tasaData = (tasaRes as any)?.data || (Array.isArray(tasaRes) ? tasaRes : []);
             if (tasaData.length > 0 && Number(tasaData[0].tasa) > 0) {
@@ -101,6 +111,7 @@ export const load: PageServerLoad = protectLoad('pur_documents', async ({ url, l
             }
         } catch (e: any) {
             console.warn('[DOCS COMPRA LOAD] Error al cargar catálogos:', e.message);
+            loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
         }
     }
 
@@ -116,6 +127,7 @@ export const load: PageServerLoad = protectLoad('pur_documents', async ({ url, l
         bankDefaults,
         editDocument,
         editError,
+        error: loadError,
         canCreate,
         canEdit,
         canSeeOthers

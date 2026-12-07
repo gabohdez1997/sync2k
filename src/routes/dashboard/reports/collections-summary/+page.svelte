@@ -19,6 +19,7 @@
     } from "lucide-svelte";
     import { goto } from "$app/navigation";
     import { page } from "$app/stores";
+    import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
     import dayjs from "dayjs";
     import "dayjs/locale/es";
 
@@ -586,28 +587,6 @@
 </script>
 
 <div class="space-y-6 print:space-y-4" in:fade>
-    {#if data.error}
-        <div
-            class="glass border-red-500/20 p-6 rounded-3xl flex items-center gap-6 bg-red-500/5 shadow-xl shadow-red-500/10 print:hidden"
-            in:slide
-        >
-            <div class="h-12 w-12 rounded-2xl bg-red-500/20 flex items-center justify-center text-red-500 shrink-0">
-                <AlertTriangle size={24} />
-            </div>
-            <div class="flex-1">
-                <h3 class="text-sm font-black text-red-500 uppercase tracking-widest mb-1">Error de Comunicación</h3>
-                <p class="text-text-muted font-bold text-sm leading-relaxed">{data.error}</p>
-            </div>
-            <button
-                type="button"
-                onclick={() => window.location.reload()}
-                class="px-5 py-2 rounded-xl bg-surface-soft hover:bg-surface-strong border border-border-subtle text-xs font-black transition-all cursor-pointer"
-            >
-                Reintentar
-            </button>
-        </div>
-    {/if}
-
     <!-- TOP HEADER -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 print:flex-row print:justify-between">
         <div class="flex flex-col gap-1.5">
@@ -658,6 +637,9 @@
         </div>
     </div>
 
+    {#if data.error}
+        <ConnectionErrorCard error={data.error} />
+    {:else}
     <!-- METRICS CARDS -->
     {#if filterVista === "bancos"}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 print:grid-cols-4 print:gap-3">
@@ -1279,5 +1261,6 @@
                 {/if}
             </div>
         {/if}
+    {/if}
     {/if}
 </div>

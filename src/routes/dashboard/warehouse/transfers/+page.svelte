@@ -33,8 +33,18 @@
   import { fade } from "svelte/transition";
   import { toast } from "svelte-sonner";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import { notifyError } from "$lib/utils/errorHandler";
 
   let { data } = $props();
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
+  const agentWarning = $derived((data as { agentWarning?: string | null }).agentWarning ?? null);
+
+  $effect(() => {
+    if (agentWarning) {
+      notifyError(agentWarning, { id: `transfers-agent:${agentWarning}` });
+    }
+  });
 
   let activeTab = $state<"outgoing" | "incoming" | "all">("incoming");
   let selectedBranch = $state("all");
@@ -709,7 +719,9 @@
   </div>
 
   <!-- TABLA DE TRASLADOS -->
-  {#if filteredTransfers && filteredTransfers.length > 0}
+  {#if loadError}
+    <ConnectionErrorCard error={loadError} />
+  {:else if filteredTransfers && filteredTransfers.length > 0}
     <div
       class="glass rounded-[32px] border border-white/5 overflow-hidden shadow-2xl"
     >
@@ -863,6 +875,8 @@
         </div>
       {/if}
     </div>
+  {:else if agentWarning}
+    <ConnectionErrorCard error={agentWarning} showToast={false} />
   {:else}
     <div
       class="glass p-12 rounded-[40px] border border-white/5 flex flex-col items-center justify-center text-center space-y-4 min-h-[350px]"

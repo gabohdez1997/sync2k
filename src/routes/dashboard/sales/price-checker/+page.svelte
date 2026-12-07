@@ -26,6 +26,7 @@
   import type { PageData } from "./$types";
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   let { data }: { data: PageData } = $props();
 
@@ -303,22 +304,10 @@
     </div>
   </div>
 
-  <!-- Alertas de Error -->
-  {#if data.error}
-    <div
-      class="bg-red-500/10 border border-red-500/20 p-5 rounded-3xl flex gap-3 text-red-400 font-medium"
-      in:fade
-    >
-      <AlertCircle size={24} class="shrink-0 mt-0.5" />
-      <div>
-        <p class="font-bold">Error en la consulta</p>
-        <p class="text-sm opacity-80 mt-1">{data.error}</p>
-      </div>
-    </div>
-  {/if}
-
   <!-- Catálogo / Grilla de Resultados -->
-  {#if searching}
+  {#if data.error}
+    <ConnectionErrorCard error={data.error} />
+  {:else if searching}
     <div class="glass p-20 rounded-[40px] border border-border-subtle text-center space-y-4" in:fade>
       <Loader2 size={44} class="animate-spin text-brand-500 mx-auto" />
       <p class="text-xl font-bold text-text-muted">Buscando en catálogo...</p>

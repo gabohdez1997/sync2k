@@ -1,6 +1,6 @@
 // src/routes/dashboard/warehouse/dispatches/+page.server.ts
 import { protectLoad, protectAction } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
 import { fail, redirect, type Actions } from '@sveltejs/kit';
@@ -41,9 +41,11 @@ export const load: PageServerLoad = protectLoad('inv_dispatches', async ({ url, 
     // Obtener almacenes de la sede
     let defaultWarehouse = (selectedBranch.default_warehouse || '').trim();
     let warehouses: any[] = [];
+    let loadError: string | null = null;
 
     try {
-        const almaRes = await agentClient.request<any>(`/catalogos/almacenes?sede=${selectedBranch.id}`).catch(() => ({ data: [] }));
+        const almaRes = await agentClient.request<any>(`/catalogos/almacenes?sede=${selectedBranch.id}`).catch((err: any) => ({ success: false, message: err?.message, data: [] }));
+        loadError = getAgentError(almaRes);
         warehouses = (almaRes as any).data || (almaRes as any).items || (Array.isArray(almaRes) ? almaRes : []);
 
         const starCode = (selectedBranch.profit_branch_codes || []).find((c: any) => c.is_default)?.code?.trim();
@@ -59,8 +61,9 @@ export const load: PageServerLoad = protectLoad('inv_dispatches', async ({ url, 
         } else if (!defaultWarehouse) {
             defaultWarehouse = starCode || '01';
         }
-    } catch (e) {
+    } catch (e: any) {
         console.warn('[DISPATCHES LOAD] Advertencia cargando almacenes:', e);
+        loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
     }
 
     const docNum = url.searchParams.get('doc_num');
@@ -104,7 +107,8 @@ export const load: PageServerLoad = protectLoad('inv_dispatches', async ({ url, 
         preloadedDispatch,
         canCreate,
         canUpdate,
-        canVoid
+        canVoid,
+        error: loadError
     };
 });
 

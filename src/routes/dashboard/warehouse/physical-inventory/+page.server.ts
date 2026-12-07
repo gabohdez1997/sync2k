@@ -1,9 +1,9 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { protectLoad, protectAction } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError, checkAgentHealth } from '$lib/server/agent';
 import { getSupabaseAdmin } from '$lib/server/supabase';
-import { getBranchById, normalizeAllowDecimalsUnits } from '$lib/server/branches';
+import { getBranchById, getActiveBranches, normalizeAllowDecimalsUnits } from '$lib/server/branches';
 import { logAction } from '$lib/server/audit';
 import { fetchAllRows } from '$lib/server/physical-inventory';
 
@@ -58,6 +58,8 @@ export const load: PageServerLoad = protectLoad('inv_physical_count', async ({ u
 	let round3Targets: any[] = [];
 	let profitLocations: any[] = [];
 	let allowDecimalsUnits = 'MTS, MTS2, KG';
+	let agentWarning: string | null = null;
+	const dbError = sessErr ? sessErr.message : null;
 
 	if (selectedSession) {
 		const [{ data: memberRows }, { data: siteRows }] = await Promise.all([
@@ -166,12 +168,23 @@ export const load: PageServerLoad = protectLoad('inv_physical_count', async ({ u
 					const ubicRes = (await agentClient.request<any>(
 						`/ubicaciones?sede_id=${encodeURIComponent(branch.id)}`
 					)) as any;
+					agentWarning = getAgentError(ubicRes);
 					profitLocations = ubicRes?.data || ubicRes?.items || (Array.isArray(ubicRes) ? ubicRes : []);
-				} catch (err) {
+				} catch (err: any) {
 					console.warn('[PHYSICAL INVENTORY LOAD] Error cargando ubicaciones Profit:', err);
+					agentWarning = err?.message || 'No se pudo conectar con el agente de la sucursal.';
 				}
+			} else {
+				agentWarning = 'La sucursal de la jornada no tiene un agente configurado.';
 			}
 		}
+	} else if (!dbError) {
+		const activeBranches = await getActiveBranches(fetch).catch(() => []);
+		const userBranches = allowedBranchIds.length > 0
+			? activeBranches.filter((b: any) => allowedBranchIds.includes(b.id))
+			: activeBranches;
+		const firstBranch = userBranches.find((b: any) => b.agent_url) || userBranches[0] || null;
+		agentWarning = userBranches.length > 0 ? await checkAgentHealth(firstBranch, profile, fetch) : null;
 	}
 
 	return {
@@ -187,6 +200,8 @@ export const load: PageServerLoad = protectLoad('inv_physical_count', async ({ u
 		round3Targets,
 		profitLocations,
 		allowDecimalsUnits,
+		error: dbError,
+		agentWarning,
 		canCreate: profile?.permissions?.inv_physical_count?.create ?? false,
 		canUpdate: profile?.permissions?.inv_physical_count?.update ?? false,
 		canDelete: profile?.permissions?.inv_physical_count?.delete ?? false

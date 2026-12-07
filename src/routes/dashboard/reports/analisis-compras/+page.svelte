@@ -13,6 +13,7 @@
         BarController,
         Filler,
     } from "chart.js";
+    import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
     import {
         Building,
         Calendar,
@@ -54,6 +55,7 @@
     );
 
     let { data } = $props();
+    const loadError = $derived((data as { error?: string | null }).error ?? null);
 
     let isSyncing = $state(false);
     let selectedArticle = $state<any>(null);
@@ -1123,18 +1125,8 @@
         </div>
     </div>
 
-    {#if data.error}
-        <div
-            class="bg-red-500/10 border border-red-500/30 text-red-500 p-6 rounded-2xl flex items-start gap-4"
-        >
-            <AlertTriangle size={24} class="shrink-0 mt-1" />
-            <div>
-                <h3 class="font-bold text-lg mb-1">
-                    Error al procesar el reporte
-                </h3>
-                <p class="text-sm opacity-80">{data.error}</p>
-            </div>
-        </div>
+    {#if loadError}
+        <ConnectionErrorCard error={loadError} />
     {:else}
         <!-- ESCALA DE CALOR: 4 CARDS DE ESTADO DE STOCK (ROJO, NARANJA, AMARILLO, VERDE) -->
         <div

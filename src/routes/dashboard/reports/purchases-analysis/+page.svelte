@@ -40,6 +40,7 @@
     import dayjs from "dayjs";
     import * as XLSX from "xlsx";
     import { toast } from "svelte-sonner";
+    import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
     ChartJS.register(
         Title,
@@ -1157,17 +1158,7 @@
     </div>
 
     {#if data.error}
-        <div
-            class="bg-red-500/10 border border-red-500/30 text-red-500 p-6 rounded-2xl flex items-start gap-4"
-        >
-            <AlertTriangle size={24} class="shrink-0 mt-1" />
-            <div>
-                <h3 class="font-bold text-lg mb-1">
-                    Error al procesar el reporte
-                </h3>
-                <p class="text-sm opacity-80">{data.error}</p>
-            </div>
-        </div>
+        <ConnectionErrorCard error={data.error} />
     {:else}
         <!-- ESCALA DE CALOR: 4 CARDS DE ESTADO DE STOCK (ROJO, NARANJA, AMARILLO, VERDE) -->
         <div

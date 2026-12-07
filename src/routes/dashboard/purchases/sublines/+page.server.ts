@@ -1,5 +1,5 @@
 import { protectLoad, protectAction } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { supabaseAdmin } from '$lib/server/supabase';
 import { fail } from '@sveltejs/kit';
 import { logAction } from '$lib/server/audit';
@@ -29,16 +29,26 @@ export const load: PageServerLoad = protectLoad('pur_sublines', async ({ locals,
         }, userProfile || undefined, fetch);
 
         const [subRes, linRes] = await Promise.all([
-            agent.request<any>('/catalogos/sublineas').catch(() => ({ data: [] })),
-            agent.request<any>('/catalogos/lineas').catch(() => ({ data: [] }))
+            agent.request<any>('/catalogos/sublineas').catch((err: any) => ({
+                success: false,
+                message: err?.message || 'Error de conexión con el agente.',
+                data: []
+            })),
+            agent.request<any>('/catalogos/lineas').catch((err: any) => ({
+                success: false,
+                message: err?.message || 'Error de conexión con el agente.',
+                data: []
+            }))
         ]);
 
-        const sublines = (subRes as any).data || [];
-        const lines = (linRes as any).data || [];
+        const loadError = getAgentError(subRes) || getAgentError(linRes);
+        const sublines = loadError ? [] : ((subRes as any).data || []);
+        const lines = loadError ? [] : ((linRes as any).data || []);
 
         return {
             sublines,
             lines,
+            error: loadError,
             crud: userProfile?.permissions?.pur_sublines || { create: false, update: false, delete: false, read: true }
         };
     } catch (e: any) {

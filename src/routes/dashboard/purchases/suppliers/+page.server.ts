@@ -95,16 +95,24 @@ export const load: PageServerLoad = protectLoad('pur_suppliers', async ({ locals
                     filters.q = cleanSearch;
                 }
 
-                const res = await agentClient.searchSuppliers(filters, page, 20).catch(() => null);
-                if (res && res.success) {
+                const res = await agentClient
+                    .searchSuppliers(filters, page, 20)
+                    .catch((e: any) => ({ success: false, message: e?.message || 'Error de conexión con el agente.' }));
+                if (res) {
                     resData = res;
-                    suppliers = res.data?.items || res.items || res.data || [];
+                    if (res.success) {
+                        suppliers = res.data?.items || res.items || res.data || [];
+                    }
                 }
             } else {
-                const res = await agentClient.getSuppliers(page, 20).catch(() => null);
-                if (res && res.success) {
+                const res = await agentClient
+                    .getSuppliers(page, 20)
+                    .catch((e: any) => ({ success: false, message: e?.message || 'Error de conexión con el agente.' }));
+                if (res) {
                     resData = res;
-                    suppliers = res.data?.items || res.items || res.data || [];
+                    if (res.success) {
+                        suppliers = res.data?.items || res.items || res.data || [];
+                    }
                 }
             }
 

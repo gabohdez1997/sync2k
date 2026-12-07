@@ -5,6 +5,8 @@
   import { toast } from "svelte-sonner";
   import dayjs from "dayjs";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import { notifyError } from "$lib/utils/errorHandler";
   import {
     ClipboardList,
     Plus,
@@ -35,6 +37,13 @@
   } from "lucide-svelte";
 
   let { data } = $props();
+  const agentWarning = $derived((data as { agentWarning?: string | null }).agentWarning ?? null);
+
+  $effect(() => {
+    if (agentWarning) {
+      notifyError(agentWarning, { id: `phys-admin-agent:${agentWarning}` });
+    }
+  });
 
   let activeTab = $state<0 | 1 | 2 | 3>(2);
   let createModalOpen = $state(false);
@@ -385,7 +394,9 @@
     </div>
   </div>
 
-  {#if !session}
+  {#if !session && agentWarning}
+    <ConnectionErrorCard error={agentWarning} showToast={false} />
+  {:else if !session}
     <div class="glass p-12 rounded-[36px] border border-white/5 text-center space-y-4">
       <ClipboardList size={48} class="mx-auto text-brand-400 opacity-40" />
       <h2 class="text-xl font-black text-text-base">No hay jornadas registradas</h2>

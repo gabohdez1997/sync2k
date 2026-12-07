@@ -5,6 +5,7 @@
   import { toast } from "svelte-sonner";
   import dayjs from "dayjs";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import {
     SlidersHorizontal,
     Plus,
@@ -201,12 +202,6 @@
     {/if}
   </div>
 
-  {#if data.error}
-    <div class="bg-red-500/10 border border-red-500/30 rounded-2xl p-4 text-sm font-bold text-red-400">
-      {data.error}
-    </div>
-  {/if}
-
   <!-- MÉTRICAS -->
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
     <div class="glass p-6 rounded-3xl border border-white/5 shadow-xl relative overflow-hidden">
@@ -342,7 +337,9 @@
   </div>
 
   <!-- TABLA DE AJUSTES -->
-  {#if data.adjustments && data.adjustments.length > 0}
+  {#if data.error}
+    <ConnectionErrorCard error={data.error} onRetry={() => invalidateAll()} />
+  {:else if data.adjustments && data.adjustments.length > 0}
     <div class="glass rounded-[32px] border border-white/5 overflow-hidden shadow-2xl">
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">

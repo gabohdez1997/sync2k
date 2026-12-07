@@ -23,6 +23,7 @@
     Landmark,
   } from "lucide-svelte";
   import type { PageData, ActionData } from "./$types";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -766,11 +767,13 @@
             </div>
 
             {#if contextError}
-              <div
-                class="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-400 font-bold mt-2"
-              >
-                Error de red: {contextError}
-              </div>
+              <ConnectionErrorCard
+                error={contextError}
+                title="Error al cargar almacenes"
+                compact
+                class="mt-2"
+                onRetry={() => loadWarehouses(selectedBranchId)}
+              />
             {/if}
           {/if}
         </div>

@@ -1180,6 +1180,8 @@
     const formEl = document.getElementById('saveOrderForm') as HTMLFormElement;
     if (formEl) formEl.requestSubmit();
   }
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
 </script>
 
 <svelte:head>
@@ -1247,6 +1249,11 @@
     </div>
   </div>
 
+  {#if loadError}
+    <div class="w-full max-w-6xl mx-auto px-4">
+      <ConnectionErrorCard error={loadError} />
+    </div>
+  {:else}
   <!-- Step Progress Indicator -->
   <div class="w-full max-w-4xl mx-auto px-4 mt-2">
     <div class="flex items-center justify-between relative">
@@ -2722,6 +2729,7 @@
       </div>
     {/if}
   </div>
+  {/if}
 </div>
 
 {#if showSupplierSelectionModal}

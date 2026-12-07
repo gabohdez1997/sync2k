@@ -3094,6 +3094,7 @@
       saving = false;
     }
   }
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 </script>
 
 <div
@@ -3158,7 +3159,9 @@
   </div>
 
   <!-- EXITOSO -->
-  {#if saveSuccess}
+  {#if data.error}
+    <ConnectionErrorCard error={data.error} />
+  {:else if saveSuccess}
     <div
       class="glass p-12 rounded-[40px] border border-green-500/20 max-w-xl mx-auto flex flex-col items-center justify-center text-center space-y-6"
     >

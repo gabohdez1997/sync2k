@@ -20,10 +20,12 @@
   import dayjs from "dayjs";
   import "dayjs/locale/es";
   import DatePicker from "$lib/components/ui/DatePicker.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   dayjs.locale("es");
 
   let { data }: { data: PageData } = $props();
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
 
   // Configuración de tema reactiva del usuario
   let themeConfig = $derived(getThemeConfig());
@@ -252,6 +254,9 @@
 
 
 
+  {#if loadError}
+    <ConnectionErrorCard error={loadError} />
+  {:else}
   <!-- ========================================================================= -->
   <!-- CONSULTOR DE TASA POR FECHA (INTEGRADO) -->
   <!-- ========================================================================= -->
@@ -569,4 +574,5 @@
       </div>
     </div>
   </div>
+  {/if}
 </div>

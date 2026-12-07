@@ -1159,6 +1159,9 @@
 
     return null;
   }
+
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
 </script>
 
 {#if saveSuccess}
@@ -1371,7 +1374,9 @@
     </div>
 
     <!-- MAIN CONTENT AREA -->
-    {#if activeTab === "create"}
+    {#if loadError}
+      <ConnectionErrorCard error={loadError} />
+    {:else if activeTab === "create"}
       <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
         <!-- LEFT/CENTER: CLIENT INFO & LINES -->
         <div class="xl:col-span-2 space-y-6">

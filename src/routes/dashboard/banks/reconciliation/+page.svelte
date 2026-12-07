@@ -21,6 +21,7 @@
   import { toast } from "svelte-sonner";
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   let { data } = $props();
 
@@ -456,12 +457,8 @@
   </div>
 
   {#if data.error}
-    <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm flex items-center gap-3">
-      <AlertTriangle size={18} />
-      <span>{data.error}</span>
-    </div>
-  {/if}
-
+    <ConnectionErrorCard error={data.error} onRetry={() => invalidateAll()} />
+  {:else}
   {#if data.hiddenOtherUsersCount > 0}
     <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2.5">
       <AlertTriangle size={16} class="shrink-0" />
@@ -828,6 +825,7 @@
         </table>
       </div>
     </div>
+  {/if}
   {/if}
 </div>
 

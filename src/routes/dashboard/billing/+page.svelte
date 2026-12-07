@@ -1390,6 +1390,7 @@
     const b = data.branches?.find((br: any) => br.id === id);
     return b ? b.name : "Desconocida";
   }
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 </script>
 
 {#if saveSuccess}
@@ -1541,6 +1542,9 @@
       </div>
     </div>
 
+    {#if data.error}
+      <ConnectionErrorCard error={data.error} />
+    {:else}
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
       <!-- LEFT/CENTER: INVOICE FORM & LINES -->
       <div class="xl:col-span-2 space-y-6">
@@ -2082,6 +2086,7 @@
         </div>
       </div>
     </div>
+    {/if}
   </div>
 {/if}
 

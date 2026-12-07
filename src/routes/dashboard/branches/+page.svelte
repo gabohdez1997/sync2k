@@ -35,6 +35,7 @@
     BadgeDollarSign,
   } from "lucide-svelte";
   import type { PageData, ActionData } from "./$types";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -519,21 +520,7 @@
 
   <!-- Grid de Sucursales -->
   {#if data.loadError}
-    <div
-      class="p-8 rounded-3xl border border-red-500/20 bg-red-500/5 flex flex-col items-center justify-center text-center gap-4"
-    >
-      <div
-        class="h-16 w-16 bg-red-500/10 text-red-500 flex items-center justify-center rounded-2xl"
-      >
-        <Store size={32} />
-      </div>
-      <div>
-        <h3 class="text-xl font-bold text-red-500">
-          Error Cargando Sucursales
-        </h3>
-        <p class="text-text-muted mt-2 max-w-xl mx-auto">{data.loadError}</p>
-      </div>
-    </div>
+    <ConnectionErrorCard error={data.loadError} title="Error Cargando Sucursales" />
   {:else if filteredBranches.length === 0}
     <div
       class="glass p-12 rounded-3xl border border-white/5 flex flex-col items-center justify-center text-center gap-4 opacity-70"

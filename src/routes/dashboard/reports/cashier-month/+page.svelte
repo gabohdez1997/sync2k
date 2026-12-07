@@ -8,6 +8,7 @@
     import { goto } from '$app/navigation';
     import { page, navigating } from '$app/stores';
     import Combobox from '$lib/components/ui/Combobox.svelte';
+    import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
     import dayjs from 'dayjs';
     import 'dayjs/locale/es';
 
@@ -91,20 +92,6 @@
 </script>
 
 <div class="space-y-8 print:space-y-4" in:fade>
-    
-    {#if data.error}
-        <div class="glass border-red-500/20 p-6 rounded-3xl flex items-center gap-6 bg-red-500/5 shadow-xl shadow-red-500/10 print:hidden" in:slide>
-            <div class="h-12 w-12 rounded-2xl bg-red-500/20 flex items-center justify-center text-red-500 shrink-0">
-                <AlertTriangle size={24} />
-            </div>
-            <div class="flex-1">
-                <h3 class="text-sm font-black text-red-500 uppercase tracking-widest mb-1">Error al consultar datos</h3>
-                <p class="text-text-muted font-bold text-sm leading-relaxed">{data.error}</p>
-            </div>
-            <button onclick={() => window.location.reload()} class="px-5 py-2 rounded-xl bg-surface-soft hover:bg-surface-strong border border-border-subtle text-xs font-black transition-all cursor-pointer">Reintentar</button>
-        </div>
-    {/if}
-
     <!-- TOP HEADER -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 print:flex-row">
         <div class="flex flex-col gap-2">
@@ -128,6 +115,9 @@
         </div> -->
     </div>
 
+    {#if data.error}
+        <ConnectionErrorCard error={data.error} />
+    {:else}
     <!-- METRICS CARDS -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 print:grid-cols-3">
         <!-- Card 1: Facturas Totales -->
@@ -353,6 +343,7 @@
                 </table>
             </div>
         </div>
+    {/if}
     {/if}
 </div>
 

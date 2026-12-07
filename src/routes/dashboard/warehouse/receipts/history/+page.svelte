@@ -31,6 +31,7 @@
   import { toast } from "svelte-sonner";
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import dayjs from "dayjs";
   import "dayjs/locale/es";
 
@@ -164,30 +165,6 @@
 </script>
 
 <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-  {#if data.error}
-    <div
-      class="glass border-red-500/20 p-6 rounded-3xl flex items-center gap-6 bg-red-500/5 shadow-xl shadow-red-500/10"
-      in:slide
-    >
-      <div
-        class="h-12 w-12 rounded-2xl bg-red-500/20 flex items-center justify-center text-red-500 shrink-0"
-      >
-        <AlertCircle size={24} />
-      </div>
-      <div class="flex-1">
-        <h3 class="text-sm font-black text-red-500 uppercase tracking-widest mb-1">
-          Restricción de Acceso
-        </h3>
-        <p class="text-text-muted font-bold text-sm leading-relaxed">{data.error}</p>
-      </div>
-      <button
-        onclick={() => window.location.reload()}
-        class="px-5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-black transition-all"
-        >Reintentar</button
-      >
-    </div>
-  {/if}
-
   <!-- HEADER -->
   <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div class="flex flex-col gap-2">
@@ -267,6 +244,9 @@
   </div>
 
   <!-- RECEIPT LIST TABLE -->
+  {#if data.error}
+    <ConnectionErrorCard error={data.error} />
+  {:else}
   <div
     class="bg-surface-raised/50 backdrop-blur-md rounded-[32px] border border-border-subtle shadow-2xl overflow-hidden min-h-[400px]"
   >
@@ -488,6 +468,7 @@
       </div>
     {/if}
   </div>
+  {/if}
 </div>
 
 <!-- ========================================================================= -->

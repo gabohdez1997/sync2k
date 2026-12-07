@@ -30,8 +30,18 @@
     X,
     Save,
   } from "lucide-svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import { notifyError } from "$lib/utils/errorHandler";
 
   let { data } = $props();
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
+  const agentWarning = $derived((data as { agentWarning?: string | null }).agentWarning ?? null);
+
+  $effect(() => {
+    if (agentWarning) {
+      notifyError(agentWarning, { id: `phys-inv-agent:${agentWarning}` });
+    }
+  });
 
   let activeTab = $state<0 | 1 | 2>(data.selectedAssignment ? 1 : 0);
 
@@ -301,7 +311,11 @@
     {/if}
   </div>
 
-  {#if !session}
+  {#if loadError}
+    <ConnectionErrorCard error={loadError} />
+  {:else if !session && agentWarning}
+    <ConnectionErrorCard error={agentWarning} showToast={false} />
+  {:else if !session}
     <div
       class="glass p-12 rounded-[36px] border border-white/5 text-center space-y-3"
     >

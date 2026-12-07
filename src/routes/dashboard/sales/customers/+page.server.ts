@@ -151,10 +151,14 @@ export const load: PageServerLoad = protectLoad('sales_customers', async ({ loca
                     filters.co_us_in = co_ven_filter;
                 }
 
-                const res = await agentClient.searchCustomers(filters, page, 20).catch(() => null);
-                if (res && res.success) {
+                const res = await agentClient
+                    .searchCustomers(filters, page, 20)
+                    .catch((e: any) => ({ success: false, message: e?.message || 'Error de conexión con el agente.' }));
+                if (res) {
                     resData = res;
-                    customers = res.data?.items || res.items || res.data || [];
+                    if (res.success) {
+                        customers = res.data?.items || res.items || res.data || [];
+                    }
                 }
             } else {
                 let filters: any = {};
@@ -165,12 +169,18 @@ export const load: PageServerLoad = protectLoad('sales_customers', async ({ loca
 
                 // getCustomers no soporta filtros directo en el nombre, usamos searchCustomers con co_ven si hay restricción
                 const res = co_ven_filter
-                    ? await agentClient.searchCustomers(filters, page, 20).catch(() => null)
-                    : await agentClient.getCustomers(page, 20).catch(() => null);
+                    ? await agentClient
+                        .searchCustomers(filters, page, 20)
+                        .catch((e: any) => ({ success: false, message: e?.message || 'Error de conexión con el agente.' }))
+                    : await agentClient
+                        .getCustomers(page, 20)
+                        .catch((e: any) => ({ success: false, message: e?.message || 'Error de conexión con el agente.' }));
 
-                if (res && res.success) {
+                if (res) {
                     resData = res;
-                    customers = res.data?.items || res.items || res.data || [];
+                    if (res.success) {
+                        customers = res.data?.items || res.items || res.data || [];
+                    }
                 }
             }
 

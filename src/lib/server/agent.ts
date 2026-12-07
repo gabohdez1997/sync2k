@@ -596,3 +596,46 @@ export class AgentClient {
 	}
 }
 
+/**
+ * Extrae el mensaje de error si una respuesta de AgentClient falló o es nula.
+ */
+export function getAgentError(
+	res: any,
+	fallback = 'No se pudo conectar con el agente de la sucursal.'
+): string | null {
+	if (!res) return fallback;
+	if (res.success === false) {
+		return res.message || res.error || fallback;
+	}
+	return null;
+}
+
+/**
+ * Verifica conectividad y API Key contra el agente de una sucursal en carga inicial.
+ */
+export async function checkAgentHealth(
+	branch: { id: string; agent_url?: string | null; agent_token?: string | null } | null | undefined,
+	profile?: any,
+	fetchFn?: typeof fetch
+): Promise<string | null> {
+	if (!branch?.agent_url) {
+		return 'La sucursal seleccionada no tiene un agente configurado.';
+	}
+
+	try {
+		const agent = new AgentClient(
+			{
+				slug: branch.id,
+				agent_url: branch.agent_url,
+				agent_api_key: branch.agent_token ?? undefined
+			},
+			profile,
+			fetchFn
+		);
+		const res = await agent.request<any>('/catalogos/tasa', { timeout: 8000 } as any);
+		return getAgentError(res);
+	} catch (err: any) {
+		return err?.message || 'No se pudo conectar con el agente de la sucursal.';
+	}
+}
+

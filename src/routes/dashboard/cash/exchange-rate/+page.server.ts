@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { logAction } from '$lib/server/audit';
 import type { PageServerLoad, Actions } from './$types';
 
@@ -62,6 +62,10 @@ export const load: PageServerLoad = async ({ locals, fetch }) => {
                 }, profile, fetch);
                 
                 const res = await agent.request<any>('/catalogos/tasa');
+                const err = getAgentError(res);
+                if (err) {
+                    return { ...branch, currentRate: null, error: err };
+                }
                 const data = (res as any).data || (Array.isArray(res) ? res : []);
                 
                 return {

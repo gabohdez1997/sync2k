@@ -24,6 +24,7 @@
     import Combobox from "$lib/components/ui/Combobox.svelte";
     import { goto } from "$app/navigation";
     import * as XLSX from "xlsx";
+    import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
     let { data } = $props();
 
@@ -383,17 +384,6 @@
         </div>
     </div>
 
-    <!-- ERROR ALERT SI HUBIERE -->
-    {#if data.error}
-        <div class="bg-red-500/10 border border-red-500/30 text-red-500 p-5 rounded-2xl flex items-start gap-3">
-            <AlertTriangle size={22} class="shrink-0 mt-0.5" />
-            <div>
-                <h3 class="font-bold text-sm">Error al generar Libro de Compras</h3>
-                <p class="text-xs opacity-90 mt-0.5">{data.error}</p>
-            </div>
-        </div>
-    {/if}
-
     <!-- FILTROS DE CONSULTA (SEDE Y FECHAS) -->
     <div class="bg-surface-raised border border-border-subtle rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
         <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
@@ -494,6 +484,9 @@
         </div>
     </div>
 
+    {#if data.error}
+        <ConnectionErrorCard error={data.error} />
+    {:else}
     <!-- CARDS RESUMEN KPIS FISCALES -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         <!-- 1. TOTAL COMPRAS (CON IMPUESTOS) -->
@@ -926,5 +919,6 @@
             </div>
         </div>
     </div>
+    {/if}
 </div>
 

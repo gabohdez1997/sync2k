@@ -2,8 +2,9 @@ import type { PageServerLoad } from './$types';
 import { protectLoad } from '$lib/server/permissions';
 import { supabaseAdmin } from '$lib/server/supabase';
 import { hasPermission } from '$lib/server/auth';
+import { checkAgentHealth } from '$lib/server/agent';
 
-export const load: PageServerLoad = protectLoad('inv_transfers', async ({ url, locals }) => {
+export const load: PageServerLoad = protectLoad('inv_transfers', async ({ url, locals, fetch }) => {
 	const profile = (locals as any).profile;
 
 	const canCreate = hasPermission(profile, 'inv_transfers', 'create');
@@ -74,11 +75,19 @@ export const load: PageServerLoad = protectLoad('inv_transfers', async ({ url, l
 		console.error('[TRASLADOS] Error al cargar traslados:', tErr);
 	}
 
+	const targetBranchForCheck =
+		(selectedBranchId !== 'all' ? branches.find((b: any) => b.id === selectedBranchId) : null) ||
+		branches.find((b: any) => b.agent_url) ||
+		null;
+	const agentWarning = branches.length > 0 ? await checkAgentHealth(targetBranchForCheck, profile, fetch) : null;
+
 	return {
 		title: 'Traslados entre Sedes',
 		branches,
 		selectedBranchId,
 		transfers: transfers || [],
+		error: bErr?.message || tErr?.message || null,
+		agentWarning,
 		canCreate,
 		canEdit,
 		canVoid,

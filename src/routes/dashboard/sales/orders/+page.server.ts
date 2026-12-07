@@ -1,5 +1,5 @@
 import { protectLoad, protectAction } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
 import { getActiveBranches } from '$lib/server/branches';
@@ -38,21 +38,26 @@ export const load: PageServerLoad = protectLoad('sales_orders', async ({ url, lo
 		let categorias: any[] = [];
 		let zonas: any[] = [];
 		let tiposCliente: any[] = [];
+		let loadError: string | null = null;
 
 		try {
 			const [almaRes, lineasRes, catsRes, zonRes, tcRes] = await Promise.all([
-				agentClient.request<any>('/catalogos/almacenes'),
-				agentClient.request<any>('/catalogos/lineas'),
+				agentClient.request<any>('/catalogos/almacenes').catch((e: any) => ({ success: false, message: e?.message })),
+				agentClient.request<any>('/catalogos/lineas').catch((e: any) => ({ success: false, message: e?.message })),
 				agentClient.request<any>('/catalogos/categorias').catch(() => ({ data: [] })),
 				agentClient.getZonas().catch(() => ({ data: [] })),
 				agentClient.getTiposCliente().catch(() => ({ data: [] }))
 			]);
+			loadError = getAgentError(almaRes) || getAgentError(lineasRes);
 			warehouseList = (almaRes as any).data || (almaRes as any).items || (Array.isArray(almaRes) ? almaRes : []);
 			lineas = (lineasRes as any).data || (lineasRes as any).items || (Array.isArray(lineasRes) ? lineasRes : []);
 			categorias = (catsRes as any).data || (catsRes as any).items || (Array.isArray(catsRes) ? catsRes : []);
 			zonas = (zonRes as any).data || (zonRes as any).items || (Array.isArray(zonRes) ? zonRes : []);
 			tiposCliente = (tcRes as any).data || (tcRes as any).items || (Array.isArray(tcRes) ? tcRes : []);
-		} catch (e) { console.error('[ORDERS] Catalog fetch error:', e); }
+		} catch (e: any) {
+			console.error('[ORDERS] Catalog fetch error:', e);
+			loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
+		}
 
 		const profileWarehouses: string[] = profile.allowed_warehouses || [];
 		const isAdmin = profileWarehouses.length === 0;
@@ -87,6 +92,7 @@ export const load: PageServerLoad = protectLoad('sales_orders', async ({ url, lo
 		return {
 			articles: [], pagination: { total: 0, page: 1, limit: 12, totalPages: 0 },
 			branches: allowedBranches, selectedBranchId: selectedBranch.id, preloadedOrder,
+			error: loadError,
 			context: { branchId: selectedBranch.id, warehouseId: '', finalWarehouseIds, lineas, categorias, zonas, tiposCliente, warehouses: allowedWarehousesForBranch }
 		};
 	} catch (err: any) {

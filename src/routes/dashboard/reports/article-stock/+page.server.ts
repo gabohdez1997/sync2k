@@ -1,6 +1,6 @@
 // src/routes/dashboard/reports/article-stock/+page.server.ts
 import { protectLoad } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = protectLoad('reports_article_stock', async ({ url, locals, fetch }) => {
@@ -90,10 +90,18 @@ export const load: PageServerLoad = protectLoad('reports_article_stock', async (
 
         // Consolidación de artículos en caso de existir agentes distribuidos
         const mergedArticles = new Map<string, any>();
+        let successCount = 0;
+        let firstError: string | null = null;
 
         for (const itemResult of reportResponses) {
             if (itemResult.status === 'fulfilled' && itemResult.value) {
                 const { branch, res } = itemResult.value;
+                const resErr = getAgentError(res);
+                if (resErr) {
+                    if (!firstError) firstError = resErr;
+                } else {
+                    successCount++;
+                }
                 if (res && res.success && Array.isArray(res.data)) {
                     for (const item of res.data) {
                         const sName = (item.sede_nombre || branch.name || '').trim();
@@ -143,6 +151,10 @@ export const load: PageServerLoad = protectLoad('reports_article_stock', async (
                             existing.stock_total = (existing.stock_total || 0) + (item.stock_total || 0);
                         }
                     }
+                }
+            } else if (itemResult.status === 'rejected') {
+                if (!firstError) {
+                    firstError = (itemResult.reason as any)?.message || 'No se pudo conectar con el agente de la sucursal.';
                 }
             }
         }
@@ -197,12 +209,13 @@ export const load: PageServerLoad = protectLoad('reports_article_stock', async (
 
         return {
             report: {
-                success: true,
+                success: successCount > 0,
                 count: finalData.length,
                 data: finalData
             },
             branches: allowedBranches,
-            catalogs: { lineas, sublineas, categorias }
+            catalogs: { lineas, sublineas, categorias },
+            error: successCount === 0 ? (firstError || 'No se pudo conectar con el agente de la sucursal.') : null
         };
 
     } catch (err: any) {

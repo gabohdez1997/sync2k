@@ -1,5 +1,5 @@
 import { protectLoad, protectAction } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { logAction } from '$lib/server/audit';
 import { fail } from '@sveltejs/kit';
 import { supabaseAdmin } from '$lib/server/supabase';
@@ -158,13 +158,16 @@ export const load: PageServerLoad = protectLoad('sec_article_images', async ({ u
 
 		let articles: any[] = [];
 		let resData: any = { success: true, pagination: { total: 0, page: 1, limit: 12, totalPages: 0 } };
+		let loadError: string | null = null;
 
 		try {
 			const response = await agentClient.request<any>(endpoint);
+			loadError = getAgentError(response);
 			articles = (response.data?.items || response.items || response.data || (Array.isArray(response) ? response : []));
 			resData = response;
-		} catch (e) {
+		} catch (e: any) {
 			console.error('[ARTICLES] Fetch articles error:', e);
+			loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
 		}
 
 		// Extraer permisos CRUD del usuario para esta sección
@@ -172,6 +175,7 @@ export const load: PageServerLoad = protectLoad('sec_article_images', async ({ u
 
 		const returnedData = {
 			articles,
+			error: loadError,
 			branches: allowedBranches,
 			crud,
 			context: {

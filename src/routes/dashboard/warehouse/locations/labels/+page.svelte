@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { PageData } from "./$types";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   let { data }: { data: PageData } = $props();
 
@@ -17,11 +18,8 @@
 
 <div class="print-container">
   {#if data.error}
-    <div
-      class="no-print p-6 bg-red-500/10 border border-red-500/30 text-red-500 rounded-2xl m-4 font-bold"
-    >
-      <h3 class="text-lg">Error al cargar etiquetas</h3>
-      <p class="text-sm opacity-80 mt-1">{data.error}</p>
+    <div class="no-print m-4">
+      <ConnectionErrorCard error={data.error} title="Error al cargar etiquetas" />
     </div>
   {:else if data.articles.length === 0}
     <div

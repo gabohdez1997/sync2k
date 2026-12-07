@@ -1,5 +1,5 @@
 import { protectLoad } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -49,13 +49,28 @@ export const load: PageServerLoad = protectLoad('pur_payments', async ({ url, lo
 
 	if (selectedBranchId) {
 		try {
+			let firstCatalogError: string | null = null;
+			const recordErr = (msg: string | null | undefined) => {
+				if (!firstCatalogError && msg) firstCatalogError = msg;
+			};
+
 			const fetchCatalog = async (name: string) => {
-				const res = await fetch(`/api/agent/catalogos/${name}?branch_id=${selectedBranchId}`);
-				if (res.ok) {
-					const jsonRes = await res.json();
-					return jsonRes.success && jsonRes.data ? jsonRes.data : [];
+				try {
+					const res = await fetch(`/api/agent/catalogos/${name}?branch_id=${selectedBranchId}`);
+					const jsonRes = await res.json().catch(() => ({}));
+					if (!res.ok) {
+						recordErr(jsonRes.message || jsonRes.error || `Error del servidor (${res.status})`);
+						return [];
+					}
+					if (jsonRes.success === false) {
+						recordErr(jsonRes.message || jsonRes.error || 'Error al conectar con el agente.');
+						return [];
+					}
+					return jsonRes.data || [];
+				} catch (e: any) {
+					recordErr(e?.message || 'Error de conexión con el agente.');
+					return [];
 				}
-				return [];
 			};
 
 			const agentClient = selectedBranch?.agent_url
@@ -71,12 +86,39 @@ export const load: PageServerLoad = protectLoad('pur_payments', async ({ url, lo
 				fetchCatalog('cuentas_bancarias'),
 				fetchCatalog('bancos'),
 				fetchCatalog('tarjetas_credito'),
-				fetch(`/api/agent/payables/conceptos-islr?branch_id=${selectedBranchId}`).then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
-				fetch(`/api/agent/tasa?branch_id=${selectedBranchId}`).then(r => r.ok ? r.json() : { tasa: 1 }).catch(() => ({ tasa: 1 })),
+				fetch(`/api/agent/payables/conceptos-islr?branch_id=${selectedBranchId}`)
+					.then(async (r) => {
+						const j = await r.json().catch(() => ({}));
+						if (!r.ok || j.success === false) {
+							recordErr(j.message || j.error || `Error del servidor (${r.status})`);
+							return { data: [] };
+						}
+						return j;
+					})
+					.catch((e: any) => {
+						recordErr(e?.message);
+						return { data: [] };
+					}),
+				fetch(`/api/agent/tasa?branch_id=${selectedBranchId}`)
+					.then(async (r) => {
+						const j = await r.json().catch(() => ({}));
+						if (!r.ok || j.success === false) {
+							recordErr(j.message || j.error || `Error del servidor (${r.status})`);
+							return { tasa: 1 };
+						}
+						return j;
+					})
+					.catch((e: any) => {
+						recordErr(e?.message);
+						return { tasa: 1 };
+					}),
 				agentClient
-					? agentClient.request<any>('/documentos-compra/cuentas').catch(() => ({ data: [] }))
+					? agentClient.request<any>('/documentos-compra/cuentas').catch((e: any) => ({ success: false, message: e?.message, data: [] }))
 					: Promise.resolve({ data: [] })
 			]);
+
+			const ieErr = agentClient ? getAgentError(ctasIeRes) : null;
+			recordErr(ieErr);
 
 			cajas = cRes;
 			cuentasBancarias = cbRes;
@@ -89,6 +131,12 @@ export const load: PageServerLoad = protectLoad('pur_payments', async ({ url, lo
 			tabuladores = islrRes.tabuladores || [];
 			if (tasaRes && Number(tasaRes.tasa || tasaRes.data?.tasa || 0) > 0) {
 				activeRate = Number(tasaRes.tasa || tasaRes.data?.tasa);
+			}
+			if (!selectedBranch?.agent_url) {
+				recordErr('La sucursal seleccionada no tiene un agente configurado.');
+			}
+			if (!errorMsg && firstCatalogError) {
+				errorMsg = firstCatalogError;
 			}
 		} catch (err: any) {
 			errorMsg = `Error al cargar catálogos desde el agente: ${err.message}`;

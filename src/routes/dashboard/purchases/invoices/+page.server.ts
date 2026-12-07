@@ -1,5 +1,5 @@
 import { protectLoad } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -32,6 +32,9 @@ export const load: PageServerLoad = protectLoad('pur_invoices', async ({ url, lo
     const canSeeOthers = hasPermission(profile, 'pur_invoices', 'others');
 
     let activeRate = 1;
+    let loadError: string | null = !selectedBranch?.agent_url
+        ? 'La sucursal seleccionada no tiene un agente configurado.'
+        : null;
     if (selectedBranch && selectedBranch.agent_url) {
         try {
             const agentClient = new AgentClient({
@@ -41,12 +44,14 @@ export const load: PageServerLoad = protectLoad('pur_invoices', async ({ url, lo
             }, profile, fetch);
 
             const tasaRes = await agentClient.request<any>('/catalogos/tasa');
+            loadError = getAgentError(tasaRes);
             const data = (tasaRes as any)?.data || (Array.isArray(tasaRes) ? tasaRes : []);
             if (data.length > 0 && Number(data[0].tasa) > 0) {
                 activeRate = Number(data[0].tasa);
             }
         } catch (e: any) {
             console.warn('[INVOICES LOAD] No se pudo obtener tasa activa:', e.message);
+            loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
         }
     }
 
@@ -56,6 +61,7 @@ export const load: PageServerLoad = protectLoad('pur_invoices', async ({ url, lo
         selectedBranchId: selectedBranch ? selectedBranch.id : '',
         activeRate,
         canCreate,
-        canSeeOthers
+        canSeeOthers,
+        error: loadError
     };
 });

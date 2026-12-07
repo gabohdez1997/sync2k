@@ -4,6 +4,7 @@ import { supabaseAdmin } from '$lib/server/supabase';
 import { hasPermission } from '$lib/server/auth';
 import { getHkaConfig } from '$lib/server/services/hka';
 import { redirect } from '@sveltejs/kit';
+import { checkAgentHealth } from '$lib/server/agent';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = protectLoad('cash_billing', async ({ url, locals, fetch }) => {
@@ -49,6 +50,8 @@ export const load: PageServerLoad = protectLoad('cash_billing', async ({ url, lo
         }
     }
 
+    const agentError = await checkAgentHealth(selectedBranch, profile, fetch);
+
     return {
         title: 'Facturación / Nota de Entrega',
         branches: allowedBranches,
@@ -56,7 +59,8 @@ export const load: PageServerLoad = protectLoad('cash_billing', async ({ url, lo
         userProfile: profile,
         selectedBranchId: selectedBranch ? selectedBranch.id : '',
         hkaActive,
-        hkaEnvironment
+        hkaEnvironment,
+        error: agentError
     };
 });
 

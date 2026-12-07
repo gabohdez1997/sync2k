@@ -1,5 +1,5 @@
 import { protectLoad, protectAction } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
 import { supabaseAdmin } from '$lib/server/supabase';
@@ -44,12 +44,15 @@ export const load: PageServerLoad = protectLoad('inv_receipts', async ({ url, lo
     let defaultWarehouse = (selectedBranch.default_warehouse || '').trim();
     let warehouses: any[] = [];
     let currentTasa = 1;
+    let loadError: string | null = null;
 
     try {
         const [almaRes, tasaRes] = await Promise.all([
-            agentClient.request<any>(`/catalogos/almacenes?sede=${selectedBranch.id}`).catch(() => ({ data: [] })),
-            agentClient.getExchangeRate().catch(() => ({ tasa: 1 }))
+            agentClient.request<any>(`/catalogos/almacenes?sede=${selectedBranch.id}`).catch((err: any) => ({ success: false, message: err?.message, data: [] })),
+            agentClient.getExchangeRate().catch((err: any) => ({ success: false, message: err?.message, tasa: 1 }))
         ]);
+
+        loadError = getAgentError(almaRes) || getAgentError(tasaRes);
 
         warehouses = (almaRes as any).data || (almaRes as any).items || (Array.isArray(almaRes) ? almaRes : []);
 
@@ -68,8 +71,9 @@ export const load: PageServerLoad = protectLoad('inv_receipts', async ({ url, lo
         }
 
         currentTasa = Number((tasaRes as any)?.tasa || (tasaRes as any)?.data?.tasa || 1);
-    } catch (e) {
+    } catch (e: any) {
         console.warn('[RECEIPTS LOAD] Advertencia cargando catálogos:', e);
+        loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
     }
 
     const docNum = url.searchParams.get('doc_num');
@@ -129,7 +133,8 @@ export const load: PageServerLoad = protectLoad('inv_receipts', async ({ url, lo
         buyersMap,
         canCreate,
         canUpdate,
-        canVoid
+        canVoid,
+        error: loadError
     };
 });
 

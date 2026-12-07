@@ -12,6 +12,7 @@
   import { toast } from 'svelte-sonner';
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   let { data } = $props();
 
@@ -169,24 +170,6 @@
     {/if}
   </div>
 
-  <!-- ERRORES DE CARGA -->
-  {#if data.error}
-    <div class="bg-red-500/10 border border-red-500/30 rounded-2xl p-6 flex items-start gap-4 text-red-400">
-      <AlertTriangle size={24} class="shrink-0 mt-1" />
-      <div>
-        <h4 class="font-bold text-lg">Error de Comunicación</h4>
-        <p class="mt-1 text-sm">{data.error}</p>
-        <button 
-          onclick={() => applyFilters(1)}
-          class="mt-3 flex items-center gap-2 bg-red-500/20 hover:bg-red-500/30 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
-        >
-          <RefreshCw size={14} />
-          Reintentar Conexión
-        </button>
-      </div>
-    </div>
-  {/if}
-
   <!-- FILTROS -->
   <div
     class="glass p-4 rounded-3xl border border-border-subtle shadow-2xl grid grid-cols-1 md:grid-cols-4 gap-4 items-center mb-6 w-full relative z-20"
@@ -240,7 +223,9 @@
   </div>
 
   <!-- TABLA DE MOVIMIENTOS -->
-  {#if data.payments && data.payments.length > 0}
+  {#if data.error}
+    <ConnectionErrorCard error={data.error} onRetry={() => applyFilters(1)} />
+  {:else if data.payments && data.payments.length > 0}
     <div class="glass rounded-[32px] border border-white/5 overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">

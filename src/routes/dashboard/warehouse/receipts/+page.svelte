@@ -40,6 +40,7 @@
   import dayjs from "dayjs";
   import "dayjs/locale/es";
   import ImportItemCard from "$lib/components/ui/ImportItemCard.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   dayjs.locale("es");
 
@@ -777,17 +778,8 @@
     </div>
 
     {#if data.error}
-      <div class="glass border-red-500/20 p-6 rounded-3xl flex items-center gap-6 bg-red-500/5 shadow-xl shadow-red-500/10">
-        <div class="h-12 w-12 rounded-2xl bg-red-500/20 flex items-center justify-center text-red-500 shrink-0">
-          <AlertTriangle size={24} />
-        </div>
-        <div class="flex-1">
-          <h3 class="text-sm font-black text-red-500 uppercase tracking-widest mb-1">Restricción de Acceso</h3>
-          <p class="text-text-muted font-bold text-sm leading-relaxed">{data.error}</p>
-        </div>
-      </div>
-    {/if}
-
+      <ConnectionErrorCard error={data.error} />
+    {:else}
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
       <!-- LEFT/CENTER: RECEIPT FORM & LINES -->
       <div class="xl:col-span-2 space-y-6">
@@ -1243,6 +1235,7 @@
         </div>
       </div>
     </div>
+    {/if}
   </div>
 {/if}
 

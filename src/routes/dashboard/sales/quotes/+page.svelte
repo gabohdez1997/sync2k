@@ -1260,6 +1260,8 @@
       },
     };
   });
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
 </script>
 
 <div class="flex flex-col gap-8 min-h-svh pb-20" in:fade>
@@ -1326,6 +1328,11 @@
       Ver Historial
     </a>
   </div>
+  {#if loadError}
+    <div class="w-full max-w-6xl mx-auto px-4">
+      <ConnectionErrorCard error={loadError} />
+    </div>
+  {:else}
   <!-- Step Progress Indicator -->
   <div class="w-full max-w-4xl mx-auto px-4 mt-2">
     <div class="flex items-center justify-between relative">
@@ -3298,6 +3305,7 @@
       </div>
     {/if}
   </div>
+  {/if}
 </div>
 
 {#if showClientSelectionModal}

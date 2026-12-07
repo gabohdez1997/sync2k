@@ -1,5 +1,5 @@
 import { protectLoad } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = protectLoad('sales_price_checker', async ({ locals, url, fetch }) => {
@@ -53,8 +53,13 @@ export const load: PageServerLoad = protectLoad('sales_price_checker', async ({ 
 		let tasa = 0;
 
 		// 1. Cargar la tasa de cambio oficial de la sucursal activa
-		const resCatalog = await agentClient.request<any>('/catalogos/tasa').catch(() => null) as any;
-		if (resCatalog && (resCatalog as any).success) {
+		const resCatalog = await agentClient
+			.request<any>('/catalogos/tasa')
+			.catch((err: any) => ({ success: false, message: err?.message })) as any;
+		const tasaErr = getAgentError(resCatalog);
+		if (tasaErr) {
+			queryError = tasaErr;
+		} else if (resCatalog && (resCatalog as any).success) {
 			const dataList = (resCatalog as any).data || [];
 			if (Array.isArray(dataList) && dataList.length > 0) {
 				tasa = Number(dataList[0].tasa || dataList[0].tasa_cambio || 0);

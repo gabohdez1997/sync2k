@@ -637,6 +637,8 @@
       isSavingInvoice = false;
     }
   }
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
 </script>
 
 {#if saveSuccess}
@@ -752,6 +754,9 @@
       </div>
     </div>
 
+    {#if loadError}
+      <ConnectionErrorCard error={loadError} />
+    {:else}
     <!-- MAIN GRID: LEFT (SUPPLIER + FISCAL DATA + ITEMS) & RIGHT (FINANCIAL TOTALS) -->
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
       <!-- LEFT/CENTER COLUMN -->
@@ -1240,6 +1245,7 @@
         </div>
       </div>
     </div>
+    {/if}
   </div>
 {/if}
 

@@ -2078,6 +2078,8 @@
       confirmedAjpa = false;
     }
   }
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
 </script>
 
 <svelte:head>
@@ -2192,7 +2194,9 @@
 </div>
 
 <!-- EXITOSO -->
-{#if saveSuccess}
+{#if loadError}
+  <ConnectionErrorCard error={loadError} />
+{:else if saveSuccess}
   <div
     class="glass p-12 rounded-[40px] border border-green-500/20 max-w-xl mx-auto flex flex-col items-center justify-center text-center space-y-6"
   >

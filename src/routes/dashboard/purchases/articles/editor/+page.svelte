@@ -9,8 +9,10 @@
   } from "lucide-svelte";
   import { toast } from "svelte-sonner";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   let { data, form } = $props();
+  const loadError = $derived((data as { error?: string | null }).error ?? null);
 
   let isEditing = $state(!!data.article);
   let loading = $state(false);
@@ -331,6 +333,9 @@
     </button>
   </div>
 
+  {#if loadError}
+    <ConnectionErrorCard error={loadError} />
+  {:else}
   <!-- Step Bar -->
   <div class="glass rounded-3xl border border-white/5 shadow-xl p-6">
     <div class="flex items-center justify-center gap-0 relative max-w-2xl mx-auto">
@@ -564,4 +569,5 @@
 
     </form>
   </div>
+  {/if}
 </div>

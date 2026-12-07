@@ -33,6 +33,7 @@
     Plug,
   } from 'lucide-svelte';
   import type { PageData } from './$types';
+  import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
   import type {
     ClientBranch,
     ClientIntegration,
@@ -529,12 +530,12 @@
   </div>
 
   {#if pgError}
-    <div class="glass rounded-2xl border border-red-500/30 bg-red-500/10 p-5 text-sm text-red-500">
-      {pgError.message}
-    </div>
-  {/if}
-
-  {#if company && !company.dbInspection?.reachable}
+    <ConnectionErrorCard
+      error={pgError}
+      title="Error de Conexión"
+      onRetry={() => invalidateAll()}
+    />
+  {:else if company && !company.dbInspection?.reachable}
     <div class="glass rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-start gap-3">
         <Database size={24} class="text-amber-500 shrink-0 mt-0.5" />

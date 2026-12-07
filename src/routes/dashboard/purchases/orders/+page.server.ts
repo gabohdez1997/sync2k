@@ -1,5 +1,5 @@
 import { protectLoad, protectAction } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
 import { getActiveBranches } from '$lib/server/branches';
@@ -56,17 +56,19 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
 		let tiposProveedor: any[] = [];
 		let condicionesPago: any[] = [];
 		let segmentos: any[] = [];
+		let loadError: string | null = null;
 
 		try {
 			const [almaRes, lineasRes, catsRes, zonRes, tpRes, condRes, segRes] = await Promise.all([
-				agentClient.request<any>('/catalogos/almacenes').catch(() => null),
-				agentClient.request<any>('/catalogos/lineas').catch(() => null),
+				agentClient.request<any>('/catalogos/almacenes').catch((err: any) => ({ success: false, message: err?.message })),
+				agentClient.request<any>('/catalogos/lineas').catch((err: any) => ({ success: false, message: err?.message })),
 				agentClient.request<any>('/catalogos/categorias').catch(() => null),
 				agentClient.getZonas().catch(() => null),
 				agentClient.getTiposProveedor().catch(() => null),
 				agentClient.getCondicionesPago().catch(() => null),
 				agentClient.request<any>('/catalogos/segmentos').catch(() => null)
 			]);
+			loadError = getAgentError(almaRes) || getAgentError(lineasRes);
 			warehouseList = (almaRes as any)?.data || (almaRes as any)?.items || (Array.isArray(almaRes) ? almaRes : []);
 			lineas = (lineasRes as any)?.data || (lineasRes as any)?.items || (Array.isArray(lineasRes) ? lineasRes : []);
 			categorias = (catsRes as any)?.data || (catsRes as any)?.items || (Array.isArray(catsRes) ? catsRes : []);
@@ -74,7 +76,10 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
 			tiposProveedor = (tpRes as any)?.data || (tpRes as any)?.items || (Array.isArray(tpRes) ? tpRes : []);
 			condicionesPago = (condRes as any)?.data || (condRes as any)?.items || (Array.isArray(condRes) ? condRes : []);
 			segmentos = (segRes as any)?.data || (segRes as any)?.items || (Array.isArray(segRes) ? segRes : []);
-		} catch (e) { console.error('[PUR_ORDERS] Catalog fetch error:', e); }
+		} catch (e: any) {
+			console.error('[PUR_ORDERS] Catalog fetch error:', e);
+			loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
+		}
 
 		const profileWarehouses: string[] = profile.allowed_warehouses || [];
 		const branchWarehouseList = warehouseList.filter((a: any) => {
@@ -121,6 +126,7 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
 		return {
 			articles: [], pagination: { total: 0, page: 1, limit: 12, totalPages: 0 },
 			branches: allowedBranches, selectedBranchId: selectedBranch.id, preloadedOrder,
+			error: loadError,
 			context: {
 				branchId: selectedBranch.id,
 				warehouseId: '',

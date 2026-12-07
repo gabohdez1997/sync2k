@@ -30,6 +30,7 @@
     PaymentReport,
     SubscriptionPlan,
   } from '$lib/server/saas';
+  import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
 
   let { data }: { data: PageData } = $props();
 
@@ -181,16 +182,12 @@
   </div>
 
   {#if pgError}
-    <div class="glass rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 flex items-start gap-3">
-      <Database size={22} class="text-amber-500 shrink-0 mt-0.5" />
-      <div class="space-y-1">
-        <h2 class="font-bold text-text-base">PostgreSQL local no disponible o sin migrar</h2>
-        <p class="text-sm text-text-muted">{pgError.message}</p>
-      </div>
-    </div>
-  {/if}
-
-  {#if company}
+    <ConnectionErrorCard
+      error={pgError}
+      title="Error de Conexión"
+      onRetry={() => invalidateAll()}
+    />
+  {:else if company}
     {@const visual = getStatusVisual(company.summary.effectiveStatus)}
     {@const StatusIcon = visual.icon}
     <!-- Resumen de Suscripción Actual -->

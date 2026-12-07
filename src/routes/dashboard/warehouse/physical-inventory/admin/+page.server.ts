@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { protectLoad, protectAction, hasPermission } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { getSupabaseAdmin } from '$lib/server/supabase';
 import { getBranchById, getActiveBranches } from '$lib/server/branches';
 import { logAction } from '$lib/server/audit';
@@ -50,6 +50,7 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ u
 	// Almacenes y ubicaciones Profit de la sucursal activa/seleccionada
 	let warehouses: any[] = [];
 	let profitLocations: any[] = [];
+	let agentWarning: string | null = branches.length === 0 ? 'No hay sucursales con agente configurado.' : null;
 
 	const catalogBranch = selectedSession
 		? await getBranchById(selectedSession.branch_id, branches, fetch)
@@ -68,9 +69,12 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ u
 				fetch
 			);
 			const almaRes = (await agentClient.request<any>('/catalogos/almacenes')) as any;
+			const almaErr = getAgentError(almaRes);
+			if (almaErr && !agentWarning) agentWarning = almaErr;
 			warehouses = almaRes?.data || almaRes?.items || (Array.isArray(almaRes) ? almaRes : []);
-		} catch (e) {
+		} catch (e: any) {
 			console.warn('[PHYSICAL ADMIN] Error cargando almacenes:', e);
+			if (!agentWarning) agentWarning = e?.message || 'No se pudo conectar con el agente de la sucursal.';
 		}
 	}
 
@@ -88,9 +92,12 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ u
 			const ubicRes = (await agentClient.request<any>(
 				`/ubicaciones?sede_id=${encodeURIComponent(catalogBranch.id)}`
 			)) as any;
+			const ubicErr = getAgentError(ubicRes);
+			if (ubicErr && !agentWarning) agentWarning = ubicErr;
 			profitLocations = ubicRes?.data || ubicRes?.items || (Array.isArray(ubicRes) ? ubicRes : []);
-		} catch (e) {
+		} catch (e: any) {
 			console.warn('[PHYSICAL ADMIN] Error cargando ubicaciones Profit:', e);
+			if (!agentWarning) agentWarning = e?.message || 'No se pudo conectar con el agente de la sucursal.';
 		}
 	}
 
@@ -160,6 +167,7 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ u
 		assignmentStats,
 		round3Targets,
 		reconciliation,
+		agentWarning,
 		canCreate: hasPermission(profile, 'inv_physical_admin', 'create'),
 		canUpdate: hasPermission(profile, 'inv_physical_admin', 'update'),
 		canDelete: hasPermission(profile, 'inv_physical_admin', 'delete'),

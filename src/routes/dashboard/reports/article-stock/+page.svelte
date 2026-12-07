@@ -20,6 +20,7 @@
     import { page } from "$app/stores";
     import Combobox from "$lib/components/ui/Combobox.svelte";
     import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
+    import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
     import * as XLSX from "xlsx";
     import dayjs from "dayjs";
     import "dayjs/locale/es";
@@ -475,17 +476,9 @@
         </div>
     </div>
 
-    <!-- ERROR ALERT -->
     {#if data.error}
-        <div
-            in:fade
-            class="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center gap-3 text-red-500 text-sm font-bold print:hidden"
-        >
-            <AlertTriangle size={18} class="shrink-0" />
-            <span>{data.error}</span>
-        </div>
-    {/if}
-
+        <ConnectionErrorCard error={data.error} />
+    {:else}
     <!-- METRICS CARDS (Exact match to Artículos con Precios) -->
     <div
         class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 print:grid-cols-4 print:gap-3"
@@ -1072,4 +1065,5 @@
             </div>
         {/if}
     </div>
+    {/if}
 </div>

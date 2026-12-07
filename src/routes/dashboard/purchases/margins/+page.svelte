@@ -25,6 +25,7 @@
     Database
   } from 'lucide-svelte';
   import Combobox from '$lib/components/ui/Combobox.svelte';
+  import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
   import type { PageData, ActionData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -180,16 +181,11 @@
   </div>
 
   {#if data.loadError}
-    <div class="p-6 bg-rose-500/10 border border-rose-500/20 rounded-3xl flex items-start gap-4 text-rose-500" in:fly={{ y: 10 }}>
-      <AlertTriangle size={24} class="shrink-0 mt-0.5" />
-      <div>
-        <h3 class="font-bold text-base">Atención al conectar con la sucursal</h3>
-        <p class="text-sm mt-1 opacity-90">{data.loadError}</p>
-        <p class="text-xs mt-2 opacity-75">Verifica que el agente local de la sede esté en ejecución y conectado a la red.</p>
-      </div>
-    </div>
-  {/if}
-
+    <ConnectionErrorCard
+      error={data.loadError}
+      onRetry={() => goto(`?branch_id=${selectedBranchId}`, { invalidateAll: true })}
+    />
+  {:else}
   <!-- ─── SIMULADOR Y EXPLICACIÓN DE LA FÓRMULA ──────────────── -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
     <!-- Tarjeta de Fórmula -->
@@ -527,6 +523,7 @@
       {/if}
     </div>
   </div>
+  {/if}
 </div>
 
 <!-- ─── MODAL DE CONFIRMACIÓN Y PROGRESO DE EJECUCIÓN ──────────── -->

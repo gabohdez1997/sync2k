@@ -29,6 +29,7 @@
   import { toast } from "svelte-sonner";
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   let { data } = $props();
 
@@ -248,12 +249,6 @@
     </div>
   </div>
 
-  {#if data.error}
-    <div class="glass p-5 rounded-3xl border border-red-500/30 bg-red-500/10 text-red-400 text-sm font-semibold">
-      {data.error}
-    </div>
-  {/if}
-
   <!-- KPI CARDS -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
     <div class="glass p-5 rounded-3xl border border-border-subtle shadow-lg">
@@ -413,6 +408,9 @@
   </div>
 
   <!-- TABLE -->
+  {#if data.error}
+    <ConnectionErrorCard error={data.error} onRetry={() => invalidateAll()} />
+  {:else}
   <div class="glass relative z-10 rounded-3xl border border-border-subtle shadow-xl overflow-hidden">
     <div class="overflow-x-auto">
       <table class="w-full text-left border-collapse">
@@ -636,6 +634,7 @@
       </div>
     </div>
   </div>
+  {/if}
 </div>
 
 <!-- DETAIL MODAL -->

@@ -1,5 +1,5 @@
 import { protectLoad, protectAction } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { getActiveBranches } from '$lib/server/branches';
 import { supabaseAdmin } from '$lib/server/supabase';
 import { fail } from '@sveltejs/kit';
@@ -45,6 +45,7 @@ export const load: PageServerLoad = protectLoad('pur_articles', async ({ url, lo
         let pagination = { total: 0, page, limit: 12, totalPages: 0 };
         let lineas: any[] = [];
         let categorias: any[] = [];
+        let loadError: string | null = null;
 
         // Determinar qué sucursales consultar
         const branchesToQuery = isAllBranches 
@@ -81,6 +82,10 @@ export const load: PageServerLoad = protectLoad('pur_articles', async ({ url, lo
                         }, userProfile || undefined, fetch);
 
                         const artRes = await agent.request<any>(`/compras/articulos?${params.toString()}`);
+                        const artErr = getAgentError(artRes);
+                        if (artErr) {
+                            return { arts: [], pagination: null, error: artErr };
+                        }
                         const arts = (artRes.data || []).map((art: any) => {
                             const totalSede = (art.disponibilidad || []).reduce((acc: number, alm: any) => acc + (Number(alm.stock) || 0), 0);
                             return {
@@ -90,13 +95,18 @@ export const load: PageServerLoad = protectLoad('pur_articles', async ({ url, lo
                                 existencia_consolidada: [{ nombre: br.name, stock: totalSede }]
                             };
                         });
-                        return { arts, pagination: artRes.pagination };
-                    } catch (e) {
+                        return { arts, pagination: artRes.pagination, error: null as string | null };
+                    } catch (e: any) {
                         console.error(`[ARTICLES] Error fetching from ${br.name}:`, e);
-                        return { arts: [], pagination: null };
+                        return { arts: [], pagination: null, error: e?.message || 'Error de conexión con el agente.' };
                     }
                 })
             );
+
+            const failedResults = branchResults.filter((r) => Boolean(r.error));
+            if (failedResults.length === branchResults.length && branchResults.length > 0) {
+                loadError = failedResults[0].error;
+            }
 
             if (isAllBranches) {
                 // Multi-sucursal: una card por artículo+sucursal
@@ -110,8 +120,9 @@ export const load: PageServerLoad = protectLoad('pur_articles', async ({ url, lo
                 pagination = branchResults[0]?.pagination || { total: articles.length, page, limit: 12, totalPages: 1 };
             }
 
-        } catch (e) {
+        } catch (e: any) {
             console.error('[PURCHASES ARTICLES] Fetch error:', e);
+            loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
         }
 
         return {
@@ -121,7 +132,8 @@ export const load: PageServerLoad = protectLoad('pur_articles', async ({ url, lo
             pagination,
             crud: userProfile?.permissions?.pur_articles || { create: true, update: true, delete: true },
             selectedBranchId: urlBranchId,
-            isAllBranches
+            isAllBranches,
+            error: loadError
         };
 
     } catch (e: any) {

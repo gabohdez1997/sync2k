@@ -1,5 +1,5 @@
 import { protectLoad, protectAction } from '$lib/server/permissions';
-import { AgentClient } from '$lib/server/agent';
+import { AgentClient, getAgentError } from '$lib/server/agent';
 import { supabaseAdmin } from '$lib/server/supabase';
 import { fail } from '@sveltejs/kit';
 import { logAction } from '$lib/server/audit';
@@ -28,11 +28,17 @@ export const load: PageServerLoad = protectLoad('pur_lines', async ({ locals, fe
             agent_api_key: firstBranch.agent_token
         }, userProfile || undefined, fetch);
 
-        const res = await agent.request<any>('/catalogos/lineas').catch(() => ({ data: [] }));
-        const lines = (res as any).data || [];
+        const res = await agent.request<any>('/catalogos/lineas').catch((err: any) => ({
+            success: false,
+            message: err?.message || 'Error de conexión con el agente.',
+            data: []
+        }));
+        const loadError = getAgentError(res);
+        const lines = loadError ? [] : ((res as any).data || []);
 
         return {
             lines,
+            error: loadError,
             crud: userProfile?.permissions?.pur_lines || { create: false, update: false, delete: false, read: true }
         };
     } catch (e: any) {

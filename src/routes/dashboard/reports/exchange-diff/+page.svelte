@@ -8,6 +8,7 @@
     import { page } from '$app/stores';
     import { toast } from 'svelte-sonner';
     import Combobox from '$lib/components/ui/Combobox.svelte';
+    import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
 
     let { data } = $props();
 
@@ -53,22 +54,6 @@
 </script>
 
 <div class="space-y-8 animate-fade-in" in:fade>
-    
-    {#if data.error}
-        <div class="glass border-red-500/20 p-6 rounded-3xl flex items-center gap-6 bg-red-500/5 shadow-xl shadow-red-500/10" in:slide>
-            <div class="h-12 w-12 rounded-2xl bg-red-500/20 flex items-center justify-center text-red-500 shrink-0">
-                <AlertTriangle size={24} />
-            </div>
-            <div class="flex-1">
-                <h3 class="text-sm font-black text-red-500 uppercase tracking-widest mb-1">Advertencia de Consulta</h3>
-                <p class="text-text-muted font-bold text-sm leading-relaxed">{data.error}</p>
-            </div>
-            <div class="flex gap-2">
-                <button onclick={() => window.location.reload()} class="px-5 py-2 rounded-xl bg-surface-soft hover:bg-surface-strong border border-border-subtle text-xs font-black transition-all cursor-pointer">Reintentar</button>
-            </div>
-        </div>
-    {/if}
-
     <!-- HEADER -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div class="flex flex-col gap-2">
@@ -82,6 +67,9 @@
         </div>
     </div>
 
+    {#if data.error}
+        <ConnectionErrorCard error={data.error} />
+    {:else}
     <!-- TARJETAS DE INDICADORES (KPIs) - LÍNEA DE DISEÑO CxC -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6" in:slide>
         <!-- Tasa Profit -->
@@ -257,5 +245,6 @@
             </table>
         </div>
     </div>
+    {/if}
 
 </div>

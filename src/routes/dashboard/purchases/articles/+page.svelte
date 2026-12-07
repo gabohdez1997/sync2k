@@ -31,6 +31,7 @@
   import { enhance } from "$app/forms";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
@@ -301,7 +302,7 @@
     </div>
   </div>
 
-  {#if data.error || (data.form && data.form.deleteError)}
+  {#if data.form && data.form.deleteError}
     <div
       class="bg-red-500/10 border border-red-500/20 p-6 rounded-3xl flex items-center gap-4 text-red-400"
     >
@@ -310,7 +311,7 @@
         <span class="font-black uppercase tracking-widest text-[10px]"
           >Error de Sistema</span
         >
-        <p class="font-bold">{data.error || data.form?.deleteError}</p>
+        <p class="font-bold">{data.form.deleteError}</p>
       </div>
     </div>
   {/if}
@@ -493,6 +494,9 @@
     </div>
   </div>
 
+  {#if data.error}
+    <ConnectionErrorCard error={data.error} />
+  {:else}
   <!-- BARRA DE SELECCIÓN (Estilo Ubicaciones) -->
   <div class="flex items-center justify-between gap-4 mb-2">
     <div class="flex items-center gap-3">
@@ -950,6 +954,7 @@
         <ChevronRight size={20} />
       </button>
     </div>
+  {/if}
   {/if}
 </div>
 

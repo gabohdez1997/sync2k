@@ -23,6 +23,7 @@
   } from "lucide-svelte";
   import { fade } from "svelte/transition";
   import { toast } from "svelte-sonner";
+  import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
 
   let { data } = $props();
 
@@ -686,38 +687,6 @@
   </div>
 {:else}
   <div class="max-w-7xl mx-auto space-y-6 pb-20">
-    {#if data.error}
-      <div class="glass p-5 rounded-3xl border border-red-500/30 bg-red-500/10 flex items-center gap-4">
-        <div class="h-11 w-11 rounded-2xl bg-red-500/20 flex items-center justify-center text-red-400 shrink-0">
-          <AlertCircle size={22} />
-        </div>
-        <div>
-          <h3 class="text-xs font-black text-red-400 uppercase tracking-widest">Error de Conexión</h3>
-          <p class="text-sm text-text-base font-medium">{data.error}</p>
-        </div>
-      </div>
-    {/if}
-
-    {#if data.editError}
-      <div class="glass p-5 rounded-3xl border border-amber-500/30 bg-amber-500/10 flex items-center justify-between gap-4">
-        <div class="flex items-center gap-4">
-          <div class="h-11 w-11 rounded-2xl bg-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
-            <AlertCircle size={22} />
-          </div>
-          <div>
-            <h3 class="text-xs font-black text-amber-500 uppercase tracking-widest mb-0.5">Aviso de Edición</h3>
-            <p class="text-text-muted font-semibold text-sm">{data.editError}</p>
-          </div>
-        </div>
-        <a
-          href="/dashboard/banks/movements/history?branch_id={encodeURIComponent(filterSede)}"
-          class="px-4 py-2 rounded-xl bg-surface-soft hover:bg-surface-strong text-xs font-bold border border-border-subtle transition-all shrink-0"
-        >
-          Volver al Historial
-        </a>
-      </div>
-    {/if}
-
     <!-- TOP HEADER -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
@@ -778,7 +747,22 @@
       </div>
     </div>
 
-    <!-- MODO TABS -->
+    {#if data.error}
+      <ConnectionErrorCard error={data.error} />
+    {:else if data.editError}
+      <ConnectionErrorCard
+        error={data.editError}
+        title="Aviso de Edición"
+        variant="warning"
+        retryLabel="Volver al Historial"
+        onRetry={() =>
+          goto(
+            `/dashboard/banks/movements/history?branch_id=${encodeURIComponent(filterSede)}`
+          )
+        }
+      />
+    {:else}
+      <!-- MODO TABS -->
     <div class="inline-flex p-1.5 rounded-2xl bg-surface-soft border border-border-subtle gap-1.5">
       <button
         type="button"
@@ -1529,6 +1513,7 @@
         </div>
       </div>
     </div>
+    {/if}
   </div>
 {/if}
 
