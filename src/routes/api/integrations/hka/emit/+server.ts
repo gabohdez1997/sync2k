@@ -128,7 +128,7 @@ export const POST: RequestHandler = async ({ request, locals, fetch }) => {
       } else {
         const searchIdentifier = idServicio || input.comprador.numeroIdentificacion;
         if (searchIdentifier) {
-          const duplicate = await findDuplicateHkaInvoice(searchIdentifier, periodo, montoUsd);
+          const duplicate = await findDuplicateHkaInvoice(searchIdentifier, periodo, montoUsd, fetch);
           if (duplicate) {
             const periodName = formatPeriodName(periodo);
             return json(

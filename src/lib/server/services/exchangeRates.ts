@@ -1,5 +1,7 @@
 // src/lib/server/services/exchangeRates.ts
-import { supabaseAdmin } from '$lib/server/supabase';
+// Servicio de consulta de tasas históricas directamente desde saTasa (Profit Plus vía Sync2k Agent)
+import { AgentClient } from '$lib/server/agent';
+import { getActiveBranches } from '$lib/server/branches';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -30,25 +32,14 @@ const INITIAL_FALLBACK_RATES: ExchangeRateRecord[] = [
   {
     rate: 52.4500,
     currency: 'USD',
-    source: 'Banco Central de Venezuela / BCV',
+    source: 'Respaldo BCV Local',
     rate_date: '2026-11-01',
-    notes: 'Tasa oficial BCV noviembre 2026'
-  },
-  {
-    rate: 51.8200,
-    currency: 'USD',
-    source: 'Banco Central de Venezuela / BCV',
-    rate_date: '2026-10-31',
-    notes: 'Tasa oficial BCV fin de mes'
-  },
-  {
-    rate: 46.8540,
-    currency: 'USD',
-    source: 'Banco Central de Venezuela / BCV',
-    rate_date: '2026-09-30',
-    notes: 'Tasa oficial BCV septiembre 2026'
+    notes: 'Respaldo cuando el agente Profit Plus no está disponible'
   }
 ];
+
+const RATE_CACHE_TTL_MS = 2 * 60 * 1000;
+const saTasaCache = new Map<string, { expiresAt: number; data: ExchangeRateRecord[] }>();
 
 function readLocalRates(): ExchangeRateRecord[] {
   try {
@@ -74,63 +65,133 @@ function saveLocalRates(rates: ExchangeRateRecord[]) {
   }
 }
 
+function normalizeCurrencyCode(raw: unknown): string {
+  const c = String(raw || 'USD').trim().toUpperCase();
+  if (['USD', 'US$', 'DOL', '$', 'US'].includes(c)) return 'USD';
+  return c || 'USD';
+}
+
+function normalizeIsoDate(raw: unknown): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  return s.includes('T') ? s.split('T')[0].slice(0, 10) : s.slice(0, 10);
+}
+
+async function resolveAgentBranch(branchId?: string, fetchFn?: typeof fetch) {
+  const branches = await getActiveBranches(fetchFn);
+  const withAgent = branches.filter((b) => Boolean(b?.agent_url));
+  if (withAgent.length === 0) return null;
+
+  if (branchId) {
+    const exact = withAgent.find((b) => b.id === branchId);
+    if (exact) return exact;
+  }
+
+  return withAgent.find((b) => b.is_default) || withAgent[0];
+}
+
 /**
- * Consulta la lista de tasas registradas en Supabase o en el fallback local
+ * Consulta las tasas históricas directamente desde Profit Plus (saTasa) vía Agente,
+ * con caché en memoria (2 min) y respaldo local si el agente no responde.
  */
 export async function getExchangeRates(params: {
   currency?: string;
   limit?: number;
+  branchId?: string;
+  fetchFn?: typeof fetch;
 } = {}): Promise<ExchangeRateRecord[]> {
-  const currency = (params.currency || 'USD').toUpperCase();
+  const currency = normalizeCurrencyCode(params.currency || 'USD');
   const limit = params.limit || 365;
+  const cacheKey = `${params.branchId || 'default'}|${currency}|${limit}`;
+
+  const cached = saTasaCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
 
   try {
-    const { data, error } = await supabaseAdmin
-      .from('exchange_rates')
-      .select('*')
-      .eq('currency', currency)
-      .order('rate_date', { ascending: false })
-      .limit(limit);
+    const branch = await resolveAgentBranch(params.branchId, params.fetchFn);
+    if (branch && branch.agent_url) {
+      const agentClient = new AgentClient(
+        {
+          slug: branch.id,
+          agent_url: branch.agent_url,
+          agent_api_key: branch.agent_token
+        },
+        undefined,
+        params.fetchFn
+      );
 
-    if (!error && Array.isArray(data) && data.length > 0) {
-      return data.map((d: any) => ({
-        id: d.id,
-        rate: Number(d.rate),
-        currency: d.currency,
-        source: d.source || 'BCV',
-        rate_date: d.rate_date,
-        notes: d.notes,
-        is_active: d.is_active ?? true,
-        created_at: d.created_at,
-        updated_at: d.updated_at
-      }));
+      const res = await agentClient.request<any[]>(
+        `/catalogos/tasa/history?limit=${encodeURIComponent(String(limit))}`
+      );
+      const rawRows = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+
+      const byDate = new Map<string, ExchangeRateRecord>();
+      for (const row of rawRows) {
+        const rate = Number(row?.tasa ?? row?.tasa_v ?? 0);
+        const rateDate = normalizeIsoDate(row?.fecha_str || row?.fecha);
+        const rowCurrency = normalizeCurrencyCode(row?.co_mone || currency);
+        if (!Number.isFinite(rate) || rate <= 0 || !rateDate) continue;
+        if (rowCurrency !== currency) continue;
+        if (byDate.has(rateDate)) continue;
+
+        byDate.set(rateDate, {
+          id: `${row?.sede_id || branch.id}:${rateDate}:${rowCurrency}`,
+          rate,
+          currency: rowCurrency,
+          source: `Profit Plus (saTasa${row?.sede_nombre ? ` - ${row.sede_nombre}` : ''})`,
+          rate_date: rateDate,
+          is_active: true,
+          updated_at: row?.fecha || rateDate
+        });
+      }
+
+      const normalized = [...byDate.values()].sort((a, b) =>
+        b.rate_date.localeCompare(a.rate_date)
+      );
+
+      if (normalized.length > 0) {
+        saTasaCache.set(cacheKey, {
+          expiresAt: Date.now() + RATE_CACHE_TTL_MS,
+          data: normalized
+        });
+        return normalized;
+      }
     }
-  } catch {
-    // Si la tabla no existe en Supabase, recurre al fallback local
+  } catch (err: any) {
+    console.warn('[EXCHANGE RATES] No se pudo consultar saTasa vía agente:', err?.message || err);
   }
 
   const local = readLocalRates();
   return local
-    .filter(r => r.currency.toUpperCase() === currency)
-    .sort((a, b) => new Date(b.rate_date).getTime() - new Date(a.rate_date).getTime());
+    .filter((r) => normalizeCurrencyCode(r.currency) === currency)
+    .sort((a, b) => b.rate_date.localeCompare(a.rate_date));
 }
 
 /**
- * Guarda o actualiza una tasa de cambio en Supabase y localmente
+ * Registra la tasa en saTasa de Profit Plus vía Agente y actualiza el respaldo local
  */
-export async function saveExchangeRate(record: ExchangeRateRecord): Promise<ExchangeRateRecord> {
-  const cleanDate = record.rate_date.includes('T') ? record.rate_date.split('T')[0] : record.rate_date;
+export async function saveExchangeRate(
+  record: ExchangeRateRecord,
+  fetchFn?: typeof fetch,
+  branchId?: string
+): Promise<ExchangeRateRecord> {
+  const cleanDate = normalizeIsoDate(record.rate_date) || new Date().toISOString().split('T')[0];
   const item: ExchangeRateRecord = {
     ...record,
     rate: Number(record.rate),
-    currency: (record.currency || 'USD').toUpperCase(),
+    currency: normalizeCurrencyCode(record.currency || 'USD'),
+    source: record.source || 'Profit Plus (saTasa)',
     rate_date: cleanDate,
     updated_at: new Date().toISOString()
   };
 
-  // 1. Guardar en local JSON
+  // 1. Guardar en respaldo JSON local
   const local = readLocalRates();
-  const existingIdx = local.findIndex(r => r.rate_date === item.rate_date && r.currency === item.currency);
+  const existingIdx = local.findIndex(
+    (r) => r.rate_date === item.rate_date && normalizeCurrencyCode(r.currency) === item.currency
+  );
   if (existingIdx >= 0) {
     local[existingIdx] = { ...local[existingIdx], ...item };
   } else {
@@ -138,33 +199,42 @@ export async function saveExchangeRate(record: ExchangeRateRecord): Promise<Exch
   }
   saveLocalRates(local);
 
-  // 2. Intentar guardar en Supabase
+  // 2. Registrar en saTasa vía agente
   try {
-    await supabaseAdmin
-      .from('exchange_rates')
-      .upsert({
-        rate: item.rate,
-        currency: item.currency,
-        source: item.source || 'Banco Central de Venezuela / BCV',
-        rate_date: item.rate_date,
-        notes: item.notes,
-        updated_at: item.updated_at
-      }, { onConflict: 'rate_date,currency' });
-  } catch {
-    // Supabase no disponible o tabla no creada aún
+    const branch = await resolveAgentBranch(branchId, fetchFn);
+    if (branch && branch.agent_url && item.rate > 0) {
+      const agentClient = new AgentClient(
+        {
+          slug: branch.id,
+          agent_url: branch.agent_url,
+          agent_api_key: branch.agent_token
+        },
+        undefined,
+        fetchFn
+      );
+      await agentClient.request('/catalogos/tasa', {
+        method: 'POST',
+        body: JSON.stringify({ tasa: item.rate })
+      });
+      saTasaCache.clear();
+    }
+  } catch (err: any) {
+    console.warn('[EXCHANGE RATES] No se pudo registrar tasa en Profit Plus:', err?.message || err);
   }
 
   return item;
 }
 
 /**
- * Genera un resolvedor síncrono en memoria para convertir montos por fecha de emisión de factura
+ * Genera un resolvedor síncrono en memoria con las tasas de saTasa para convertir montos por fecha
  */
 export async function getExchangeRateResolver(
-  currency = 'USD'
+  currency = 'USD',
+  branchId?: string,
+  fetchFn?: typeof fetch
 ): Promise<(dateStr?: string | null) => ExchangeRateLookupResult> {
-  const cur = (currency || 'USD').toUpperCase();
-  const rates = await getExchangeRates({ currency: cur, limit: 500 });
+  const cur = normalizeCurrencyCode(currency);
+  const rates = await getExchangeRates({ currency: cur, limit: 500, branchId, fetchFn });
 
   return function resolveRate(dateStr?: string | null): ExchangeRateLookupResult {
     if (rates.length === 0) {
@@ -176,7 +246,7 @@ export async function getExchangeRateResolver(
       };
     }
 
-    // Si no se especifica fecha, devolver la más reciente
+    // Si no se especifica fecha, devolver la más reciente de saTasa
     if (!dateStr) {
       const latest = rates[0];
       return {
@@ -187,10 +257,10 @@ export async function getExchangeRateResolver(
       };
     }
 
-    const cleanDate = dateStr.includes('T') ? dateStr.split('T')[0] : String(dateStr).slice(0, 10);
+    const cleanDate = normalizeIsoDate(dateStr);
 
     // 1. Coincidencia exacta de fecha
-    const exact = rates.find(r => r.rate_date === cleanDate);
+    const exact = rates.find((r) => r.rate_date === cleanDate);
     if (exact) {
       return {
         rate: exact.rate,
@@ -200,9 +270,8 @@ export async function getExchangeRateResolver(
       };
     }
 
-    // 2. Tasa anterior más cercana en el tiempo
-    const targetTime = new Date(cleanDate).getTime();
-    const candidate = rates.find(r => new Date(r.rate_date).getTime() <= targetTime);
+    // 2. Tasa anterior más cercana en el tiempo (rates ordenado descendente por rate_date)
+    const candidate = rates.find((r) => r.rate_date <= cleanDate);
     if (candidate) {
       return {
         rate: candidate.rate,
@@ -212,7 +281,7 @@ export async function getExchangeRateResolver(
       };
     }
 
-    // 3. Fallback: la más antigua disponible
+    // 3. Fallback: la tasa más antigua disponible en el rango consultado
     const oldest = rates[rates.length - 1];
     return {
       rate: oldest.rate,
@@ -222,4 +291,3 @@ export async function getExchangeRateResolver(
     };
   };
 }
-

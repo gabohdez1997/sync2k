@@ -127,12 +127,17 @@ export async function recordEmittedHkaInvoice(
   }
   writeLocalInvoices(local);
 
-  // 2. Intentar guardar en Supabase (si existe la tabla)
+  // 2. Persistir en Supabase (public.hka_emitted_invoices)
   const supabase = getSupabaseAdmin(fetchFn);
   try {
-    await supabase.from('hka_emitted_invoices').upsert(record);
-  } catch (e) {
-    // Si la tabla no está creada, continúa silenciosamente con el fallback
+    const { error } = await supabase
+      .from('hka_emitted_invoices')
+      .upsert(record, { onConflict: 'id' });
+    if (error) {
+      console.warn('[HKA TRACKING] Error guardando en Supabase:', error.message);
+    }
+  } catch (e: any) {
+    console.warn('[HKA TRACKING] Excepción guardando en Supabase:', e?.message || e);
   }
 
   return record;
@@ -166,12 +171,16 @@ export async function getEmittedHkaInvoices(
     }
 
     const { data, error } = await q;
-    if (!error && Array.isArray(data) && data.length > 0) {
-      list = data;
+    if (!error && Array.isArray(data)) {
+      list = data as EmittedHkaInvoice[];
     } else {
+      if (error) {
+        console.warn('[HKA TRACKING] Error leyendo Supabase, usando fallback local:', error.message);
+      }
       list = readLocalInvoices();
     }
-  } catch {
+  } catch (e: any) {
+    console.warn('[HKA TRACKING] Excepción leyendo Supabase, usando fallback local:', e?.message || e);
     list = readLocalInvoices();
   }
 
@@ -183,11 +192,11 @@ export async function getEmittedHkaInvoices(
     const s = options.search.toLowerCase().trim();
     list = list.filter(
       (i) =>
-        i.cliente_nombre.toLowerCase().includes(s) ||
-        i.cliente_cedula.toLowerCase().includes(s) ||
-        i.numero_documento.includes(s) ||
-        i.numero_control.toLowerCase().includes(s) ||
-        (i.profit_doc_num && i.profit_doc_num.toLowerCase().includes(s))
+        String(i.cliente_nombre || '').toLowerCase().includes(s) ||
+        String(i.cliente_cedula || '').toLowerCase().includes(s) ||
+        String(i.numero_documento || '').includes(s) ||
+        String(i.numero_control || '').toLowerCase().includes(s) ||
+        (i.profit_doc_num && String(i.profit_doc_num).toLowerCase().includes(s))
     );
   }
 
@@ -200,23 +209,24 @@ export async function getEmittedHkaInvoices(
 export async function findDuplicateHkaInvoice(
   cedulaOrServiceId: string | number,
   periodo: string,
-  montoUsd?: number
+  montoUsd?: number,
+  fetchFn?: typeof fetch
 ): Promise<EmittedHkaInvoice | null> {
-  const all = readLocalInvoices();
+  const all = await getEmittedHkaInvoices({ periodo }, fetchFn);
   const searchKey = String(cedulaOrServiceId).trim().toUpperCase();
 
   const match = all.find((inv) => {
     const matchPeriod = inv.periodo === periodo;
     const matchEntity =
       (inv.id_servicio && String(inv.id_servicio) === searchKey) ||
-      inv.cliente_cedula.toUpperCase() === searchKey ||
+      String(inv.cliente_cedula || '').toUpperCase() === searchKey ||
       (inv.numero_identificacion && inv.numero_identificacion === searchKey.replace(/[^0-9]/g, ''));
 
     if (!matchPeriod || !matchEntity) return false;
 
     // Si se pasa monto, verificar igualdad con tolerancia de 0.05
-    if (montoUsd !== undefined && inv.monto_usd !== undefined) {
-      return Math.abs(inv.monto_usd - montoUsd) < 0.05;
+    if (montoUsd !== undefined && inv.monto_usd !== undefined && inv.monto_usd !== null) {
+      return Math.abs(Number(inv.monto_usd) - montoUsd) < 0.05;
     }
 
     return true;
