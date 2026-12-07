@@ -25,6 +25,7 @@
     import { goto } from "$app/navigation";
     import * as XLSX from "xlsx";
     import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+    import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
     let { data } = $props();
 
@@ -358,31 +359,21 @@
     }
 </script>
 
-<div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1750px] mx-auto min-h-screen">
+<div class="space-y-6 min-h-screen">
     <!-- HEADER PRINCIPAL -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-            <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-                <ShoppingBag size={40} class="text-brand-500" />
-                Libro de Compras
-            </h1>
-            <p class="text-text-muted mt-2 text-base">
-                {data.company?.emp_des || "Empresa"} {data.company?.rif ? `(${data.company.rif})` : ""} — Período del <b>{formatDate(startDate)}</b> al <b>{formatDate(endDate)}</b>
-            </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2.5">
+    <PageHeader title="Libro de Compras" icon={ShoppingBag}>
+        {#snippet actions()}
             <button
                 onclick={exportToExcel}
                 disabled={!data.reportData || data.reportData.length === 0}
-                class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black rounded-xl shadow-lg shadow-emerald-600/20 hover:shadow-emerald-500/30 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                class="header-btn-primary"
                 title="Descargar Libro de Compras en formato Excel (.xlsx)"
             >
                 <FileSpreadsheet size={16} />
                 Exportar Excel (.xlsx)
             </button>
-        </div>
-    </div>
+        {/snippet}
+    </PageHeader>
 
     <!-- FILTROS DE CONSULTA (SEDE Y FECHAS) -->
     <div class="bg-surface-raised border border-border-subtle rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">

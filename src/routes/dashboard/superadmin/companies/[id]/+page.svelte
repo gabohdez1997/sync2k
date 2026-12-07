@@ -4,7 +4,6 @@
   import { fade } from 'svelte/transition';
   import { toast } from 'svelte-sonner';
   import {
-    ArrowLeft,
     Store,
     SlidersHorizontal,
     Users,
@@ -34,6 +33,7 @@
   } from 'lucide-svelte';
   import type { PageData } from './$types';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import type {
     ClientBranch,
     ClientIntegration,
@@ -440,15 +440,12 @@
 
 <div class="space-y-6" transition:fade>
   <!-- Top Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <a
-        href="/dashboard/superadmin/companies"
-        class="p-2.5 rounded-2xl border border-border-subtle bg-surface-soft hover:bg-surface-strong text-text-muted hover:text-text-base transition-colors"
-        title="Volver a Empresas"
-      >
-        <ArrowLeft size={20} />
-      </a>
+  <PageHeader
+    title={settings?.app_name || company?.name || 'Empresa'}
+    backHref="/dashboard/superadmin/companies"
+    backTitle="Volver a Empresas"
+  >
+    {#snippet extra()}
       {#if (settings?.app_logo_url && settings.app_logo_url !== '/logo.png') || (company?.dbInspection?.systemSettings?.logo_url && company.dbInspection.systemSettings.logo_url !== '/logo.png') || (company?.logo_url && company.logo_url !== '/logo.png')}
         <img
           src={(settings?.app_logo_url && settings.app_logo_url !== '/logo.png' ? settings.app_logo_url : '') ||
@@ -457,28 +454,18 @@
               : '') ||
             company?.logo_url || ''}
           alt={settings?.app_name || company?.name || 'Empresa'}
-          class="h-11 w-11 rounded-2xl object-contain p-1 border border-border-subtle bg-surface-raised shrink-0"
+          class="h-9 w-9 rounded-xl object-contain p-1 border border-border-subtle bg-surface-raised shrink-0"
         />
       {/if}
-      <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-2xl font-bold tracking-tight text-text-base">
-            {settings?.app_name || company?.name || 'Empresa'}
-          </h1>
-          {#if company?.db_name}
-            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/25">
-              <Database size={12} />
-              {company.db_name}
-            </span>
-          {/if}
-        </div>
-        <p class="text-xs text-text-muted mt-0.5">
-          {company?.business_name || company?.code} · {company?.rif || 'Sin RIF'} · Plan {company?.summary?.planName ?? 'Sin plan'}
-        </p>
-      </div>
-    </div>
+      {#if company?.db_name}
+        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/25">
+          <Database size={12} />
+          {company.db_name}
+        </span>
+      {/if}
+    {/snippet}
 
-    <div class="flex flex-wrap items-center gap-2">
+    {#snippet actions()}
       <!-- Botón Sincronizar Esquema BD oculto temporalmente
       {#if company?.dbInspection?.reachable}
         <form method="POST" action="?/provisionDatabase" use:enhance={handleEnhance()}>
@@ -496,8 +483,8 @@
       -->
 
       {#if activeTab === 'branches' && company?.dbInspection?.reachable}
-        <button type="button" onclick={openNewBranchModal} class="btn-primary text-sm py-2.5 px-5">
-          <Plus size={18} />
+        <button type="button" onclick={openNewBranchModal} class="header-btn-primary">
+          <Plus size={16} />
           Nueva Sucursal
         </button>
       {:else if activeTab === 'users' && company?.dbInspection?.reachable}
@@ -510,24 +497,24 @@
             newAdmProfit = 'PROFIT';
             showAdminModal = true;
           }}
-          class="btn-primary text-sm py-2.5 px-5"
+          class="header-btn-primary"
         >
-          <UserPlus size={18} />
+          <UserPlus size={16} />
           Nuevo Administrador
         </button>
       {:else if activeTab === 'printers' && company?.dbInspection?.reachable}
-        <button type="button" onclick={openNewPrinterModal} class="btn-primary text-sm py-2.5 px-5">
-          <Plus size={18} />
+        <button type="button" onclick={openNewPrinterModal} class="header-btn-primary">
+          <Plus size={16} />
           Nueva Impresora
         </button>
       {:else if activeTab === 'integrations' && company?.dbInspection?.reachable}
-        <button type="button" onclick={openNewIntegrationModal} class="btn-primary text-sm py-2.5 px-5">
-          <Plus size={18} />
+        <button type="button" onclick={openNewIntegrationModal} class="header-btn-primary">
+          <Plus size={16} />
           Nueva Integración
         </button>
       {/if}
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   {#if pgError}
     <ConnectionErrorCard

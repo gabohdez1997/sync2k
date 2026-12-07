@@ -9,10 +9,12 @@
     DollarSign,
     Database,
     ArrowRight,
+    LayoutDashboard,
   } from 'lucide-svelte';
   import type { PageData } from './$types';
   import type { CompanyWithSubscription, PaymentReport } from '$lib/server/saas';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
 
   let { data }: { data: PageData } = $props();
 
@@ -32,23 +34,18 @@
 </script>
 
 <div class="space-y-6" transition:fade>
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight text-text-base">Resumen de Plataforma</h1>
-      <p class="text-sm text-text-muted">
-        Estado consolidado de empresas clientes, vigencias y pagos por aprobar.
-      </p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <a href="/dashboard/superadmin/companies" class="btn-secondary text-xs py-2.5 px-4">
+  <PageHeader title="Resumen de Plataforma" icon={LayoutDashboard}>
+    {#snippet actions()}
+      <a href="/dashboard/superadmin/companies" class="header-btn-secondary">
+        <Building2 size={16} />
         Gestionar Empresas
       </a>
-      <a href="/dashboard/superadmin/payment-reports" class="btn-primary text-xs py-2.5 px-4">
+      <a href="/dashboard/superadmin/payment-reports" class="header-btn-primary">
+        <Receipt size={16} />
         Revisar Pagos ({metrics.pendingReportsCount})
       </a>
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   {#if pgError}
     <ConnectionErrorCard error={pgError} title="Error de Conexión" />

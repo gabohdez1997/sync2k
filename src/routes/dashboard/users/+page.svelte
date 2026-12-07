@@ -23,6 +23,7 @@
     ChevronRight
   } from "lucide-svelte";
   import type { PageData, ActionData } from "./$types";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -129,25 +130,21 @@
 
 <div class="space-y-8" in:fade>
   <!-- Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3 text-text-base">
-        <Users class="text-brand-500" size={40} />
-        Usuarios
-      </h1>
-      <p class="text-text-muted mt-2 text-lg">Administra los accesos y credenciales de Profit.</p>
-    </div>
-    
-    {#if data.canCreate}
-      <button 
-        onclick={openCreateModal}
-        class="flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-500 text-white px-6 py-3 rounded-2xl font-bold hover:shadow-lg hover:shadow-brand-500/30 transition-all active:scale-95 cursor-pointer"
-      >
-        <UserPlus size={20} />
-        Nuevo Usuario
-      </button>
-    {/if}
-  </div>
+  {#snippet headerActions()}
+    <button
+      onclick={openCreateModal}
+      class="header-btn-primary"
+    >
+      <UserPlus size={16} />
+      Nuevo Usuario
+    </button>
+  {/snippet}
+
+  <PageHeader
+    title="Usuarios"
+    icon={Users}
+    actions={data.canCreate ? headerActions : undefined}
+  />
 
   <!-- Search & Filters -->
   <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">

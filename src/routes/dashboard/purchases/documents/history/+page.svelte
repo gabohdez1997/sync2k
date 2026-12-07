@@ -30,6 +30,7 @@
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import dayjs from "dayjs";
   import "dayjs/locale/es";
 
@@ -209,33 +210,27 @@
 
 <div class="space-y-6 animate-in fade-in duration-500" in:fade>
   <!-- HEADER -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div class="flex flex-col gap-2">
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <FileSpreadsheet size={40} class="text-brand-500" />
-        Historial Documentos de Compra
-      </h1>
-      <p class="text-text-muted text-base">
-        Consulta, edición, reimpresión, anulación y eliminación de documentos de compra.
-      </p>
-    </div>
-
-    {#if data.canCreate}
-      <div class="flex items-center gap-3 shrink-0">
+  <PageHeader
+    title="Historial Documentos de Compra"
+    icon={FileSpreadsheet}
+    badge={data.pagination?.total}
+  >
+    {#snippet actions()}
+      {#if data.canCreate}
         <button
           onclick={() => {
             const params = new URLSearchParams();
             if (filterSede) params.set("branch_id", filterSede);
             goto(`/dashboard/purchases/documents?${params.toString()}`);
           }}
-          class="flex items-center justify-center gap-3 bg-brand-600 hover:bg-brand-500 text-white h-14 px-8 rounded-2xl font-black shadow-xl shadow-brand-500/20 transition-all active:scale-95 shrink-0 w-full md:w-auto cursor-pointer"
+          class="header-btn-primary"
         >
-          <Plus size={20} />
+          <Plus size={16} />
           Nuevo Documento
         </button>
-      </div>
-    {/if}
-  </div>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   <!-- SEARCH & FILTERS -->
   <div class="glass p-4 rounded-3xl border border-border-subtle shadow-2xl grid grid-cols-1 md:grid-cols-5 gap-4 items-center mb-6 w-full relative z-20">

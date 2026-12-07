@@ -41,6 +41,7 @@
   import "dayjs/locale/es";
   import ImportItemCard from "$lib/components/ui/ImportItemCard.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   dayjs.locale("es");
 
@@ -719,47 +720,27 @@
 {:else}
   <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
     <!-- TOP HEADER -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div>
-        <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-          <Inbox size={40} class="text-brand-500" />
-          Notas de Recepción
-        </h1>
-        <p class="text-text-muted mt-2 text-lg">
-          Ingreso físico y verificación de mercancía desde Órdenes de Compra.
-        </p>
-      </div>
-
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-        <!-- Sede Selector -->
+    <PageHeader title="Notas de Recepción" icon={Inbox}>
+      {#snippet actions()}
         {#if data.branches && data.branches.length > 1}
-          <div class="w-full sm:w-56 relative group">
-            <Store
-              size={16}
-              class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted group-focus-within:text-brand-500 transition-colors pointer-events-none"
-            />
-            <select
-              bind:value={filterSede}
-              onchange={handleBranchChange}
-              class="w-full h-14 pl-10 pr-10 bg-surface-soft border border-border-subtle rounded-2xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-sm appearance-none cursor-pointer text-text-base"
-            >
-              {#each data.branches as b}
-                <option value={b.id}>{b.name}</option>
-              {/each}
-            </select>
-            <ChevronDown
-              size={16}
-              class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
-            />
-          </div>
+          <select
+            bind:value={filterSede}
+            onchange={handleBranchChange}
+            aria-label="Sucursal"
+            class="header-select"
+          >
+            {#each data.branches as b}
+              <option value={b.id}>{b.name}</option>
+            {/each}
+          </select>
         {/if}
 
         <button
           onclick={openImportModal}
-          class="flex items-center justify-center gap-2 px-6 h-14 rounded-2xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 border border-brand-500/30 transition-all font-bold active:scale-95 shadow-sm shrink-0 cursor-pointer w-full sm:w-auto"
+          class="header-btn-primary"
           title={isEditing ? "Importar o re-importar órdenes de compra compatibles" : "Importar orden de compra"}
         >
-          <ShoppingBag size={18} />
+          <ShoppingBag size={16} />
           <span>{isEditing ? "Importar Orden" : "Importar Orden"}</span>
         </button>
 
@@ -769,13 +750,13 @@
             if (filterSede) params.set("branch_id", filterSede);
             goto(`/dashboard/warehouse/receipts/history?${params.toString()}`);
           }}
-          class="flex items-center justify-center gap-2 px-6 h-14 rounded-2xl bg-surface-strong hover:bg-surface-base text-text-base border border-border-subtle transition-all font-bold active:scale-95 shadow-sm shrink-0 cursor-pointer w-full sm:w-auto"
+          class="header-btn-secondary"
         >
-          <Clock size={18} class="text-brand-400" />
+          <Clock size={16} class="text-brand-400" />
           Ver Historial
         </button>
-      </div>
-    </div>
+      {/snippet}
+    </PageHeader>
 
     {#if data.error}
       <ConnectionErrorCard error={data.error} />

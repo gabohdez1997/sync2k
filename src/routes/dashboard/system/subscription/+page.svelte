@@ -31,6 +31,7 @@
     SubscriptionPlan,
   } from '$lib/server/saas';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
 
   let { data }: { data: PageData } = $props();
 
@@ -165,21 +166,7 @@
 
 <div class="space-y-6" transition:fade>
   <!-- Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <div class="p-2.5 rounded-2xl bg-brand-500/15 text-brand-500 border border-brand-500/20">
-        <CreditCard size={24} />
-      </div>
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-text-base">
-          Mi Suscripción y Pagos
-        </h1>
-        <p class="text-sm text-text-muted">
-          Consulta el estado de tu licencia, límites habilitados y reporta pagos de renovación.
-        </p>
-      </div>
-    </div>
-  </div>
+  <PageHeader title="Mi Suscripción y Pagos" icon={CreditCard} />
 
   {#if pgError}
     <ConnectionErrorCard

@@ -31,6 +31,7 @@
     Save,
   } from "lucide-svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import { notifyError } from "$lib/utils/errorHandler";
 
   let { data } = $props();
@@ -279,37 +280,27 @@
 
 <div class="space-y-6" in:fade={{ duration: 150 }}>
   <!-- CABECERA -->
-  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-    <div>
-      <h1
-        class="text-3xl font-black tracking-tight flex items-center gap-3 text-text-base"
-      >
-        <ClipboardCheck size={34} class="text-brand-500" />
-        Toma Física de Inventario
-      </h1>
-      <p class="text-text-muted mt-1 text-sm">
-        Conteo físico a ciegas por Sitio, Grupo y Almacén con registro de
-        ubicación Profit.
-      </p>
-    </div>
-
-    {#if data.sessions && data.sessions.length > 0}
-      <div class="w-full lg:w-80">
-        <Combobox
-          options={data.sessions.map((s: any) => ({
-            value: s.id,
-            label: `${s.name} — ${s.des_alma || s.co_alma}`,
-          }))}
-          value={data.selectedSessionId}
-          placeholder="Seleccionar Jornada..."
-          icon={Layers}
-          portal={true}
-          class="w-full h-12"
-          onchange={(val) => val && selectSession(val)}
-        />
-      </div>
-    {/if}
-  </div>
+  <PageHeader title="Toma Física de Inventario" icon={ClipboardCheck}>
+    {#snippet actions()}
+      {#if data.sessions && data.sessions.length > 0}
+        <div class="w-full sm:w-80">
+          <Combobox
+            options={data.sessions.map((s: any) => ({
+              value: s.id,
+              label: `${s.name} — ${s.des_alma || s.co_alma}`,
+            }))}
+            value={data.selectedSessionId}
+            placeholder="Seleccionar Jornada..."
+            icon={Layers}
+            portal={true}
+            buttonClass="h-10"
+            class="w-full"
+            onchange={(val) => val && selectSession(val)}
+          />
+        </div>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   {#if loadError}
     <ConnectionErrorCard error={loadError} />

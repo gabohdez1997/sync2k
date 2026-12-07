@@ -22,6 +22,7 @@
     ImagePlus
   } from 'lucide-svelte';
   import type { PageData, ActionData } from './$types';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -87,23 +88,17 @@
 
 <div class="flex flex-col gap-8">
   <!-- Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Building size={40} class="text-brand-500" />
-        Empresas
-      </h1>
-      <p class="text-text-muted mt-2 text-lg">Configura las empresas conectadas al sistema.</p>
-    </div>
-    
-    <button 
-      onclick={openNewModal}
-      class="flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-500 text-white px-6 py-3 rounded-2xl font-bold shadow-lg shadow-brand-500/20 transition-all active:scale-95"
-    >
-      <Plus size={20} />
-      Nueva Empresa
-    </button>
-  </div>
+  <PageHeader title="Empresas" icon={Building}>
+    {#snippet actions()}
+      <button
+        onclick={openNewModal}
+        class="header-btn-primary"
+      >
+        <Plus size={16} />
+        Nueva Empresa
+      </button>
+    {/snippet}
+  </PageHeader>
 
   <!-- Search and Stats -->
   <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">

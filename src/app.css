@@ -88,16 +88,18 @@
 }
 
 /* Estilos base para Form Controls */
-select {
-  @apply cursor-pointer;
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-}
+@layer base {
+  select {
+    @apply cursor-pointer;
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+  }
 
-option {
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  @apply py-2;
+  option {
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+    @apply py-2;
+  }
 }
 
 .premium-card {
@@ -121,6 +123,29 @@ option {
 
 .btn-transparent {
   @apply text-text-muted font-medium px-4 py-2 rounded-xl transition-all duration-300 hover:text-white hover:bg-white/5 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2;
+}
+
+/* Estándar unificado de botones y controles en cabeceras de vistas */
+@layer components {
+  .header-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm shadow-brand-600/20 transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer whitespace-nowrap;
+  }
+
+  .header-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-sm font-semibold bg-surface-raised hover:bg-surface-soft text-text-base border border-border-subtle shadow-xs transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer whitespace-nowrap;
+  }
+
+  .header-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm shadow-red-600/20 transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer whitespace-nowrap;
+  }
+
+  .header-btn-icon {
+    @apply inline-flex items-center justify-center h-10 w-10 rounded-xl bg-surface-raised hover:bg-surface-soft text-text-muted hover:text-brand-500 border border-border-subtle shadow-xs transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer shrink-0;
+  }
+
+  .header-select {
+    @apply h-10 rounded-xl bg-surface-raised border border-border-subtle shadow-xs text-sm font-semibold text-text-base px-3.5 focus:border-brand-500 outline-none cursor-pointer transition-all;
+  }
 }
 
 /* Scrollbar customization */

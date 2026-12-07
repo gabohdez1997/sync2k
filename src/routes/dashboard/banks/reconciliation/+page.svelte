@@ -22,6 +22,7 @@
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data } = $props();
 
@@ -311,23 +312,12 @@
   <title>Conciliación Bancaria | Sync2K</title>
 </svelte:head>
 
-<div class="max-w-7xl mx-auto space-y-6 pb-12">
-  <!-- HEADER -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Scale size={40} class="text-brand-500" />
-        Conciliación Bancaria
-      </h1>
-      <p class="text-text-muted mt-2 text-base">
-        Marca los movimientos confirmados en el estado de cuenta bancario del mes para cuadrar el saldo.
-      </p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-3">
+<div class="space-y-6 pb-12">
+  <PageHeader title="Conciliación Bancaria" icon={Scale}>
+    {#snippet actions()}
       <a
         href="/dashboard/banks/movements?branch_id={encodeURIComponent(selectedBranch)}"
-        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-raised hover:bg-surface-soft text-text-base font-bold text-sm border border-border-subtle transition-all"
+        class="header-btn-secondary"
       >
         <ArrowRightLeft size={16} class="text-brand-400" />
         Ir a Movimientos
@@ -337,7 +327,7 @@
         <a
           href={printUrl}
           target="_blank"
-          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-raised hover:bg-surface-soft text-text-base font-bold text-sm border border-border-subtle transition-all"
+          class="header-btn-secondary"
         >
           <Printer size={16} />
           Imprimir Reporte
@@ -349,7 +339,7 @@
           type="button"
           onclick={saveReconciliation}
           disabled={modifiedRows.length === 0 || isSaving}
-          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm shadow-lg shadow-brand-500/20 transition-all cursor-pointer"
+          class="header-btn-primary disabled:cursor-not-allowed"
         >
           {#if isSaving}
             <Loader2 size={16} class="animate-spin" />
@@ -365,8 +355,8 @@
           {/if}
         </button>
       {/if}
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   <!-- SELECTORES DE SUCURSAL, CUENTA Y PERÍODO -->
   <div class="bg-surface-raised border border-border-subtle rounded-2xl p-4 shadow-sm">

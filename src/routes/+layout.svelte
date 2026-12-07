@@ -2,6 +2,7 @@
 	import '../app.css';
 	import { Toaster } from 'svelte-sonner';
 	import { initTheme } from '$lib/theme.svelte';
+	import { installGlobalErrorHandlers } from '$lib/utils/errorHandler';
 	import { onMount } from 'svelte';
 
 	import { isSupabaseConfigured, supabase } from '$lib/supabase';
@@ -20,26 +21,11 @@
 				}).data
 			: null;
 
-		const handleChunkError = (event: ErrorEvent | PromiseRejectionEvent) => {
-			const errorMsg = 'reason' in event ? event.reason?.message : event.message;
-			if (
-				errorMsg &&
-				(errorMsg.includes('Failed to fetch dynamically imported module') ||
-					errorMsg.includes('Importing a module script failed') ||
-					errorMsg.includes('_app/immutable'))
-			) {
-				console.warn('Nueva versión detectada en producción. Recargando aplicación...');
-				window.location.reload();
-			}
-		};
-
-		window.addEventListener('error', handleChunkError);
-		window.addEventListener('unhandledrejection', handleChunkError);
+		const cleanupGlobalErrors = installGlobalErrorHandlers();
 
 		return () => {
 			authListener?.subscription?.unsubscribe();
-			window.removeEventListener('error', handleChunkError);
-			window.removeEventListener('unhandledrejection', handleChunkError);
+			cleanupGlobalErrors();
 		};
 	});
 </script>

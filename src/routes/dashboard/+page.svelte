@@ -16,11 +16,13 @@
     DollarSign,
     Copy,
     Check,
+    ChevronDown,
   } from "lucide-svelte";
   import dayjs from "dayjs";
   import "dayjs/locale/es";
   import DatePicker from "$lib/components/ui/DatePicker.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   dayjs.locale("es");
 
@@ -205,43 +207,34 @@
 
 <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
   <!-- HEADER -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <LayoutDashboard size={40} class="text-brand-500" />
-        Inicio
-      </h1>
-      <p class="text-text-muted mt-2 text-lg italic">
-        Bienvenido, <span class="text-brand-400 not-italic font-bold"
-          >{data.profile?.full_name ?? "Usuario"}</span
-        >
-      </p>
-    </div>
-
-    <!-- Sede selector & Refresh button -->
-    <div class="flex items-center gap-3">
+  <PageHeader title="Inicio" icon={LayoutDashboard}>
+    {#snippet actions()}
       {#if data.profile?.allowed_branches && data.profile.allowed_branches.length > 1}
         <div class="relative flex items-center">
           <Store
-            size={16}
-            class="absolute left-4 text-brand-400 pointer-events-none"
+            size={15}
+            class="absolute left-3.5 text-brand-500 pointer-events-none"
           />
           <select
             bind:value={selectedBranchId}
             onchange={loadTasaData}
-            class="bg-surface-raised border border-border-subtle rounded-2xl pl-11 pr-8 py-3 text-xs font-bold text-text-base appearance-none focus:border-brand-500 outline-none cursor-pointer transition-all shadow-sm"
+            class="header-select pl-10 pr-8 appearance-none"
           >
             {#each data.profile.allowed_branches as branch}
               <option value={branch.id}>{branch.name}</option>
             {/each}
           </select>
+          <ChevronDown
+            size={14}
+            class="absolute right-2.5 text-text-muted pointer-events-none"
+          />
         </div>
       {/if}
 
       <button
         onclick={loadTasaData}
         disabled={isLoadingRate}
-        class="p-3 bg-surface-soft hover:bg-surface-strong border border-border-subtle rounded-2xl text-text-muted hover:text-brand-400 transition-all active:scale-95 disabled:opacity-50 cursor-pointer shadow-sm"
+        class="header-btn-icon"
         title="Actualizar datos del agente"
       >
         <RefreshCw
@@ -249,8 +242,8 @@
           class={isLoadingRate ? "animate-spin text-brand-500" : ""}
         />
       </button>
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
 
 

@@ -23,6 +23,7 @@
   } from "lucide-svelte";
   import { toast } from "svelte-sonner";
   import { invalidateAll } from "$app/navigation";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data } = $props();
 
@@ -427,31 +428,22 @@
 
 <div class="space-y-8" in:fade>
   <!-- HEADER -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-3xl sm:text-4xl font-black tracking-tight flex items-center gap-3">
-        <Printer size={36} class="text-brand-500" />
-        Impresoras
-      </h1>
-      <p class="text-text-muted mt-1 text-sm sm:text-base">
-        Define y administra las impresoras fiscales, matriciales y térmicas de cada sucursal.
-      </p>
-    </div>
+  {#snippet headerActions()}
+    <button
+      type="button"
+      onclick={openCreateModal}
+      class="header-btn-primary"
+    >
+      <Plus size={16} />
+      Registrar Impresora
+    </button>
+  {/snippet}
 
-    <!-- BOTÓN AGREGAR IMPRESORA -->
-    {#if data.canCreate}
-      <div class="flex items-center gap-3">
-        <button
-          type="button"
-          onclick={openCreateModal}
-          class="px-5 h-12 bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-500 hover:to-brand-400 text-white rounded-2xl font-bold text-sm transition-all active:scale-95 shadow-lg shadow-brand-500/20 flex items-center gap-2 cursor-pointer shrink-0"
-        >
-          <Plus size={18} />
-          Registrar Impresora
-        </button>
-      </div>
-    {/if}
-  </div>
+  <PageHeader
+    title="Impresoras"
+    icon={Printer}
+    actions={data.canCreate ? headerActions : undefined}
+  />
 
   <!-- MAIN PRINTERS TABLE (FULL WIDTH) -->
   <div class="space-y-4">
@@ -700,7 +692,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-backdrop)] backdrop-blur-sm"
     in:fade={{ duration: 150 }}
     onclick={(e) => {
       if (e.target === e.currentTarget) {
@@ -709,13 +701,13 @@
     }}
   >
     <div
-      class="glass max-w-2xl w-full p-6 sm:p-8 rounded-3xl border border-border-subtle shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto scrollbar-thin"
+      class="bg-surface-raised max-w-2xl w-full p-6 sm:p-8 rounded-3xl border border-border-bold shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto scrollbar-thin"
       in:scale={{ start: 0.95, duration: 200 }}
     >
       <!-- MODAL HEADER -->
       <div class="flex items-center justify-between border-b border-border-subtle/60 pb-4">
         <div class="flex items-center gap-3">
-          <div class="p-2.5 rounded-2xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
+          <div class="p-2.5 rounded-2xl bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
             <Printer size={22} />
           </div>
           <div>
@@ -747,12 +739,12 @@
             <button
               type="button"
               onclick={() => onTypeChange("thermal")}
-              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {printerType === 'thermal' ? 'bg-emerald-500/10 border-emerald-500/50 shadow-lg shadow-emerald-500/10 text-emerald-400' : 'bg-surface-soft/60 border-border-subtle text-text-muted hover:border-border-strong hover:text-text-base'}"
+              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {printerType === 'thermal' ? 'bg-emerald-500/10 border-emerald-500/50 shadow-sm text-emerald-600 dark:text-emerald-400' : 'bg-surface-soft border-border-subtle text-text-muted hover:border-border-bold hover:text-text-base'}"
             >
               <div class="flex items-center justify-between w-full">
-                <Flame size={22} class={printerType === 'thermal' ? 'text-emerald-400' : 'text-text-muted'} />
+                <Flame size={22} class={printerType === 'thermal' ? 'text-emerald-600 dark:text-emerald-400' : 'text-text-muted'} />
                 {#if printerType === 'thermal'}
-                  <CheckCircle2 size={16} class="text-emerald-400" />
+                  <CheckCircle2 size={16} class="text-emerald-600 dark:text-emerald-400" />
                 {/if}
               </div>
               <div>
@@ -765,12 +757,12 @@
             <button
               type="button"
               onclick={() => onTypeChange("matrix_network")}
-              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {printerType === 'matrix_network' ? 'bg-amber-500/10 border-amber-500/50 shadow-lg shadow-amber-500/10 text-amber-400' : 'bg-surface-soft/60 border-border-subtle text-text-muted hover:border-border-strong hover:text-text-base'}"
+              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {printerType === 'matrix_network' ? 'bg-amber-500/10 border-amber-500/50 shadow-sm text-amber-600 dark:text-amber-400' : 'bg-surface-soft border-border-subtle text-text-muted hover:border-border-bold hover:text-text-base'}"
             >
               <div class="flex items-center justify-between w-full">
-                <FileText size={22} class={printerType === 'matrix_network' ? 'text-amber-400' : 'text-text-muted'} />
+                <FileText size={22} class={printerType === 'matrix_network' ? 'text-amber-600 dark:text-amber-400' : 'text-text-muted'} />
                 {#if printerType === 'matrix_network'}
-                  <CheckCircle2 size={16} class="text-amber-400" />
+                  <CheckCircle2 size={16} class="text-amber-600 dark:text-amber-400" />
                 {/if}
               </div>
               <div>
@@ -783,12 +775,12 @@
             <button
               type="button"
               onclick={() => onTypeChange("fiscal")}
-              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {printerType === 'fiscal' ? 'bg-cyan-500/10 border-cyan-500/50 shadow-lg shadow-cyan-500/10 text-cyan-400' : 'bg-surface-soft/60 border-border-subtle text-text-muted hover:border-border-strong hover:text-text-base'}"
+              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {printerType === 'fiscal' ? 'bg-cyan-500/10 border-cyan-500/50 shadow-sm text-cyan-600 dark:text-cyan-400' : 'bg-surface-soft border-border-subtle text-text-muted hover:border-border-bold hover:text-text-base'}"
             >
               <div class="flex items-center justify-between w-full">
-                <ShieldCheck size={22} class={printerType === 'fiscal' ? 'text-cyan-400' : 'text-text-muted'} />
+                <ShieldCheck size={22} class={printerType === 'fiscal' ? 'text-cyan-600 dark:text-cyan-400' : 'text-text-muted'} />
                 {#if printerType === 'fiscal'}
-                  <CheckCircle2 size={16} class="text-cyan-400" />
+                  <CheckCircle2 size={16} class="text-cyan-600 dark:text-cyan-400" />
                 {/if}
               </div>
               <div>
@@ -809,12 +801,12 @@
             <button
               type="button"
               onclick={() => onDocTypeChange("pre_despacho")}
-              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {docType === 'pre_despacho' ? 'bg-emerald-500/10 border-emerald-500/50 shadow-lg shadow-emerald-500/10 text-emerald-400' : 'bg-surface-soft/60 border-border-subtle text-text-muted hover:border-border-strong hover:text-text-base'}"
+              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {docType === 'pre_despacho' ? 'bg-emerald-500/10 border-emerald-500/50 shadow-sm text-emerald-600 dark:text-emerald-400' : 'bg-surface-soft border-border-subtle text-text-muted hover:border-border-bold hover:text-text-base'}"
             >
               <div class="flex items-center justify-between w-full">
-                <PackageCheck size={20} class={docType === 'pre_despacho' ? 'text-emerald-400' : 'text-text-muted'} />
+                <PackageCheck size={20} class={docType === 'pre_despacho' ? 'text-emerald-600 dark:text-emerald-400' : 'text-text-muted'} />
                 {#if docType === 'pre_despacho'}
-                  <CheckCircle2 size={16} class="text-emerald-400" />
+                  <CheckCircle2 size={16} class="text-emerald-600 dark:text-emerald-400" />
                 {/if}
               </div>
               <div>
@@ -827,12 +819,12 @@
             <button
               type="button"
               onclick={() => onDocTypeChange("nota_entrega")}
-              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {docType === 'nota_entrega' ? 'bg-amber-500/10 border-amber-500/50 shadow-lg shadow-amber-500/10 text-amber-400' : 'bg-surface-soft/60 border-border-subtle text-text-muted hover:border-border-strong hover:text-text-base'}"
+              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {docType === 'nota_entrega' ? 'bg-amber-500/10 border-amber-500/50 shadow-sm text-amber-600 dark:text-amber-400' : 'bg-surface-soft border-border-subtle text-text-muted hover:border-border-bold hover:text-text-base'}"
             >
               <div class="flex items-center justify-between w-full">
-                <FileText size={20} class={docType === 'nota_entrega' ? 'text-amber-400' : 'text-text-muted'} />
+                <FileText size={20} class={docType === 'nota_entrega' ? 'text-amber-600 dark:text-amber-400' : 'text-text-muted'} />
                 {#if docType === 'nota_entrega'}
-                  <CheckCircle2 size={16} class="text-amber-400" />
+                  <CheckCircle2 size={16} class="text-amber-600 dark:text-amber-400" />
                 {/if}
               </div>
               <div>
@@ -845,12 +837,12 @@
             <button
               type="button"
               onclick={() => onDocTypeChange("factura_fiscal")}
-              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {docType === 'factura_fiscal' ? 'bg-cyan-500/10 border-cyan-500/50 shadow-lg shadow-cyan-500/10 text-cyan-400' : 'bg-surface-soft/60 border-border-subtle text-text-muted hover:border-border-strong hover:text-text-base'}"
+              class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 {docType === 'factura_fiscal' ? 'bg-cyan-500/10 border-cyan-500/50 shadow-sm text-cyan-600 dark:text-cyan-400' : 'bg-surface-soft border-border-subtle text-text-muted hover:border-border-bold hover:text-text-base'}"
             >
               <div class="flex items-center justify-between w-full">
-                <ShieldCheck size={20} class={docType === 'factura_fiscal' ? 'text-cyan-400' : 'text-text-muted'} />
+                <ShieldCheck size={20} class={docType === 'factura_fiscal' ? 'text-cyan-600 dark:text-cyan-400' : 'text-text-muted'} />
                 {#if docType === 'factura_fiscal'}
-                  <CheckCircle2 size={16} class="text-cyan-400" />
+                  <CheckCircle2 size={16} class="text-cyan-600 dark:text-cyan-400" />
                 {/if}
               </div>
               <div>
@@ -873,7 +865,7 @@
               type="text"
               bind:value={name}
               placeholder="Ej. Caja Principal - Tally Fiscal"
-              class="w-full h-12 bg-surface-soft border border-border-subtle rounded-xl px-4 text-sm font-bold text-text-base focus:outline-none focus:border-brand-500/50 transition-all placeholder:text-text-muted/40"
+              class="w-full h-12 bg-surface-base border border-border-bold rounded-xl px-4 text-sm font-bold text-text-base focus:outline-none focus:border-brand-500 transition-all placeholder:text-text-muted/60"
               required
             />
           </div>
@@ -889,7 +881,7 @@
                 <select
                   id="p_branch"
                   bind:value={branchId}
-                  class="w-full h-12 bg-surface-soft border border-border-subtle rounded-xl px-3 text-xs font-bold text-text-base focus:outline-none focus:border-brand-500/50 transition-all cursor-pointer appearance-none"
+                  class="w-full h-12 bg-surface-base border border-border-bold rounded-xl pl-3 pr-9 text-xs font-bold text-text-base focus:outline-none focus:border-brand-500 transition-all cursor-pointer appearance-none"
                 >
                   {#each data.branches as b}
                     <option value={b.id}>{b.name}</option>
@@ -911,7 +903,7 @@
                 type="text"
                 bind:value={ipAddress}
                 placeholder={printerType === 'fiscal' ? 'Ej. 192.168.1.50' : 'Ej. 192.168.90.10'}
-                class="w-full h-12 bg-surface-soft border border-border-subtle rounded-xl px-4 text-sm font-bold font-mono text-text-base focus:outline-none focus:border-brand-500/50 transition-all placeholder:text-text-muted/40"
+                class="w-full h-12 bg-surface-base border border-border-bold rounded-xl px-4 text-sm font-bold font-mono text-text-base focus:outline-none focus:border-brand-500 transition-all placeholder:text-text-muted/60"
                 required
               />
             </div>
@@ -926,7 +918,7 @@
                 type="text"
                 bind:value={port}
                 placeholder={printerType === 'fiscal' ? '8088' : '9100'}
-                class="w-full h-12 bg-surface-soft border border-border-subtle rounded-xl px-4 text-sm font-bold font-mono text-text-base focus:outline-none focus:border-brand-500/50 transition-all placeholder:text-text-muted/40"
+                class="w-full h-12 bg-surface-base border border-border-bold rounded-xl px-4 text-sm font-bold font-mono text-text-base focus:outline-none focus:border-brand-500 transition-all placeholder:text-text-muted/60"
                 required
               />
             </div>
@@ -935,7 +927,7 @@
           <!-- PARÁMETROS ESPECÍFICOS FISCALES -->
           {#if printerType === 'fiscal'}
             <div class="p-4 rounded-2xl bg-cyan-500/5 border border-cyan-500/20 space-y-3" in:slide>
-              <h4 class="text-xs font-black uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+              <h4 class="text-xs font-black uppercase tracking-wider text-cyan-700 dark:text-cyan-400 flex items-center gap-2">
                 <Cpu size={14} /> Configuración de Puerto Serial Fiscal (The Factory HKA)
               </h4>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -948,7 +940,7 @@
                     type="text"
                     bind:value={serialPort}
                     placeholder="COM4"
-                    class="w-full h-10 bg-surface-base border border-border-subtle rounded-xl px-3 text-xs font-mono font-bold text-cyan-400 focus:outline-none focus:border-cyan-500/50 uppercase"
+                    class="w-full h-10 bg-surface-base border border-border-bold rounded-xl px-3 text-xs font-mono font-bold text-cyan-700 dark:text-cyan-400 focus:outline-none focus:border-cyan-500 uppercase"
                   />
                 </div>
                 <div class="space-y-1">
@@ -958,7 +950,7 @@
                   <select
                     id="p_model"
                     bind:value={model}
-                    class="w-full h-10 bg-surface-base border border-border-subtle rounded-xl px-3 text-xs font-bold text-text-base focus:outline-none focus:border-cyan-500/50 cursor-pointer"
+                    class="w-full h-10 bg-surface-base border border-border-bold rounded-xl px-3 text-xs font-bold text-text-base focus:outline-none focus:border-cyan-500 cursor-pointer"
                   >
                     <option value="TALLY_DASCOM_1140">Tally Dascom 1140 (TFHKA)</option>
                     <option value="BIXOLON_SRP_350">Bixolon SRP-350 (TFHKA)</option>
@@ -967,7 +959,7 @@
                   </select>
                 </div>
               </div>
-              <p class="text-[10px] text-cyan-300/70 leading-relaxed italic">
+              <p class="text-[10px] text-cyan-700/80 dark:text-cyan-300/70 leading-relaxed italic">
                 * La PC de caja debe tener el Micro-Servicio Fiscal ejecutándose en el puerto {port || '8088'} y la impresora conectada en {serialPort || 'COM4'}.
               </p>
             </div>
@@ -976,7 +968,7 @@
           <!-- PARÁMETROS ESPECÍFICOS MATRICIAL COMPARTIDA -->
           {#if printerType === 'matrix_network'}
             <div class="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-3" in:slide>
-              <h4 class="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center gap-2">
+              <h4 class="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-2">
                 <FileText size={14} /> Configuración de Impresora Matricial (Windows SMB / Red)
               </h4>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -989,20 +981,20 @@
                     type="text"
                     bind:value={shareName}
                     placeholder="LX350"
-                    class="w-full h-10 bg-surface-base border border-border-subtle rounded-xl px-3 text-xs font-mono font-bold text-amber-400 focus:outline-none focus:border-amber-500/50 uppercase"
+                    class="w-full h-10 bg-surface-base border border-border-bold rounded-xl px-3 text-xs font-mono font-bold text-amber-700 dark:text-amber-400 focus:outline-none focus:border-amber-500 uppercase"
                   />
                 </div>
                 <div class="space-y-1">
                   <span class="text-[10px] font-black uppercase tracking-widest text-text-muted block">
                     Ruta de Red Resultante
                   </span>
-                  <div class="w-full h-10 bg-surface-base/60 border border-border-subtle rounded-xl px-3 flex items-center text-xs font-mono text-amber-400 select-all truncate font-bold">
+                  <div class="w-full h-10 bg-surface-base border border-border-bold rounded-xl px-3 flex items-center text-xs font-mono text-amber-700 dark:text-amber-400 select-all truncate font-bold">
                     \\{ipAddress.replace(/^[\\\/]+/, '').split(/[\\\/]/)[0] || 'IP-PC'}\{shareName || 'IMPRESORA'}
                   </div>
                 </div>
               </div>
-              <p class="text-[10px] text-amber-300/70 leading-relaxed italic">
-                * En el campo "Dirección IP", ingresa la IP fija de la PC (ej: <span class="font-mono text-amber-300">192.168.1.52</span>) o el nombre del equipo sin las barras <span class="font-mono text-amber-300">\\</span>. El puerto estándar para Windows SMB es <span class="font-mono text-amber-300">445</span>.
+              <p class="text-[10px] text-amber-700/80 dark:text-amber-300/70 leading-relaxed italic">
+                * En el campo "Dirección IP", ingresa la IP fija de la PC (ej: <span class="font-mono text-amber-700 dark:text-amber-300">192.168.1.52</span>) o el nombre del equipo sin las barras <span class="font-mono text-amber-700 dark:text-amber-300">\\</span>. El puerto estándar para Windows SMB es <span class="font-mono text-amber-700 dark:text-amber-300">445</span>.
               </p>
             </div>
           {/if}
@@ -1013,12 +1005,12 @@
               <span class="text-[10px] font-black uppercase tracking-widest text-text-muted block">
                 Sub-Líneas Permitidas para Pre-despacho
               </span>
-              <div class="border border-border-subtle rounded-xl bg-surface-soft p-3 space-y-3">
+              <div class="border border-border-bold rounded-xl bg-surface-soft p-3 space-y-3">
                 <input
                   type="text"
                   placeholder="Buscar sub-línea..."
                   bind:value={sublineSearchQuery}
-                  class="w-full h-9 bg-surface-strong border border-border-subtle rounded-lg px-3 text-xs font-bold text-text-base focus:outline-none focus:border-brand-500/50 placeholder:text-text-muted/40"
+                  class="w-full h-9 bg-surface-base border border-border-bold rounded-lg px-3 text-xs font-bold text-text-base focus:outline-none focus:border-brand-500 placeholder:text-text-muted/60"
                 />
                 <div class="max-h-40 overflow-y-auto space-y-2 pr-1 select-none scrollbar-thin">
                   {#each filteredSublinesForUI as sub}
@@ -1038,7 +1030,7 @@
                             selectedSublines = selectedSublines.filter((s) => s !== code);
                           }
                         }}
-                        class="w-3.5 h-3.5 rounded border-border-subtle text-brand-500 focus:ring-brand-500 bg-black/20 cursor-pointer"
+                        class="w-3.5 h-3.5 rounded border-border-bold text-brand-500 focus:ring-brand-500 bg-surface-raised cursor-pointer"
                       />
                       <span class="truncate" title="{sub.co_subl.trim()} - {sub.subl_des.trim()}">
                         {sub.co_subl.trim()} - {sub.subl_des.trim()}
@@ -1046,32 +1038,32 @@
                     </label>
                   {/each}
                   {#if filteredSublinesForUI.length === 0}
-                    <p class="text-[10px] text-text-muted/50 text-center py-3">
+                    <p class="text-[10px] text-text-muted/60 text-center py-3">
                       No se encontraron sub-líneas
                     </p>
                   {/if}
                 </div>
               </div>
-              <p class="text-[9px] text-text-muted/60 ml-1 italic leading-normal">
+              <p class="text-[9px] text-text-muted/70 ml-1 italic leading-normal">
                 Si no seleccionas ninguna, la impresora imprimirá todas las sub-líneas.
               </p>
             </div>
           {/if}
 
           <!-- Estado Activa Checkbox -->
-          <div class="flex items-center justify-between p-3 rounded-xl bg-surface-soft/60 border border-border-subtle">
+          <div class="flex items-center justify-between p-3 rounded-xl bg-surface-soft border border-border-subtle">
             <div class="flex items-center gap-3">
               <input
                 id="p_active"
                 type="checkbox"
                 bind:checked={isActive}
-                class="w-4 h-4 rounded border-border-subtle text-brand-500 focus:ring-brand-500 bg-black/20 cursor-pointer"
+                class="w-4 h-4 rounded border-border-bold text-brand-500 focus:ring-brand-500 bg-surface-raised cursor-pointer"
               />
               <label for="p_active" class="text-xs font-bold text-text-base select-none cursor-pointer">
                 Impresora activa y habilitada para emisión
               </label>
             </div>
-            <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded {isActive ? 'bg-green-500/10 text-green-400 border border-green-500/30' : 'bg-red-500/10 text-red-400 border border-red-500/30'}">
+            <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded {isActive ? 'bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/30' : 'bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/30'}">
               {isActive ? 'Activa' : 'Inactiva'}
             </span>
           </div>
@@ -1079,13 +1071,13 @@
           <!-- FEEDBACK DE TEST DE CONEXIÓN EN MODAL -->
           {#if testModalFeedback}
             <div
-              class="p-3.5 rounded-xl border text-xs font-bold flex items-start gap-2.5 {testModalFeedback.success ? 'bg-green-500/10 border-green-500/30 text-green-400' : 'bg-red-500/10 border-red-500/30 text-red-400'}"
+              class="p-3.5 rounded-xl border text-xs font-bold flex items-start gap-2.5 {testModalFeedback.success ? 'bg-green-500/10 border-green-500/30 text-green-700 dark:text-green-400' : 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-400'}"
               in:slide
             >
               {#if testModalFeedback.success}
-                <CheckCircle2 size={16} class="shrink-0 mt-0.5 text-green-400" />
+                <CheckCircle2 size={16} class="shrink-0 mt-0.5 text-green-600 dark:text-green-400" />
               {:else}
-                <AlertTriangle size={16} class="shrink-0 mt-0.5 text-red-400" />
+                <AlertTriangle size={16} class="shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
               {/if}
               <p class="leading-relaxed">{testModalFeedback.message}</p>
             </div>
@@ -1099,7 +1091,7 @@
             type="button"
             onclick={testModalConnection}
             disabled={isTestingInModal || !ipAddress}
-            class="px-4 h-12 bg-surface-soft hover:bg-brand-500/10 border border-border-subtle hover:border-brand-500/30 text-brand-400 hover:text-brand-300 font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+            class="px-4 h-12 bg-surface-soft hover:bg-brand-500/10 border border-border-subtle hover:border-brand-500/30 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
           >
             {#if isTestingInModal}
               <RefreshCw size={14} class="animate-spin" />

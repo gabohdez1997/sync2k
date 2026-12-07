@@ -51,6 +51,7 @@
     Trash2,
   } from "lucide-svelte";
   import type { PageData, ActionData } from "./$types";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -936,51 +937,30 @@
   <title>Integraciones & Conectores | Sync2K</title>
 </svelte:head>
 
-<div class="space-y-6 max-w-7xl mx-auto pb-12">
+<div class="space-y-6 pb-12">
   <!-- Cabecera Principal y Métricas Rápidas -->
-  <div
-    class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2"
-  >
-    <div>
-      <div class="flex items-center gap-3">
+  <PageHeader title="Integraciones" icon={Blocks}>
+    {#snippet actions()}
+      <!-- Indicadores de Estado General -->
+      <div class="flex items-center gap-2 text-xs">
         <div
-          class="w-10 h-10 rounded-2xl bg-brand-500/10 text-brand-400 flex items-center justify-center border border-brand-500/20 shadow-xs"
+          class="px-3.5 py-1.5 rounded-2xl bg-surface-raised border border-border-subtle flex items-center gap-2 font-mono font-bold shadow-xs"
         >
-          <Blocks size={20} />
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span class="text-text-muted text-[11px]">Activas:</span>
+          <span class="text-text-base">{activeCount} / {totalCount}</span>
         </div>
-        <div>
-          <h1
-            class="text-2xl font-black tracking-tight text-text-base flex items-center gap-2"
-          >
-            Integraciones
-          </h1>
-          <p class="text-xs text-text-muted mt-0.5 font-medium">
-            Administra las conexiones externas activas: Facturación TFHKA,
-            WispHub y Bancaribe Open Banking.
-          </p>
+
+        <div
+          class="px-3.5 py-1.5 rounded-2xl bg-surface-raised border border-border-subtle flex items-center gap-2 font-mono font-bold shadow-xs"
+        >
+          <CheckCircle2 size={13} class="text-cyan-400" />
+          <span class="text-text-muted text-[11px]">Verificadas:</span>
+          <span class="text-text-base">{testedSuccessCount}</span>
         </div>
       </div>
-    </div>
-
-    <!-- Indicadores de Estado General -->
-    <div class="flex items-center gap-2 text-xs">
-      <div
-        class="px-3.5 py-1.5 rounded-2xl bg-surface-raised border border-border-subtle flex items-center gap-2 font-mono font-bold shadow-xs"
-      >
-        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span class="text-text-muted text-[11px]">Activas:</span>
-        <span class="text-text-base">{activeCount} / {totalCount}</span>
-      </div>
-
-      <div
-        class="px-3.5 py-1.5 rounded-2xl bg-surface-raised border border-border-subtle flex items-center gap-2 font-mono font-bold shadow-xs"
-      >
-        <CheckCircle2 size={13} class="text-cyan-400" />
-        <span class="text-text-muted text-[11px]">Verificadas:</span>
-        <span class="text-text-base">{testedSuccessCount}</span>
-      </div>
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   <!-- Barra de Filtros por Categoría y Buscador -->
   <div

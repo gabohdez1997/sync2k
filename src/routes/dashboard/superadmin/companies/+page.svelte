@@ -32,6 +32,7 @@
   } from 'lucide-svelte';
   import type { PageData } from './$types';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import type {
     CompanyWithSubscription,
     PaymentMethod,
@@ -417,22 +418,8 @@
 </script>
 
 <div class="space-y-6" transition:fade>
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <div class="p-2.5 rounded-2xl bg-brand-500/15 text-brand-500 border border-brand-500/20">
-        <Building2 size={24} />
-      </div>
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-text-base">
-          Empresas, Planes y Pagos
-        </h1>
-        <p class="text-sm text-text-muted">
-          Administración multi-empresa, vigencias por plan y cuentas receptoras.
-        </p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
+  <PageHeader title="Empresas, Planes y Pagos" icon={Building2}>
+    {#snippet actions()}
       {#if activeTab === 'companies'}
         <!-- Botón Sincronizar Esquemas BD oculto temporalmente
         <form method="POST" action="?/syncAllSchemas" use:enhance={handleEnhanceResult()}>
@@ -448,24 +435,24 @@
         </form>
         -->
         {#if canCreate}
-          <button onclick={openNewCompanyModal} class="btn-primary text-sm py-2.5 px-5">
-            <Plus size={18} />
+          <button onclick={openNewCompanyModal} class="header-btn-primary">
+            <Plus size={16} />
             Nueva Empresa
           </button>
         {/if}
       {:else if activeTab === 'plans'}
-        <button onclick={openNewPlanModal} class="btn-primary text-sm py-2.5 px-5">
-          <Plus size={18} />
+        <button onclick={openNewPlanModal} class="header-btn-primary">
+          <Plus size={16} />
           Nuevo Plan
         </button>
       {:else if activeTab === 'methods'}
-        <button onclick={openNewMethodModal} class="btn-primary text-sm py-2.5 px-5">
-          <Plus size={18} />
+        <button onclick={openNewMethodModal} class="header-btn-primary">
+          <Plus size={16} />
           Nuevo Método
         </button>
       {/if}
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   {#if pgError}
     <ConnectionErrorCard

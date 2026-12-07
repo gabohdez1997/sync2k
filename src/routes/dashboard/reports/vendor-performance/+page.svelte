@@ -12,6 +12,7 @@
         Filler,
     } from "chart.js";
     import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+    import PageHeader from "$lib/components/ui/PageHeader.svelte";
     import {
         Building,
         Calendar,
@@ -1534,23 +1535,9 @@
     <title>Rendimiento de Vendedores | Gestor</title>
 </svelte:head>
 
-<div class="p-6 md:p-8 space-y-8 animate-fade-in pb-32">
+<div class="space-y-8 animate-fade-in pb-32">
     <!-- HEADER -->
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div class="space-y-2">
-            <h1
-                class="text-3xl md:text-5xl font-black text-text-base tracking-tight flex items-center gap-3"
-            >
-                <BarChart2 size={40} class="text-brand-500 shrink-0" />
-                Rendimiento de Vendedores
-            </h1>
-            <p class="text-text-muted text-sm max-w-2xl">
-                Resumen temporal y comparativo de documentos de venta: facturas
-                exitosas, cotizaciones, pedidos y devoluciones según el rango de
-                fechas y vendedor seleccionado.
-            </p>
-        </div>
-    </div>
+    <PageHeader title="Rendimiento de Vendedores" icon={BarChart2} />
 
     {#if data.error}
         <ConnectionErrorCard error={data.error} />

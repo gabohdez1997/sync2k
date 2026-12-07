@@ -34,6 +34,7 @@
   import { toast } from "svelte-sonner";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import { notifyError } from "$lib/utils/errorHandler";
 
   let { data } = $props();
@@ -551,32 +552,19 @@
 
 <div class="space-y-8" in:fade={{ duration: 150 }}>
   <!-- CABECERA -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
-    <div>
-      <h1
-        class="text-3xl font-black tracking-tight flex items-center gap-3 text-text-base"
-      >
-        <ArrowRightLeft size={36} class="text-brand-500" />
-        {data.title}
-      </h1>
-      <p class="text-text-muted mt-2 text-base">
-        Control de envío y recepción de inventario mediante Ajustes de Salida y
-        Entrada entre sedes.
-      </p>
-    </div>
-
-    {#if data.canCreate}
-      <div class="flex flex-wrap items-center gap-4">
+  <PageHeader title={data.title} icon={ArrowRightLeft}>
+    {#snippet actions()}
+      {#if data.canCreate}
         <a
           href="/dashboard/warehouse/transfers/new"
-          class="flex items-center justify-center gap-3 bg-brand-600 hover:bg-brand-500 text-white h-14 px-8 rounded-2xl font-black shadow-xl shadow-brand-500/20 transition-all active:scale-95 shrink-0 w-full md:w-auto cursor-pointer"
+          class="header-btn-primary"
         >
-          <Plus size={20} />
+          <Plus size={16} />
           Nuevo Traslado
         </a>
-      </div>
-    {/if}
-  </div>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   <!-- METRICAS -->
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">

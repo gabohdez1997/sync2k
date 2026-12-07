@@ -34,6 +34,7 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import type { PageData, ActionData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -293,24 +294,13 @@
 </script>
 
 <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-  <!-- Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Layers size={40} class="text-brand-500" />
-        {data.title}
-      </h1>
-      <p class="text-text-muted mt-2 text-lg">
-        Gestiona el catálogo de cuentas de ingresos y egresos de bancos (`saCuentaIngEgr`) en Profit Plus.
-      </p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-3">
+  <PageHeader title={data.title} icon={Layers}>
+    {#snippet actions()}
       <a
         href="/dashboard/banks/movements?branch_id={encodeURIComponent(selectedBranch)}"
-        class="flex items-center justify-center gap-2 bg-surface-strong hover:bg-surface-base text-text-base border border-border-subtle px-6 py-4 rounded-2xl font-bold transition-all active:scale-95"
+        class="header-btn-secondary"
       >
-        <ArrowRightLeft size={18} class="text-brand-400" />
+        <ArrowRightLeft size={16} class="text-brand-400" />
         Movimientos
       </a>
 
@@ -318,14 +308,14 @@
         <button
           type="button"
           onclick={openCreateModal}
-          class="flex items-center justify-center gap-3 bg-brand-600 hover:bg-brand-500 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-brand-500/20 transition-all active:scale-95 cursor-pointer"
+          class="header-btn-primary"
         >
-          <Plus size={20} />
+          <Plus size={16} />
           Nueva Cuenta
         </button>
       {/if}
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   <!-- Search, Filters and Stats -->
   <div

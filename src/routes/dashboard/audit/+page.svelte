@@ -37,6 +37,7 @@
     Percent
   } from "lucide-svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
@@ -150,20 +151,11 @@
 
 <div class="space-y-8" in:fade>
   <!-- Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <ClipboardList class="text-brand-500" size={40} />
-        Auditoría
-        {#if data.pagination?.total > 0}
-          <span class="text-sm font-black bg-brand-500/10 text-brand-500 px-3 py-1 rounded-full border border-brand-500/20">
-            {data.pagination.total}
-          </span>
-        {/if}
-      </h1>
-      <p class="text-text-muted mt-2 text-lg">Monitorea todas las acciones y cambios realizados en la plataforma.</p>
-    </div>
-  </div>
+  <PageHeader
+    title="Auditoría"
+    icon={ClipboardList}
+    badge={data.pagination?.total > 0 ? data.pagination.total : null}
+  />
 
   <!-- Filters Bar -->
   <div class="grid grid-cols-1 md:grid-cols-4 gap-4">

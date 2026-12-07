@@ -32,6 +32,7 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
@@ -247,43 +248,27 @@
 </script>
 
 <div class="flex flex-col gap-8 pb-20" in:fade>
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
-    <div class="flex flex-col gap-2">
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Package size={40} class="text-brand-500" />
-        Artículos
-        {#if data.pagination?.total > 0}
-          <span
-            class="text-sm font-black bg-brand-500/10 text-brand-500 px-3 py-1 rounded-full border border-brand-500/20"
-          >
-            {data.pagination.total}
-          </span>
-        {/if}
-      </h1>
-      <p class="text-text-muted text-lg">
-        Consulta y gestiona el catálogo de productos de Profit Plus.
-      </p>
-    </div>
-
-    <div class="flex items-center gap-3 shrink-0">
+  <PageHeader
+    title="Artículos"
+    icon={Package}
+    badge={data.pagination?.total}
+  >
+    {#snippet actions()}
       <!-- Botón Secundario Imprimir Reporte (Izquierda) -->
       <button
         onclick={openReport}
-        class="flex items-center justify-center gap-2.5 px-6 h-14 rounded-2xl bg-surface-strong hover:bg-surface-base text-text-base border border-border-subtle hover:border-brand-500/40 transition-all font-bold active:scale-95 shadow-sm shrink-0 cursor-pointer w-full sm:w-auto {selectedCodes.size > 0
-          ? 'border-brand-500/50 text-brand-300'
+        class="header-btn-secondary {selectedCodes.size > 0
+          ? 'border-brand-500/50 text-brand-500'
           : ''}"
         title={selectedCodes.size > 0
           ? `Imprimir ${selectedCodes.size} artículo(s) seleccionado(s)`
           : "Imprimir todos los artículos del filtro"}
       >
-        <Printer
-          size={18}
-          class="text-brand-400"
-        />
+        <Printer size={16} class="text-brand-400" />
         <span>Imprimir Reporte</span>
         {#if selectedCodes.size > 0}
           <span
-            class="bg-brand-500/20 text-brand-300 text-xs font-black px-2 py-0.5 rounded-full border border-brand-500/30"
+            class="bg-brand-500/20 text-brand-400 text-xs font-black px-2 py-0.5 rounded-full border border-brand-500/30"
             >{selectedCodes.size}</span
           >
         {/if}
@@ -293,14 +278,14 @@
       {#if canCreate}
         <button
           onclick={() => goto("/dashboard/purchases/articles/editor")}
-          class="flex items-center justify-center gap-2.5 px-8 h-14 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-black shadow-xl shadow-brand-500/20 transition-all active:scale-95 cursor-pointer shrink-0 w-full sm:w-auto"
+          class="header-btn-primary"
         >
-          <Plus size={20} />
+          <Plus size={16} />
           <span>Crear Artículo</span>
         </button>
       {/if}
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   {#if data.form && data.form.deleteError}
     <div

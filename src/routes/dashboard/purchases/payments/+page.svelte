@@ -2079,6 +2079,7 @@
     }
   }
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   const loadError = $derived((data as { error?: string | null }).error ?? null);
 </script>
 
@@ -2086,112 +2087,83 @@
   <title>Registrar Pago a Proveedor - Sistema Profit Plus</title>
 </svelte:head>
 
-<div class="space-y-8 max-w-[1600px] mx-auto pb-24">
+<div class="space-y-8 pb-24">
   <!-- ENCABEZADO Y SUCURSAL -->
-  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-    <div class="space-y-1">
-      <div class="flex items-center gap-3">
-        <div
-          class="h-12 w-12 rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400"
+  <PageHeader
+    title={paymentMode === "advance" ? "Registrar Anticipo a Proveedor" : "Registrar Pago a Proveedor"}
+    icon={Wallet}
+  >
+    {#snippet actions()}
+      <!-- Selector de Modo: Pagar Documentos vs Registrar Anticipo -->
+      <div class="flex bg-surface-raised p-1 rounded-xl border border-border-subtle shadow-xs h-10 items-center">
+        <button
+          type="button"
+          onclick={() => switchPaymentMode("documents")}
+          class={`px-3 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer ${paymentMode === "documents" ? "bg-brand-600 text-white shadow-sm" : "text-text-muted hover:text-text-base"}`}
         >
-          <Wallet size={24} />
-        </div>
-      <div>
-        <h1 class="text-2xl sm:text-3xl font-black text-text-base tracking-tight">
-          {paymentMode === "advance" ? "Registrar Anticipo a Proveedor" : "Registrar Pago a Proveedor"}
-        </h1>
-        <p class="text-sm text-text-muted font-medium">
-          {paymentMode === "advance"
-            ? "Emisión de anticipo directo con movimiento bancario o de caja y saldo a favor en Profit Plus"
-            : "Emisión de pagos a cuentas por pagar con cruce de anticipos y retenciones de IVA e ISLR"}
-        </p>
+          Pagar Documentos
+        </button>
+        <button
+          type="button"
+          onclick={() => switchPaymentMode("advance")}
+          class={`px-3 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${paymentMode === "advance" ? "bg-emerald-600 text-white shadow-sm" : "text-text-muted hover:text-text-base"}`}
+        >
+          <Plus size={14} />
+          Registrar Anticipo
+        </button>
       </div>
-    </div>
-  </div>
 
-  <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-    <!-- Selector de Modo: Pagar Documentos vs Registrar Anticipo -->
-    <div class="flex bg-surface-strong p-1 rounded-2xl border border-border-subtle shadow-sm">
-      <button
-        type="button"
-        onclick={() => switchPaymentMode("documents")}
-        class={`px-4 h-12 rounded-xl text-xs font-black transition-all cursor-pointer ${paymentMode === "documents" ? "bg-brand-600 text-white shadow-md" : "text-text-muted hover:text-text-base"}`}
-      >
-        Pagar Documentos
-      </button>
-      <button
-        type="button"
-        onclick={() => switchPaymentMode("advance")}
-        class={`px-4 h-12 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${paymentMode === "advance" ? "bg-emerald-600 text-white shadow-md" : "text-text-muted hover:text-text-base"}`}
-      >
-        <Plus size={14} />
-        Registrar Anticipo
-      </button>
-    </div>
-
-    <!-- Selector de Fecha de Pago -->
-    <div class="relative w-full sm:w-auto">
+      <!-- Selector de Fecha de Pago -->
       <input
         type="date"
         bind:value={paymentDate}
-        class="h-14 px-4 bg-surface-strong border border-border-subtle rounded-2xl text-text-base font-bold text-sm outline-none focus:border-brand-500 transition-all cursor-pointer w-full sm:w-44 shadow-sm"
+        class="h-10 px-3 bg-surface-raised border border-border-subtle rounded-xl text-text-base font-semibold text-sm outline-none focus:border-brand-500 transition-all cursor-pointer shadow-xs"
         title="Fecha del pago / emisión de retención"
       />
-    </div>
 
-    <!-- Selector de Sucursal -->
-    {#if data.branches && data.branches.length > 1}
-      <div class="relative w-full sm:w-auto">
+      <!-- Selector de Sucursal -->
+      {#if data.branches && data.branches.length > 1}
         <select
           value={selectedBranch}
           onchange={(e) => onBranchChange(e.currentTarget.value)}
-          class="h-14 pl-11 pr-10 bg-surface-strong border border-border-subtle rounded-2xl text-text-base font-bold text-sm outline-none focus:border-brand-500 transition-all appearance-none cursor-pointer w-full sm:w-64"
+          class="header-select"
+          aria-label="Sucursal"
         >
           {#each data.branches as b}
             <option value={b.id}>{b.name}</option>
           {/each}
         </select>
-        <Store
-          size={18}
-          class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
-        />
-        <ChevronDown
-          size={16}
-          class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
-        />
-      </div>
-    {/if}
+      {/if}
 
-    {#if paymentMode === "advance"}
-      <button
-        type="button"
-        onclick={openSupplierSearchModal}
-        class="flex items-center justify-center gap-2 px-6 h-14 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 transition-all font-bold active:scale-95 shadow-sm shrink-0 cursor-pointer w-full sm:w-auto text-sm"
-      >
-        <Search size={18} />
-        Buscar Proveedor
-      </button>
-    {:else}
-      <!-- Botón Importar Factura de Compra -->
-      <button
-        onclick={openImportModal}
-        class="flex items-center justify-center gap-2 px-6 h-14 rounded-2xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-600 dark:text-brand-400 border border-brand-500/30 transition-all font-bold active:scale-95 shadow-sm shrink-0 cursor-pointer w-full sm:w-auto text-sm"
-      >
-        <ShoppingBag size={18} />
-        Importar Factura
-      </button>
-    {/if}
+      {#if paymentMode === "advance"}
+        <button
+          type="button"
+          onclick={openSupplierSearchModal}
+          class="header-btn-primary"
+        >
+          <Search size={16} />
+          Buscar Proveedor
+        </button>
+      {:else}
+        <button
+          type="button"
+          onclick={openImportModal}
+          class="header-btn-primary"
+        >
+          <ShoppingBag size={16} />
+          Importar Factura
+        </button>
+      {/if}
 
-    <!-- Botón Ver Historial de Pagos -->
-    <a
-      href="/dashboard/purchases/payments/history?branch_id={selectedBranch}"
-      class="flex items-center justify-center gap-2 px-6 h-14 rounded-2xl bg-surface-strong hover:bg-surface-base text-text-base border border-border-subtle transition-all font-bold active:scale-95 shadow-sm shrink-0 cursor-pointer w-full sm:w-auto text-sm"
-    >
-      <Clock size={18} class="text-brand-600 dark:text-brand-400" />
-      Ver Historial
-    </a>
-  </div>
-</div>
+      <a
+        href="/dashboard/purchases/payments/history?branch_id={selectedBranch}"
+        class="header-btn-secondary"
+      >
+        <Clock size={16} class="text-brand-600 dark:text-brand-400" />
+        Ver Historial
+      </a>
+    {/snippet}
+  </PageHeader>
 
 <!-- EXITOSO -->
 {#if loadError}

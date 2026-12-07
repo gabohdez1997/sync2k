@@ -1,13 +1,13 @@
 <!-- src/routes/dashboard/inventory/+page.svelte -->
 <script lang="ts">
+	import { Package } from "lucide-svelte";
+	import PageHeader from "$lib/components/ui/PageHeader.svelte";
+
 	let { data } = $props();
 </script>
 
 <div class="space-y-6">
-	<div>
-		<h2 class="text-2xl font-bold text-white">Inventario de Stock</h2>
-		<p class="text-zinc-400">Control de productos y niveles de existencias.</p>
-	</div>
+	<PageHeader title="Inventario de Stock" icon={Package} />
 
 	<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
 		{#each data.products as product}

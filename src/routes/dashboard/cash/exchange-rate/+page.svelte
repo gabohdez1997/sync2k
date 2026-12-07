@@ -20,6 +20,7 @@
   import dayjs from "dayjs";
   import { toast } from "svelte-sonner";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import { notifyError } from "$lib/utils/errorHandler";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -77,34 +78,18 @@
   });
 </script>
 
-<div class="flex flex-col gap-8 max-w-6xl mx-auto" in:fade>
-  <!-- HEADER -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
-    <div class="flex flex-col gap-2">
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <RefreshCw size={40} class="text-brand-500" />
-        Tasa Cambiaria
-      </h1>
-      <p class="text-text-muted text-lg">
-        Actualiza la tasa oficial del Banco Central de Venezuela en todas tus
-        sucursales.
-      </p>
-    </div>
-
-    <div
-      class="glass px-6 py-3 rounded-2xl border border-white/5 flex items-center gap-4"
-    >
-      <Calendar size={20} class="text-brand-400" />
-      <div>
-        <p
-          class="text-[10px] uppercase tracking-widest font-black text-text-muted"
-        >
-          Fecha Hoy
-        </p>
-        <p class="font-bold text-lg">{today}</p>
+<div class="flex flex-col gap-8" in:fade>
+  <PageHeader title="Tasa Cambiaria" icon={RefreshCw}>
+    {#snippet actions()}
+      <div
+        class="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl bg-surface-raised border border-border-subtle shadow-xs text-sm font-semibold text-text-base"
+      >
+        <Calendar size={16} class="text-brand-400" />
+        <span class="text-xs font-bold uppercase tracking-wider text-text-muted">Hoy</span>
+        <span class="font-bold">{today}</span>
       </div>
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
     <!-- PANEL IZQUIERDO: TASA ACTUAL BCV -->

@@ -6,6 +6,7 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import {
     ArrowRightLeft,
@@ -441,31 +442,22 @@
 
 <div class="flex flex-col gap-8 min-h-svh pb-20" in:fade={{ duration: 150 }}>
   <!-- HEADER -->
-  <div class="w-full max-w-6xl mx-auto px-4 mt-6 flex flex-col md:flex-row justify-between md:items-center gap-4">
-    <div class="flex flex-col gap-2">
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3 text-text-base">
-        <ArrowRightLeft size={40} class="text-brand-500" />
-        {data.editingTransfer ? `Editar Traslado ${data.editingTransfer.tras_num}` : "Nuevo Traslado"}
-      </h1>
-      <p class="text-text-muted text-lg">
-        {data.editingTransfer
-          ? `Modificando traslado en tránsito ${data.editingTransfer.tras_num}`
-          : `Enviar mercancía a ${temporalLabel} para su posterior autorización`}
-      </p>
-    </div>
-
-    {#if data.canRead}
-      <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+  <PageHeader
+    title={data.editingTransfer ? `Editar Traslado ${data.editingTransfer.tras_num}` : "Nuevo Traslado"}
+    icon={ArrowRightLeft}
+  >
+    {#snippet actions()}
+      {#if data.canRead}
         <a
           href="/dashboard/warehouse/warehouse-transfers?branch_id={encodeURIComponent(selectedBranchId)}"
-          class="flex items-center justify-center gap-2 px-5 py-3 h-14 rounded-2xl bg-surface-soft hover:bg-surface-strong text-text-base border border-border-subtle transition-all font-bold active:scale-95 shadow-sm shrink-0 w-full sm:w-auto"
+          class="header-btn-secondary"
         >
-          <Clock size={18} class="text-brand-500" />
+          <Clock size={16} class="text-brand-500" />
           Ver Historial
         </a>
-      </div>
-    {/if}
-  </div>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   <!-- STEP PROGRESS INDICATOR -->
   <div class="w-full max-w-4xl mx-auto px-4 mt-2">

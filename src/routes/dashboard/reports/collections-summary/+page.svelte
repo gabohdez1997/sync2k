@@ -20,6 +20,7 @@
     import { goto } from "$app/navigation";
     import { page } from "$app/stores";
     import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+    import PageHeader from "$lib/components/ui/PageHeader.svelte";
     import dayjs from "dayjs";
     import "dayjs/locale/es";
 
@@ -588,53 +589,39 @@
 
 <div class="space-y-6 print:space-y-4" in:fade>
     <!-- TOP HEADER -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 print:flex-row print:justify-between">
-        <div class="flex flex-col gap-1.5">
-            <h1 class="text-3xl sm:text-4xl font-black tracking-tight flex items-center gap-3 print:text-2xl">
-                {#if filterVista === "bancos"}
-                    <Landmark size={36} class="text-brand-500 print:h-7 print:w-7" />
-                    Resumen de Cobros en Bancos
-                {:else}
-                    <ClipboardList size={36} class="text-brand-500 print:h-7 print:w-7" />
-                    Resumen de Cobros por Cajero
-                {/if}
-            </h1>
-            <p class="text-text-muted text-sm sm:text-base print:text-xs">
-                Rango: <strong>{dayjs(filterDesde).format("DD/MM/YYYY")}</strong> al
-                <strong>{dayjs(filterHasta).format("DD/MM/YYYY")}</strong> · Cajeros:
-                <strong>{selectedCashiersLabel}</strong> · Tasa ref.: <strong>{formatBS(tasaDia)}</strong>
-            </p>
-            <div class="hidden print:block text-[10px] text-text-muted">
-                <span>Sucursal: <strong>{data.branches.find((b: any) => b.id === filterBranch)?.name || "General"}</strong></span>
-                <span class="mx-2">|</span>
-                <span>Criterio: <strong>{criterioLabel}</strong></span>
-                <span class="mx-2">|</span>
-                <span>Modo: <strong>{filterModo.toUpperCase()}</strong></span>
-                <span class="mx-2">|</span>
-                <span>Generado: <strong>{dayjs().format("DD/MM/YYYY hh:mm A")}</strong></span>
-            </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2.5 print:hidden">
+    <PageHeader
+        title={filterVista === "bancos" ? "Resumen de Cobros en Bancos" : "Resumen de Cobros por Cajero"}
+        icon={filterVista === "bancos" ? Landmark : ClipboardList}
+    >
+        {#snippet actions()}
             <button
                 type="button"
                 onclick={() => window.print()}
                 disabled={activeRowCount === 0}
-                class="px-4 py-2.5 bg-surface-raised hover:bg-surface-strong border border-border-subtle text-text-base text-xs font-black rounded-xl transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                class="header-btn-secondary print:hidden"
             >
-                <Printer size={15} />
+                <Printer size={16} />
                 Imprimir
             </button>
             <button
                 type="button"
                 onclick={exportToExcel}
                 disabled={activeRowCount === 0}
-                class="px-5 py-2.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-lg shadow-brand-600/20 hover:shadow-brand-500/30 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                class="header-btn-primary print:hidden"
             >
                 <FileSpreadsheet size={16} />
                 Exportar Excel
             </button>
-        </div>
+        {/snippet}
+    </PageHeader>
+    <div class="hidden print:block text-[10px] text-text-muted">
+        <span>Sucursal: <strong>{data.branches.find((b: any) => b.id === filterBranch)?.name || "General"}</strong></span>
+        <span class="mx-2">|</span>
+        <span>Criterio: <strong>{criterioLabel}</strong></span>
+        <span class="mx-2">|</span>
+        <span>Modo: <strong>{filterModo.toUpperCase()}</strong></span>
+        <span class="mx-2">|</span>
+        <span>Generado: <strong>{dayjs().format("DD/MM/YYYY hh:mm A")}</strong></span>
     </div>
 
     {#if data.error}

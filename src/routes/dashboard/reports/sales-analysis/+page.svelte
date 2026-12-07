@@ -14,6 +14,7 @@
         Filler,
     } from "chart.js";
     import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+    import PageHeader from "$lib/components/ui/PageHeader.svelte";
     import {
         Building,
         Calendar,
@@ -749,33 +750,21 @@
     <title>Análisis de Ventas por Artículo | Profit Web</title>
 </svelte:head>
 
-<div class="p-6 md:p-8 space-y-8 animate-fade-in pb-32 max-w-[1600px] mx-auto">
+<div class="space-y-8 animate-fade-in pb-32">
     <!-- HEADER -->
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div class="space-y-2">
-            <h1
-                class="text-3xl md:text-5xl font-black text-text-base tracking-tight flex items-center gap-3"
-            >
-                <ShoppingBag size={40} class="text-brand-500 shrink-0" />
-                Análisis de Ventas
-            </h1>
-            <p class="text-text-muted text-sm max-w-2xl">
-                Monitoreo de rotación, stock disponible y categorización de artículos según la cantidad de vendedores que los comercializan. Basado en <b>{data.businessDays || "?"} días hábiles</b> históricos.
-            </p>
-        </div>
-
-        <div class="flex items-center gap-3 shrink-0">
+    <PageHeader title="Análisis de Ventas" icon={ShoppingBag}>
+        {#snippet actions()}
             <button
                 onclick={exportToExcel}
                 disabled={!filteredItems || filteredItems.length === 0}
-                class="px-5 py-2.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-lg shadow-brand-600/20 hover:shadow-brand-500/30 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                class="header-btn-primary"
                 title="Exportar a Excel (CSV)"
             >
                 <FileSpreadsheet size={16} />
                 Exportar Excel
             </button>
-        </div>
-    </div>
+        {/snippet}
+    </PageHeader>
 
     {#if data.error}
         <ConnectionErrorCard error={data.error} />

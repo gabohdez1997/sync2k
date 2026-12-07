@@ -19,6 +19,7 @@
   import type { PageData } from './$types';
   import type { PaymentReport, PaymentReportStatus } from '$lib/server/saas';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
 
   let { data }: { data: PageData } = $props();
 
@@ -70,25 +71,13 @@
 </script>
 
 <div class="space-y-6" transition:fade>
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <div class="p-2.5 rounded-2xl bg-brand-500/15 text-brand-500 border border-brand-500/20">
-        <Receipt size={24} />
-      </div>
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-text-base">
-          Reportes de Pago SaaS
-        </h1>
-        <p class="text-sm text-text-muted">
-          Revisión, validación de comprobantes y activación automática de vigencias.
-        </p>
-      </div>
-    </div>
-
-    <a href="/dashboard/superadmin/companies" class="btn-secondary text-sm py-2.5 px-4">
-      Ir a Empresas y Planes
-    </a>
-  </div>
+  <PageHeader title="Reportes de Pago SaaS" icon={Receipt}>
+    {#snippet actions()}
+      <a href="/dashboard/superadmin/companies" class="header-btn-secondary">
+        Ir a Empresas y Planes
+      </a>
+    {/snippet}
+  </PageHeader>
 
   {#if pgError}
     <ConnectionErrorCard

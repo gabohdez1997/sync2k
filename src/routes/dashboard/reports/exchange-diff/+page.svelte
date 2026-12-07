@@ -9,6 +9,7 @@
     import { toast } from 'svelte-sonner';
     import Combobox from '$lib/components/ui/Combobox.svelte';
     import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+    import PageHeader from '$lib/components/ui/PageHeader.svelte';
 
     let { data } = $props();
 
@@ -55,17 +56,7 @@
 
 <div class="space-y-8 animate-fade-in" in:fade>
     <!-- HEADER -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-                <ArrowRightLeft size={40} class="text-brand-500" />
-                Diferencial Cambiario
-            </h1>
-            <p class="text-text-muted text-lg">
-                Comparativa entre el promedio P2P de Binance (USDT/VES) y la tasa configurada en Profit Plus.
-            </p>
-        </div>
-    </div>
+    <PageHeader title="Diferencial Cambiario" icon={ArrowRightLeft} />
 
     {#if data.error}
         <ConnectionErrorCard error={data.error} />

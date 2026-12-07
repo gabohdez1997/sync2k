@@ -18,6 +18,7 @@
   } from 'lucide-svelte';
   import type { PageData, ActionData } from './$types';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
 
   let { data, form }: { data: PageData, form: ActionData } = $props();
   const loadError = $derived((data as { error?: string | null }).error ?? null);
@@ -125,24 +126,20 @@
 
 <div class="space-y-8" in:fade>
   <!-- Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Tag size={40} class="text-brand-500" />
-        Categorías
-      </h1>
-      <p class="text-text-muted mt-2 text-lg">Gestiona las categorías de artículos en todas las sedes.</p>
-    </div>
-    {#if crud.create}
-      <button
-        onclick={openCreate}
-        class="flex items-center gap-2 bg-brand-600 hover:bg-brand-500 text-white px-6 py-3 rounded-2xl font-bold hover:shadow-lg hover:shadow-brand-500/30 transition-all active:scale-95"
-      >
-        <Plus size={20} />
-        Nueva Categoría
-      </button>
-    {/if}
-  </div>
+  <PageHeader
+    title="Categorías"
+    icon={Tag}
+    badge={categories.length}
+  >
+    {#snippet actions()}
+      {#if crud.create}
+        <button onclick={openCreate} class="header-btn-primary">
+          <Plus size={16} />
+          Nueva Categoría
+        </button>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   <!-- Search -->
   <div class="relative max-w-xl">

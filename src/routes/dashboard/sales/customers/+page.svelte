@@ -33,6 +33,7 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import {
     isPersonaNaturalClient,
     inferTipoPerFromRif,
@@ -226,29 +227,19 @@
 </script>
 
 <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-  <!-- Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Users size={40} class="text-brand-500" />
-        {data.title}
-      </h1>
-      <p class="text-text-muted mt-2 text-lg">
-        Consulta y gestiona la cartera de clientes de Profit Plus en tiempo
-        real.
-      </p>
-    </div>
-
-    {#if canCreate}
-      <button
-        onclick={openCreateModal}
-        class="flex items-center justify-center gap-3 bg-brand-600 hover:bg-brand-500 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-brand-500/20 transition-all active:scale-95"
-      >
-        <Plus size={20} />
-        Nuevo Cliente
-      </button>
-    {/if}
-  </div>
+  <PageHeader title={data.title ?? "Clientes"} icon={Users}>
+    {#snippet actions()}
+      {#if canCreate}
+        <button
+          onclick={openCreateModal}
+          class="header-btn-primary"
+        >
+          <Plus size={16} />
+          Nuevo Cliente
+        </button>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   <!-- Search, Filters and Stats -->
   <div class="glass p-4 rounded-3xl border border-white/5 shadow-2xl grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-center relative z-10 mb-8 w-full">

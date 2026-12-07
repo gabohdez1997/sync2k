@@ -10,6 +10,7 @@
   import { toast } from "svelte-sonner";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data, form } = $props();
   const loadError = $derived((data as { error?: string | null }).error ?? null);
@@ -318,20 +319,23 @@
 
 <div class="flex flex-col gap-6" in:fade>
   <!-- Cabecera -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div class="flex items-center gap-4">
-
-      <div>
-        <h1 class="text-3xl font-black tracking-tight text-text-base flex items-center gap-3">
-          {#if isEditing}<Edit2 size={32} class="text-brand-500" /> Editar Artículo{:else}<Plus size={32} class="text-brand-500" /> Nuevo Artículo{/if}
-        </h1>
-        <p class="text-text-muted text-sm mt-1 font-mono">{co_art || "SIN_CÓDIGO"}</p>
-      </div>
-    </div>
-    <button onclick={() => goto('/dashboard/purchases/articles')} class="h-14 px-8 bg-surface-base hover:bg-surface-soft border border-border-subtle text-text-muted hover:text-text-base font-bold rounded-2xl flex items-center gap-3 transition-all active:scale-95">
-      <ListFilter size={20} /> Ver Artículos
-    </button>
-  </div>
+  <PageHeader
+    title={isEditing ? "Editar Artículo" : "Nuevo Artículo"}
+    icon={isEditing ? Edit2 : Plus}
+    backHref="/dashboard/purchases/articles"
+    backTitle="Volver a Artículos"
+    badge={co_art || null}
+  >
+    {#snippet actions()}
+      <button
+        onclick={() => goto('/dashboard/purchases/articles')}
+        class="header-btn-secondary"
+      >
+        <ListFilter size={16} />
+        Ver Artículos
+      </button>
+    {/snippet}
+  </PageHeader>
 
   {#if loadError}
     <ConnectionErrorCard error={loadError} />

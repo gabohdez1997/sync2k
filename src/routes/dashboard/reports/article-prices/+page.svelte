@@ -25,6 +25,7 @@
     import Combobox from "$lib/components/ui/Combobox.svelte";
     import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
     import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+    import PageHeader from "$lib/components/ui/PageHeader.svelte";
     import dayjs from "dayjs";
     import "dayjs/locale/es";
 
@@ -421,50 +422,32 @@
 
 <div class="space-y-8 print:space-y-4" in:fade>
     <!-- TOP HEADER -->
-    <div
-        class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 print:flex-row print:justify-between"
-    >
-        <div class="flex flex-col gap-2">
-            <h1
-                class="text-4xl font-black tracking-tight flex items-center gap-3 print:text-2xl"
-            >
-                <Tag
-                    size={40}
-                    class="text-brand-500 print:h-8 print:w-8"
-                />
-                Artículos con Precios
-            </h1>
-            <p class="text-text-muted text-lg print:text-xs">
-                Listado detallado de artículos con Precios 1 y 2, márgenes
-                respectivos y costo en USD.
-            </p>
-            <div class="hidden print:block text-[10px] text-text-muted">
-                <span
-                    >Sucursal: <strong
-                        >{data.branches.find((b: any) => b.id === filterBranch)
-                            ?.name || "General"}</strong
-                    ></span
-                >
-                <span class="mx-2">|</span>
-                <span
-                    >Generado el: <strong
-                        >{dayjs().format("DD/MM/YYYY hh:mm A")}</strong
-                    ></span
-                >
-            </div>
-        </div>
-
-        <div class="flex items-center gap-3 print:hidden">
+    <PageHeader title="Artículos con Precios" icon={Tag}>
+        {#snippet actions()}
             <button
                 onclick={exportToExcel}
                 disabled={reportData.length === 0}
-                class="px-5 py-2.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-lg shadow-brand-600/20 hover:shadow-brand-500/30 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                class="header-btn-primary print:hidden"
                 title="Exportar a Excel (XLS)"
             >
                 <FileSpreadsheet size={16} />
                 Exportar Excel
             </button>
-        </div>
+        {/snippet}
+    </PageHeader>
+    <div class="hidden print:block text-[10px] text-text-muted">
+        <span
+            >Sucursal: <strong
+                >{data.branches.find((b: any) => b.id === filterBranch)
+                    ?.name || "General"}</strong
+            ></span
+        >
+        <span class="mx-2">|</span>
+        <span
+            >Generado el: <strong
+                >{dayjs().format("DD/MM/YYYY hh:mm A")}</strong
+            ></span
+        >
     </div>
 
     {#if data.error}

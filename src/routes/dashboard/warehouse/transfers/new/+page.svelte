@@ -13,6 +13,7 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
 
   let { data, form } = $props();
@@ -902,38 +903,31 @@
 <div class="flex flex-col gap-8 min-h-svh pb-20" in:fade={{ duration: 150 }}>
 
   <!-- HEADER CON BOTÓN DE HISTORIAL (ESTILO EXACTO A COTIZACIONES) -->
-  <div class="w-full max-w-6xl mx-auto px-4 mt-6 flex flex-col md:flex-row justify-between md:items-center gap-4">
-    <div class="flex flex-col gap-2">
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3 text-text-base">
-        <ArrowRightLeft size={40} class="text-brand-500" />
-        {data.editingTransfer ? `Editar Traslado ${data.editingTransfer.transfer_number}` : 'Nuevo Traslado'}
-      </h1>
-      <p class="text-text-muted text-lg">
-        {data.editingTransfer ? `Modificando detalle de ${data.editingTransfer.transfer_number}` : 'Generar nuevo traslado de mercancía entre sedes'}
-      </p>
-    </div>
-
-    <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+  <PageHeader
+    title={data.editingTransfer ? `Editar Traslado ${data.editingTransfer.transfer_number}` : 'Nuevo Traslado'}
+    icon={ArrowRightLeft}
+  >
+    {#snippet actions()}
       {#if activeTab === 1}
         <button
           type="button"
           onclick={openImportModal}
-          class="flex items-center justify-center gap-2 px-5 py-3 h-14 rounded-2xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 border border-brand-500/30 transition-all font-bold active:scale-95 shadow-sm shrink-0 w-full sm:w-auto cursor-pointer"
+          class="header-btn-primary"
         >
-          <FileSpreadsheet size={18} />
+          <FileSpreadsheet size={16} />
           Importar Artículos
         </button>
       {/if}
 
       <a
         href="/dashboard/warehouse/transfers"
-        class="flex items-center justify-center gap-2 px-5 py-3 h-14 rounded-2xl bg-surface-soft hover:bg-surface-strong text-text-base border border-border-subtle transition-all font-bold active:scale-95 shadow-sm shrink-0 w-full sm:w-auto"
+        class="header-btn-secondary"
       >
-        <Clock size={18} class="text-brand-500" />
+        <Clock size={16} class="text-brand-500" />
         Ver Historial
       </a>
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   <!-- STEP PROGRESS INDICATOR (SIN NUMEROS, EXACTO A COTIZACIONES) -->
   <div class="w-full max-w-4xl mx-auto px-4 mt-2">

@@ -14,6 +14,7 @@
     Smartphone
   } from "lucide-svelte";
   import type { PageData, ActionData } from "./$types";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -37,17 +38,7 @@
 
 <div class="space-y-8" in:fade>
   <!-- Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Settings size={40} class="text-brand-500" />
-        Parametrización
-      </h1>
-      <p class="text-text-muted mt-2 text-lg">
-        Personaliza la identidad y el comportamiento global de tu plataforma.
-      </p>
-    </div>
-  </div>
+  <PageHeader title="Parametrización" icon={Settings} />
 
   <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
     <!-- Main Config Form -->

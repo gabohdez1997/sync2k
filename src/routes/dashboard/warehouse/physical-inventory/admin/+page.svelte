@@ -6,6 +6,7 @@
   import dayjs from "dayjs";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import { notifyError } from "$lib/utils/errorHandler";
   import {
     ClipboardList,
@@ -337,18 +338,8 @@
 
 <div class="space-y-6" in:fade={{ duration: 150 }}>
   <!-- CABECERA -->
-  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-3xl font-black tracking-tight flex items-center gap-3 text-text-base">
-        <ClipboardList size={34} class="text-brand-500" />
-        Administración y Reportes — Toma Física
-      </h1>
-      <p class="text-text-muted mt-1 text-sm">
-        Configura Sitios, Grupos, Rondas de intercambio, conciliación ACT/DES, 3er Conteo y reportes Excel/PDF.
-      </p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-3">
+  <PageHeader title="Administración y Reportes — Toma Física" icon={ClipboardList}>
+    {#snippet actions()}
       {#if data.sessions.length > 0}
         <div class="w-72">
           <Combobox
@@ -360,7 +351,8 @@
             placeholder="Seleccionar Jornada..."
             icon={Layers}
             portal={true}
-            class="w-full h-12"
+            buttonClass="h-10"
+            class="w-full"
             onchange={(val) => val && selectSession(val)}
           />
         </div>
@@ -370,9 +362,9 @@
         <button
           type="button"
           onclick={() => (createModalOpen = true)}
-          class="h-12 px-6 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-black text-xs uppercase flex items-center gap-2 shadow-xl shadow-brand-500/20 cursor-pointer"
+          class="header-btn-primary"
         >
-          <Plus size={18} />
+          <Plus size={16} />
           Nueva Jornada
         </button>
       {/if}
@@ -384,15 +376,15 @@
             deleteSessionPassword = "";
             deleteSessionModalOpen = true;
           }}
-          class="h-12 px-4 rounded-2xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 font-black text-xs uppercase flex items-center gap-2 cursor-pointer transition-all"
+          class="header-btn-danger"
           title="Eliminar jornada permanentemente"
         >
           <Trash2 size={16} />
           Eliminar
         </button>
       {/if}
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   {#if !session && agentWarning}
     <ConnectionErrorCard error={agentWarning} showToast={false} />

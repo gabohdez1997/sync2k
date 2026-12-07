@@ -15,6 +15,7 @@
     import 'dayjs/locale/es';
     import * as XLSX from 'xlsx';
     import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+    import PageHeader from '$lib/components/ui/PageHeader.svelte';
 
     let { data } = $props();
 
@@ -266,19 +267,7 @@
 
 <div class="space-y-8" in:fade>
     <!-- TOP HEADER -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-                <Wallet size={40} class="text-brand-500" />
-                Cuentas por Cobrar
-            </h1>
-            <p class="text-text-muted text-lg">
-                Visualización consolidada y análisis de cartera de clientes pendiente.
-            </p>
-        </div>
-
-
-    </div>
+    <PageHeader title="Cuentas por Cobrar" icon={Wallet} />
 
     {#if data.error}
         <ConnectionErrorCard error={data.error} />

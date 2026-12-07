@@ -22,6 +22,7 @@
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import type { PageData, ActionData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -308,34 +309,17 @@
   in:fade={{ duration: 200, delay: 150 }}
 >
   <!-- ── HEADER ──────────────────────────────────────────────────────────── -->
-  <header class="flex-none relative z-20">
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-      <div class="flex flex-col gap-2">
-        <h1
-          class="text-4xl font-black tracking-tight flex items-center gap-3 drop-shadow-md"
-        >
-          <div
-            class="p-2.5 rounded-2xl bg-brand-500/10 text-brand-500 shadow-sm border border-brand-500/20"
-          >
-            <ImageIcon size={40} />
-          </div>
-          Imágenes de Artículos
-        </h1>
-        <p class="text-text-muted text-lg">
-          Gestione las imágenes de los productos. Se sincronizarán en todas las
-          sedes.
-        </p>
-      </div>
-
-      <div class="flex items-center gap-4 flex-wrap">
+  <header class="flex-none relative z-20 space-y-6">
+    <PageHeader title="Imágenes de Artículos" icon={ImageIcon}>
+      {#snippet actions()}
         <!-- Botón Sincronizar Sedes -->
         <button
           onclick={handleSyncBranches}
           disabled={isSyncingBranches}
-          class="btn-secondary rounded-2xl px-4 py-3 flex items-center gap-2 border border-white/10 bg-surface-soft/80 hover:bg-surface-strong backdrop-blur-md text-text-main font-semibold shadow-sm transition-all disabled:opacity-50"
+          class="header-btn-secondary"
           title="Sincronizar nombres de archivos de imagen entre todas las sedes activas"
         >
-          <RefreshCw size={18} class={isSyncingBranches ? "animate-spin text-brand-400" : "text-brand-400"} />
+          <RefreshCw size={16} class={isSyncingBranches ? "animate-spin text-brand-400" : "text-brand-400"} />
           <span>{isSyncingBranches ? "Sincronizando..." : "Sincronizar Sedes"}</span>
         </button>
 
@@ -358,8 +342,8 @@
             <span class="text-red-400/80">{globalStats.withoutImage} sin img</span>
           </div>
         </div>
-      </div>
-    </div>
+      {/snippet}
+    </PageHeader>
 
     <!-- ── FILTERS ────────────────────────────────────────────────────────── -->
     <div

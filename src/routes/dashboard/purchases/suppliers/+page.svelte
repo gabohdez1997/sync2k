@@ -34,6 +34,7 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import type { PageData, ActionData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -282,34 +283,25 @@
 
 <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
   <!-- Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Building2 size={40} class="text-brand-500" />
-        {data.title}
-      </h1>
-      <p class="text-text-muted mt-2 text-lg">
-        Consulta y gestiona la cartera de proveedores de Profit Plus en tiempo real.
-      </p>
-    </div>
-
-    <div class="flex items-center gap-3 shrink-0">
+  <PageHeader
+    title={data.title ?? 'Proveedores'}
+    icon={Building2}
+    badge={localPagination.total}
+  >
+    {#snippet actions()}
       <!-- Botón Secundario Exportar Excel (Izquierda) -->
       <button
         type="button"
         onclick={exportToExcel}
         disabled={isExporting || localSuppliers.length === 0}
-        class="flex items-center justify-center gap-2.5 px-6 h-14 rounded-2xl bg-surface-strong hover:bg-surface-base text-text-base border border-border-subtle hover:border-brand-500/40 transition-all font-bold active:scale-95 shadow-sm shrink-0 cursor-pointer w-full sm:w-auto disabled:opacity-50"
+        class="header-btn-secondary"
         title="Exportar listado de proveedores a Excel (.xlsx)"
       >
         {#if isExporting}
-          <Loader2 size={18} class="animate-spin text-brand-400" />
+          <Loader2 size={16} class="animate-spin text-brand-400" />
           <span>Exportando...</span>
         {:else}
-          <FileSpreadsheet
-            size={18}
-            class="text-brand-400"
-          />
+          <FileSpreadsheet size={16} class="text-brand-400" />
           <span>Exportar Excel</span>
         {/if}
       </button>
@@ -318,14 +310,14 @@
       {#if canCreate}
         <button
           onclick={openCreateModal}
-          class="flex items-center justify-center gap-2.5 px-8 h-14 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-black shadow-xl shadow-brand-500/20 transition-all active:scale-95 cursor-pointer shrink-0 w-full sm:w-auto"
+          class="header-btn-primary"
         >
-          <Plus size={20} />
+          <Plus size={16} />
           <span>Nuevo Proveedor</span>
         </button>
       {/if}
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   <!-- Search, Filters and Stats -->
   <div class="glass p-4 rounded-3xl border border-white/5 shadow-2xl grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-center relative z-10 mb-8 w-full">

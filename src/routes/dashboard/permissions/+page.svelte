@@ -24,6 +24,7 @@
   } from "lucide-svelte";
   import type { PageData, ActionData } from "./$types";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -530,23 +531,14 @@
 
 <div class="space-y-8" in:fade>
   <!-- Header -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Key size={40} class="text-brand-500" />
-        Roles y Permisos
-      </h1>
-      <p class="text-text-muted mt-2 text-lg">
-        Configura los accesos dinámicos y permisos del sistema.
-      </p>
-    </div>
-    <div class="flex items-center gap-3">
+  <PageHeader title="Roles y Permisos" icon={Key}>
+    {#snippet actions()}
       {#if data.canCreate}
         <button
           onclick={newRole}
-          class="flex items-center gap-2 bg-white/5 hover:bg-white/10 text-text-base px-4 py-2.5 rounded-xl font-bold transition-all active:scale-95"
+          class="header-btn-secondary"
         >
-          <Plus size={18} />
+          <Plus size={16} />
           Nuevo
         </button>
       {/if}
@@ -583,18 +575,18 @@
         <button
           type="submit"
           disabled={saving}
-          class="flex items-center gap-2 bg-brand-600 hover:bg-brand-500 text-white px-6 py-2.5 rounded-xl font-bold hover:shadow-lg hover:shadow-brand-500/30 transition-all active:scale-95 shrink-0 disabled:opacity-60"
+          class="header-btn-primary"
         >
           {#if saving}
-            <Loader2 size={18} class="animate-spin" />
+            <Loader2 size={16} class="animate-spin" />
           {:else}
-            <Save size={18} />
+            <Save size={16} />
           {/if}
           Guardar Rol
         </button>
       </form>
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   <div class="grid grid-cols-1 xl:grid-cols-4 gap-8">
     <!-- Sidebar -->

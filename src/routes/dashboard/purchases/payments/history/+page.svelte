@@ -13,6 +13,7 @@
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data } = $props();
 
@@ -145,30 +146,26 @@
   <title>Historial de Pagos a Proveedores - Sistema Profit Plus</title>
 </svelte:head>
 
-<div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 max-w-[1600px] mx-auto pb-24">
+<div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-24">
   
   <!-- CABECERA -->
-  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-    <div>
-      <h1 class="text-3xl sm:text-4xl font-black tracking-tight flex items-center gap-3 text-text-base">
-        <Wallet size={36} class="text-brand-500" />
-        {data.title}
-      </h1>
-      <p class="text-text-muted mt-2 text-base">Historial de pagos emitidos a proveedores con retenciones de IVA e ISLR.</p>
-    </div>
-
-    {#if data.canCreate}
-      <div class="flex flex-wrap items-center gap-4">
-        <a 
+  <PageHeader
+    title={data.title ?? 'Historial de Pagos a Proveedores'}
+    icon={Wallet}
+    badge={data.pagination?.total}
+  >
+    {#snippet actions()}
+      {#if data.canCreate}
+        <a
           href="/dashboard/purchases/payments?branch_id={selectedBranch}"
-          class="flex items-center justify-center gap-3 bg-brand-600 hover:bg-brand-500 text-white h-14 px-8 rounded-2xl font-black shadow-xl shadow-brand-500/20 transition-all active:scale-95 shrink-0 w-full md:w-auto cursor-pointer"
+          class="header-btn-primary"
         >
-          <Plus size={20} />
+          <Plus size={16} />
           Nuevo Pago
         </a>
-      </div>
-    {/if}
-  </div>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   <!-- FILTROS -->
   <div

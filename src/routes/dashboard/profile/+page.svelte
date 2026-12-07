@@ -16,6 +16,7 @@
   } from 'lucide-svelte';
   import type { PageData, ActionData } from './$types';
   import ThemePicker from '$lib/components/ui/ThemePicker.svelte';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import { getThemeConfig } from '$lib/theme.svelte';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -40,16 +41,10 @@
 </script>
 
 
-<div class="max-w-4xl mx-auto space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
+<div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
   
   <!-- Standard Header -->
-  <div class="space-y-2">
-    <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-      <User size={40} class="text-brand-500" />
-      Mi Perfil
-    </h1>
-    <p class="text-text-muted text-lg">Gestiona tu información personal y configuración de seguridad.</p>
-  </div>
+  <PageHeader title="Mi Perfil" icon={User} />
   
   <!-- Header Section -->
   <div class="flex flex-col md:flex-row items-center gap-8 bg-linear-to-br from-brand-600/10 to-indigo-600/10 p-8 rounded-[40px] border border-white/5 glass">
@@ -63,7 +58,7 @@
     </div>
     
     <div class="text-center md:text-left space-y-2">
-      <h1 class="text-3xl md:text-4xl font-black tracking-tight">{profile?.full_name}</h1>
+      <h2 class="text-3xl md:text-4xl font-black tracking-tight">{profile?.full_name}</h2>
       <p class="text-text-muted flex items-center justify-center md:justify-start gap-2">
         <Mail size={16} />
         {profile?.email}

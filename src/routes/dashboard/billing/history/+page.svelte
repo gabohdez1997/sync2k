@@ -28,6 +28,7 @@
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import dayjs from "dayjs";
   import "dayjs/locale/es";
 
@@ -355,30 +356,20 @@
 </script>
 
 <div class="space-y-6 animate-in fade-in duration-500" in:fade>
-  <!-- HEADER -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div class="flex flex-col gap-2">
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Clock size={40} class="text-brand-500" />
-        Historial Facturas de Ventas
-      </h1>
-      <p class="text-text-muted text-lg">
-        Consulta, reimpresión y anulación de facturas de ventas.
-      </p>
-    </div>
-
-    {#if data.canCreate}
-      <div class="flex items-center gap-3 shrink-0">
+  <PageHeader title="Historial Facturas de Ventas" icon={Clock}>
+    {#snippet actions()}
+      {#if data.canCreate}
         <button
+          type="button"
           onclick={() => goto("/dashboard/billing")}
-          class="flex items-center justify-center gap-3 bg-brand-600 hover:bg-brand-500 text-white h-14 px-8 rounded-2xl font-black shadow-xl shadow-brand-500/20 transition-all active:scale-95 shrink-0 w-full md:w-auto cursor-pointer"
+          class="header-btn-primary"
         >
-          <Plus size={20} />
+          <Plus size={16} />
           Nueva Factura
         </button>
-      </div>
-    {/if}
-  </div>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   <!-- SEARCH & FILTERS -->
   <div

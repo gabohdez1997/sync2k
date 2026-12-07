@@ -19,7 +19,6 @@
     Layers,
     FileText,
     Check,
-    Store,
     Box,
     Package
   } from "lucide-svelte";
@@ -27,6 +26,7 @@
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data }: { data: PageData } = $props();
 
@@ -230,34 +230,22 @@
 </svelte:head>
 
 <div class="space-y-8" in:fade>
-  <!-- Header principal de la vista -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Search size={40} class="text-brand-500" />
-        Consultor de Precios
-      </h1>
-    </div>
-
-    <!-- Selector de Sucursal -->
-    <div class="flex flex-wrap items-center gap-3">
+  <PageHeader title="Consultor de Precios" icon={Search}>
+    {#snippet actions()}
       {#if data.branches && data.branches.length > 1}
-        <div class="bg-surface-raised border border-border-subtle px-4 py-2.5 rounded-2xl flex items-center gap-3">
-          <Store size={16} class="text-brand-500" />
-          <span class="text-xs font-black uppercase text-brand-500 tracking-wider">Sede:</span>
-          <select
-            bind:value={selectedBranchId}
-            onchange={handleBranchChange}
-            class="bg-transparent text-sm font-bold focus:outline-none cursor-pointer text-text-base border-none p-0 pr-2"
-          >
-            {#each data.branches as branch}
-              <option value={branch.id} class="bg-surface-raised font-bold text-text-base">{branch.name}</option>
-            {/each}
-          </select>
-        </div>
+        <select
+          bind:value={selectedBranchId}
+          onchange={handleBranchChange}
+          aria-label="Sucursal"
+          class="header-select"
+        >
+          {#each data.branches as branch}
+            <option value={branch.id}>{branch.name}</option>
+          {/each}
+        </select>
       {/if}
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   <!-- Buscador Principal -->
   <div class="glass p-4 rounded-3xl border border-border-subtle shadow-2xl relative z-10">

@@ -14,6 +14,7 @@
     import SearchBar from '$lib/components/ui/SearchBar.svelte';
     import Combobox from '$lib/components/ui/Combobox.svelte';
     import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+    import PageHeader from '$lib/components/ui/PageHeader.svelte';
     import dayjs from 'dayjs';
     import 'dayjs/locale/es';
 
@@ -121,46 +122,35 @@
 
 <div class="space-y-6" in:fade>
 
-    <!-- TOP HEADER -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-                <Clock size={40} class="text-brand-500" />
-                Historial de Pedidos
-            </h1>
-            <p class="text-text-muted text-lg">
-                Consulta y gestiona tus documentos emitidos en tiempo real.
-            </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-3 w-full md:w-auto justify-end">
+    <PageHeader title="Historial de Pedidos" icon={Clock}>
+        {#snippet actions()}
             {#if data.canVoid}
-                <button 
+                <button
                     onclick={() => {
                         voidAllPassword = '';
                         showVoidAllModal = true;
                     }}
-                    class="flex items-center justify-center gap-3 border border-amber-500/25 text-amber-500 bg-amber-500/10 hover:bg-amber-500/25 h-14 px-8 rounded-2xl font-black transition-all active:scale-95 shrink-0 w-full md:w-auto"
+                    class="header-btn-danger"
                 >
-                    <Ban size={20} />
+                    <Ban size={16} />
                     Anular Todos
                 </button>
             {/if}
 
             {#if data.canCreate}
-                <button 
+                <button
                     onclick={() => {
                         localStorage.removeItem('profit_order_draft');
                         goto('/dashboard/sales/orders');
                     }}
-                    class="flex items-center justify-center gap-3 bg-brand-600 hover:bg-brand-500 text-white h-14 px-8 rounded-2xl font-black shadow-xl shadow-brand-500/20 transition-all active:scale-95 shrink-0 w-full md:w-auto"
+                    class="header-btn-primary"
                 >
-                    <Plus size={20} />
+                    <Plus size={16} />
                     Nuevo Pedido
                 </button>
             {/if}
-        </div>
-    </div>
+        {/snippet}
+    </PageHeader>
 
     <!-- SEARCH & FILTERS ROW -->
     <div class="glass p-4 rounded-3xl border border-border-subtle shadow-2xl grid grid-cols-1 md:grid-cols-4 gap-4 items-center relative z-20 mb-8 w-full">

@@ -42,6 +42,7 @@
   import ImportItemCard from "$lib/components/ui/ImportItemCard.svelte";
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data } = $props();
 
@@ -1305,73 +1306,59 @@
   </div>
 {:else}
   <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-    <!-- TOP HEADER -->
-    <div
-      class="flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+    <PageHeader
+      title={activeTab === "history"
+        ? "Historial de Devoluciones"
+        : "Devolución de Venta"}
+      icon={RotateCcw}
     >
-      <div>
-        <h1
-          class="text-4xl font-black tracking-tight flex items-center gap-3 text-text-base"
-        >
-          <RotateCcw size={40} class="text-brand-500" />
-          {activeTab === "history"
-            ? "Historial de Devoluciones"
-            : "Devolución de Venta"}
-        </h1>
-        <p class="text-text-muted mt-2 text-lg">
-          {activeTab === "history"
-            ? "Consulta las devoluciones de venta emitidas."
-            : "Importación de facturas y emisión de notas de crédito."}
-        </p>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-4">
+      {#snippet actions()}
         {#if activeTab === "create"}
           {#if data.branches && data.branches.length > 1}
-            <div class="w-full sm:w-56">
-              <Combobox
-                options={data.branches.map((b: any) => ({
-                  value: b.id,
-                  label: b.name,
-                }))}
-                bind:value={filterSede}
-                placeholder="Sucursal..."
-                icon={Store}
-                class="w-full h-14"
-                onchange={handleBranchChange}
-              />
-            </div>
+            <select
+              bind:value={filterSede}
+              onchange={handleBranchChange}
+              aria-label="Sucursal"
+              class="header-select"
+            >
+              {#each data.branches as b}
+                <option value={b.id}>{b.name}</option>
+              {/each}
+            </select>
           {/if}
 
           <button
+            type="button"
             onclick={openImportModal}
-            class="flex items-center justify-center gap-2 px-6 h-14 rounded-2xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 border border-brand-500/30 transition-all font-bold active:scale-95 shadow-sm shrink-0 cursor-pointer w-full sm:w-auto"
+            class="header-btn-primary"
           >
-            <Receipt size={18} />
+            <Receipt size={16} />
             Importar Factura
           </button>
 
           <button
+            type="button"
             onclick={() => {
               activeTab = "history";
               loadHistory(1);
             }}
-            class="flex items-center justify-center gap-3 bg-surface-strong hover:bg-surface-base text-text-base border border-border-subtle h-14 px-8 rounded-2xl font-black shadow-sm transition-all active:scale-95 shrink-0 w-full sm:w-auto cursor-pointer"
+            class="header-btn-secondary"
           >
-            <Clock size={20} class="text-brand-400" />
+            <Clock size={16} class="text-brand-400" />
             Ver Historial
           </button>
         {:else}
           <button
+            type="button"
             onclick={() => (activeTab = "create")}
-            class="flex items-center justify-center gap-3 bg-brand-600 hover:bg-brand-500 text-white h-14 px-8 rounded-2xl font-black shadow-xl shadow-brand-500/20 transition-all active:scale-95 shrink-0 w-full md:w-auto cursor-pointer"
+            class="header-btn-primary"
           >
-            <Plus size={20} />
+            <Plus size={16} />
             Nueva Devolución
           </button>
         {/if}
-      </div>
-    </div>
+      {/snippet}
+    </PageHeader>
 
     <!-- MAIN CONTENT AREA -->
     {#if loadError}

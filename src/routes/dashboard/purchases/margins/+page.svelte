@@ -26,6 +26,7 @@
   } from 'lucide-svelte';
   import Combobox from '$lib/components/ui/Combobox.svelte';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import type { PageData, ActionData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -141,22 +142,15 @@
   }
 </script>
 
-<div class="space-y-8 max-w-7xl mx-auto" in:fade>
+<div class="space-y-8" in:fade>
   <!-- ─── HEADER PRINCIPAL ────────────────────────────────────── -->
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-border-subtle">
-    <div>
-      <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-text-base flex items-center gap-3">
-        <Percent class="text-brand-500" size={36} />
-        Márgenes y Precios
-      </h1>
-      <p class="text-text-muted mt-1 text-sm sm:text-base">
-        Ajuste global de márgenes de utilidad y recálculo automático de precios de venta en Profit Plus.
-      </p>
-    </div>
-
-    <!-- Selector de Sucursal -->
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="w-64">
+  <PageHeader
+    title="Márgenes y Precios"
+    icon={Percent}
+    class="pb-6 border-b border-border-subtle"
+  >
+    {#snippet actions()}
+      <div class="w-56 sm:w-64">
         <Combobox
           options={branches.map((b: any) => ({
             value: b.id,
@@ -164,7 +158,7 @@
           }))}
           value={selectedBranchId}
           onchange={(val) => onBranchChange(val)}
-          buttonClass="h-12"
+          buttonClass="h-10 rounded-xl"
           icon={Building}
           placeholder="Seleccionar sucursal..."
         />
@@ -172,13 +166,14 @@
 
       <button
         onclick={() => goto(`?branch_id=${selectedBranchId}`, { invalidateAll: true })}
-        class="h-12 w-12 flex items-center justify-center bg-surface-raised hover:bg-surface-soft border border-border-subtle rounded-2xl text-text-muted hover:text-text-base transition-colors"
+        class="header-btn-icon"
         title="Refrescar datos del agente"
+        aria-label="Refrescar datos del agente"
       >
         <RefreshCw size={18} />
       </button>
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   {#if data.loadError}
     <ConnectionErrorCard

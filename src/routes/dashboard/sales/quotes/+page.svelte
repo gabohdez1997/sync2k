@@ -50,6 +50,7 @@
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
   import AuthorizeEditModal from "$lib/components/ui/AuthorizeEditModal.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import dayjs from "dayjs";
   import "dayjs/locale/es";
   import {
@@ -1265,69 +1266,61 @@
 </script>
 
 <div class="flex flex-col gap-8 min-h-svh pb-20" in:fade>
-  <!-- Header con botón de Historial -->
-  <div
-    class="w-full max-w-6xl mx-auto px-4 mt-6 flex flex-col md:flex-row justify-between md:items-center gap-4"
+  <PageHeader
+    title={data.preloadedQuote ? "Editar Cotización" : "Nueva Cotización"}
+    icon={FileText}
+    badge={data.preloadedQuote ? `#${data.preloadedQuote.doc_num}` : null}
   >
-    <div class="flex flex-col gap-2">
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <FileText size={40} class="text-brand-500" />
-        {data.preloadedQuote ? `Editar Cotización` : "Nueva Cotización"}
-      </h1>
-      <p class="text-text-muted text-lg">
-        {data.preloadedQuote
-          ? `Documento Nro: ${data.preloadedQuote.doc_num}`
-          : "Generar nuevo documento"}
-      </p>
+    {#snippet extra()}
       {#if data.preloadedQuote}
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2 mt-2">
+        <div
+          class="flex items-center gap-1.5 bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-lg text-xs font-bold text-brand-400"
+        >
+          <span class="font-black uppercase tracking-wider opacity-60"
+            >Creación:</span
+          >
+          <span
+            >{dayjs(
+              data.preloadedQuote.fec_reg || data.preloadedQuote.fec_emis,
+            ).format("DD/MM/YYYY hh:mm A")}</span
+          >
+        </div>
+        {#if data.preloadedQuote.fec_us_mo}
           <div
-            class="flex items-center gap-2 bg-brand-500/10 border border-brand-500/20 px-3 py-1.5 rounded-xl text-xs font-bold text-brand-400"
+            class="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg text-xs font-bold text-amber-400"
           >
             <span class="font-black uppercase tracking-wider opacity-60"
-              >Creación:</span
+              >Última Edición:</span
             >
             <span
-              >{dayjs(
-                data.preloadedQuote.fec_reg || data.preloadedQuote.fec_emis,
-              ).format("DD/MM/YYYY hh:mm A")}</span
+              >{dayjs(data.preloadedQuote.fec_us_mo).format(
+                "DD/MM/YYYY hh:mm A",
+              )}</span
             >
           </div>
-          {#if data.preloadedQuote.fec_us_mo}
-            <div
-              class="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-xl text-xs font-bold text-amber-400"
+        {:else}
+          <div
+            class="flex items-center gap-1.5 bg-white/5 border border-white/10 px-2.5 py-1 rounded-lg text-xs font-bold text-text-muted opacity-60"
+          >
+            <span class="font-black uppercase tracking-wider opacity-60"
+              >Última Edición:</span
             >
-              <span class="font-black uppercase tracking-wider opacity-60"
-                >Última Edición:</span
-              >
-              <span
-                >{dayjs(data.preloadedQuote.fec_us_mo).format(
-                  "DD/MM/YYYY hh:mm A",
-                )}</span
-              >
-            </div>
-          {:else}
-            <div
-              class="flex items-center gap-2 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl text-xs font-bold text-text-muted opacity-60"
-            >
-              <span class="font-black uppercase tracking-wider opacity-60"
-                >Última Edición:</span
-              >
-              <span>Sin modificar</span>
-            </div>
-          {/if}
-        </div>
+            <span>Sin modificar</span>
+          </div>
+        {/if}
       {/if}
-    </div>
+    {/snippet}
 
-    <a
-      href="/dashboard/sales/quotes/history"
-      class="flex items-center justify-center gap-2 px-5 py-3 h-14 rounded-2xl bg-surface-soft hover:bg-surface-strong text-text-base border border-border-subtle transition-all font-bold active:scale-95 shadow-sm shrink-0 w-full md:w-auto"
-    >
-      <Clock size={18} class="text-brand-500" />
-      Ver Historial
-    </a>
-  </div>
+    {#snippet actions()}
+      <a
+        href="/dashboard/sales/quotes/history"
+        class="header-btn-secondary"
+      >
+        <Clock size={16} class="text-brand-400" />
+        Ver Historial
+      </a>
+    {/snippet}
+  </PageHeader>
   {#if loadError}
     <div class="w-full max-w-6xl mx-auto px-4">
       <ConnectionErrorCard error={loadError} />
@@ -1410,7 +1403,7 @@
     </div>
   </div>
 
-  <div class="flex-1 w-full max-w-6xl mx-auto px-4 mt-4">
+  <div class="flex-1 w-full mt-4">
     {#if activeTab === 0}
       <!-- SECTION 1: IDENTIFICACIÓN DE CLIENTE -->
       <div class="space-y-8" in:fade>

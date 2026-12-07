@@ -12,6 +12,7 @@
     import SearchBar from '$lib/components/ui/SearchBar.svelte';
     import Combobox from '$lib/components/ui/Combobox.svelte';
     import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+    import PageHeader from '$lib/components/ui/PageHeader.svelte';
     import { organizeDetailedAccountDocs } from '$lib/detailed-account';
     import dayjs from 'dayjs';
     import 'dayjs/locale/es';
@@ -203,17 +204,7 @@
 
 <div class="space-y-8" in:fade>
     <!-- TOP HEADER -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-                <ClipboardList size={40} class="text-brand-500" />
-                Cuenta Detallada
-            </h1>
-            <p class="text-text-muted text-lg">
-                Visualización consolidada detallando créditos y débitos asociados por cliente.
-            </p>
-        </div>
-    </div>
+    <PageHeader title="Cuenta Detallada" icon={ClipboardList} />
 
     {#if data.error}
         <ConnectionErrorCard error={data.error} />

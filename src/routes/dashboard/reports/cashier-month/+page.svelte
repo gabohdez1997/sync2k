@@ -9,6 +9,7 @@
     import { page, navigating } from '$app/stores';
     import Combobox from '$lib/components/ui/Combobox.svelte';
     import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
+    import PageHeader from '$lib/components/ui/PageHeader.svelte';
     import dayjs from 'dayjs';
     import 'dayjs/locale/es';
 
@@ -93,27 +94,7 @@
 
 <div class="space-y-8 print:space-y-4" in:fade>
     <!-- TOP HEADER -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 print:flex-row">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-4xl font-black tracking-tight flex items-center gap-3 print:text-2xl">
-                <Award size={40} class="text-brand-500 print:h-8 print:w-8" />
-                Cajero del Mes
-            </h1>
-            <p class="text-text-muted text-lg print:text-sm">
-                Clasificación y ventas consolidadas por facturación.
-            </p>
-        </div>
-        
-        <!-- <div class="flex items-center gap-3 print:hidden">
-            <button 
-                onclick={printReport}
-                class="px-5 py-2.5 bg-surface-soft border border-border-subtle hover:bg-surface-strong text-text-base text-xs font-black rounded-xl transition-all flex items-center gap-2 cursor-pointer"
-            >
-                <Printer size={16} />
-                Imprimir Reporte
-            </button>
-        </div> -->
-    </div>
+    <PageHeader title="Cajero del Mes" icon={Award} />
 
     {#if data.error}
         <ConnectionErrorCard error={data.error} />

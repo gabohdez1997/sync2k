@@ -30,6 +30,7 @@
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
 
   let { data } = $props();
 
@@ -206,48 +207,37 @@
   }
 </script>
 
-<div class="max-w-[1440px] mx-auto space-y-6 pb-20">
-  <!-- HEADER -->
-  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-4xl font-black tracking-tight flex items-center gap-3">
-        <Landmark size={40} class="text-brand-500" />
-        Historial de Movimientos Bancarios
-      </h1>
-      <p class="text-text-muted mt-2 text-base">
-        Consulta integral, impresión, edición, anulación y auditoría de movimientos en cuentas bancarias.
-      </p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-3">
+<div class="space-y-6 pb-20">
+  <PageHeader title="Historial de Movimientos Bancarios" icon={Landmark}>
+    {#snippet actions()}
       <a
         href={globalPrintUrl}
         target="_blank"
-        class="h-12 px-5 rounded-2xl bg-surface-strong hover:bg-surface-base text-text-base border border-border-subtle font-bold text-sm flex items-center gap-2 transition-all"
+        class="header-btn-secondary"
       >
-        <Printer size={17} class="text-brand-400" />
+        <Printer size={16} class="text-brand-400" />
         Reporte PDF
       </a>
 
       <a
         href="/dashboard/banks/reconciliation?branch_id={encodeURIComponent(selectedBranch)}"
-        class="h-12 px-5 rounded-2xl bg-surface-strong hover:bg-surface-base text-text-base border border-border-subtle font-bold text-sm flex items-center gap-2 transition-all"
+        class="header-btn-secondary"
       >
-        <Scale size={17} class="text-brand-400" />
+        <Scale size={16} class="text-brand-400" />
         Conciliación
       </a>
 
       {#if data.canCreate}
         <a
           href="/dashboard/banks/movements?branch_id={encodeURIComponent(selectedBranch)}"
-          class="h-12 px-6 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm flex items-center gap-2 shadow-lg shadow-brand-500/25 transition-all active:scale-95"
+          class="header-btn-primary"
         >
-          <Plus size={18} />
+          <Plus size={16} />
           Nuevo Movimiento
         </a>
       {/if}
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   <!-- KPI CARDS -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
