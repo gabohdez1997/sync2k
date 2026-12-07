@@ -3,6 +3,8 @@ node_modules
 .git
 .env
 .env.*
+build
 uploads
+backups
 scratch
 sync2k-agent

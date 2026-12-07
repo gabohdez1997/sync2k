@@ -1,5 +1,10 @@
-import adapter from '@sveltejs/adapter-auto';
+import adapterAuto from '@sveltejs/adapter-auto';
+import adapterNode from '@sveltejs/adapter-node';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+
+const useNodeAdapter =
+	process.env.BUILD_ADAPTER === 'node' ||
+	(!process.env.VERCEL && process.env.BUILD_ADAPTER !== 'auto');
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
@@ -7,7 +12,7 @@ const config = {
 	preprocess: vitePreprocess(),
 
 	kit: {
-		adapter: adapter(),
+		adapter: useNodeAdapter ? adapterNode({ out: 'build' }) : adapterAuto(),
 		version: {
 			pollInterval: 60000
 		}

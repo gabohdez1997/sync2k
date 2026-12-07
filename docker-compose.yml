@@ -33,21 +33,44 @@ services:
       - "${APP_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
-      LOCAL_PG_URL: postgresql://${PG_USER:-sync2k}:${PG_PASSWORD:-sync2k_secret}@postgres:5432/${DEFAULT_CLIENT_DB:-sync2k_galpe}
+      HOST: 0.0.0.0
+      PORT: 3000
+      PROTOCOL_HEADER: x-forwarded-proto
+      HOST_HEADER: x-forwarded-host
+      BODY_SIZE_LIMIT: 10M
+      LOCAL_PG_URL: postgresql://${PG_USER:-sync2k}:${PG_PASSWORD:-sync2k_secret}@postgres:5432/${DEFAULT_CLIENT_DB:-sync2k_principal}
       SAAS_PG_URL: postgresql://${PG_USER:-sync2k}:${PG_PASSWORD:-sync2k_secret}@postgres:5432/${PG_DB:-sync2k_local}
-      COMPANY_CODE: ${COMPANY_CODE:-galpe}
+      COMPANY_CODE: ${COMPANY_CODE:-principal}
       LOCAL_JWT_SECRET: ${LOCAL_JWT_SECRET:-cambia_este_secreto_local_jwt}
       UPLOADS_DIR: /app/uploads
-      SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
+      SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-admin@sync2k.local}
       PUBLIC_SUPABASE_URL: ${PUBLIC_SUPABASE_URL:-}
       PUBLIC_SUPABASE_ANON_KEY: ${PUBLIC_SUPABASE_ANON_KEY:-}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       PRIVATE_AGENT_API_KEY: ${PRIVATE_AGENT_API_KEY:-}
       MODE: ${MODE:-local}
     volumes:
-      - sync2k_uploads:/app/uploads
+      - ./uploads:/app/uploads
+      - ./backups:/app/backups
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  cloudflared:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    container_name: sync2k-cloudflared
+    restart: unless-stopped
+    depends_on:
+      sync2k:
+        condition: service_healthy
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
 
   sync2k-admin:
+    profiles: ["legacy-admin"]
     build:
       context: ../sync2k-admin
       dockerfile: Dockerfile
@@ -70,8 +93,7 @@ services:
       ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:-cambia_este_secreto_admin_jwt}
       SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
     volumes:
-      - sync2k_uploads:/app/uploads
+      - ./uploads:/app/uploads
 
 volumes:
   sync2k_pgdata:
-  sync2k_uploads:
