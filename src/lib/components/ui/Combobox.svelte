@@ -61,6 +61,9 @@
   let searchTerm = $state("");
   let inputEl: HTMLInputElement | null = $state(null);
   let containerEl: HTMLDivElement | null = $state(null);
+  let buttonEl: HTMLButtonElement | null = $state(null);
+  let typeBuffer = "";
+  let typeTimer: ReturnType<typeof setTimeout> | null = null;
   let dropdownEl: HTMLDivElement | null = $state(null);
   let portalStyle = $state("");
   let activeIndex = $state(-1);
@@ -141,7 +144,8 @@
     if (portal) updatePortalPosition();
     isOpen = true;
     onopen?.();
-    activeIndex = filtered.findIndex((o) => o.value === String(value ?? ""));
+    const selIdx = filtered.findIndex((o) => o.value === String(value ?? ""));
+    activeIndex = selIdx >= 0 ? selIdx + (allLabel ? 1 : 0) : allLabel ? 0 : -1;
     await tick();
     if (portal) updatePortalPosition();
     if (searchable) {
@@ -149,16 +153,94 @@
     }
   }
 
-  function close() {
+  function close(refocus = false) {
     isOpen = false;
     searchTerm = "";
     activeIndex = -1;
+    if (refocus) tick().then(() => buttonEl?.focus());
   }
 
   function select(option: { value: string; label: string }) {
     value = option.value;
     onchange?.(option.value);
-    close();
+    close(true);
+  }
+
+  // Lista navegable con el control cerrado: ["" (si hay allLabel), ...opciones]
+  function navigableValues(): string[] {
+    const list = safeOptions.map((o) => o.value);
+    return allLabel ? ["", ...list] : list;
+  }
+
+  function setValueByKeyboard(next: string) {
+    if (String(value ?? "") === next) return;
+    value = next;
+    onchange?.(next);
+  }
+
+  function typeahead(char: string) {
+    if (typeTimer) clearTimeout(typeTimer);
+    typeBuffer += char.toLowerCase();
+    typeTimer = setTimeout(() => (typeBuffer = ""), 700);
+
+    const opts = safeOptions;
+    if (opts.length === 0) return;
+    const currentIdx = opts.findIndex((o) => o.value === String(value ?? ""));
+    const sameChar = typeBuffer.split("").every((c) => c === typeBuffer[0]);
+    const term = sameChar ? typeBuffer[0] : typeBuffer;
+    const startFrom = sameChar ? currentIdx + 1 : Math.max(currentIdx, 0);
+    for (let step = 0; step < opts.length; step++) {
+      const idx = (Math.max(startFrom, 0) + step) % opts.length;
+      if (opts[idx].label.toLowerCase().startsWith(term)) {
+        setValueByKeyboard(opts[idx].value);
+        return;
+      }
+    }
+  }
+
+  function handleClosedKeydown(e: KeyboardEvent) {
+    if (disabled || loading) return;
+    const nav = navigableValues();
+    if (nav.length === 0) return;
+    const cur = nav.indexOf(String(value ?? ""));
+
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        if (e.altKey) {
+          open();
+          return;
+        }
+        setValueByKeyboard(nav[Math.min(cur + 1, nav.length - 1)]);
+        return;
+      case "ArrowUp":
+        e.preventDefault();
+        if (cur <= 0) {
+          if (allLabel) setValueByKeyboard("");
+          return;
+        }
+        setValueByKeyboard(nav[cur - 1]);
+        return;
+      case "Home":
+        e.preventDefault();
+        setValueByKeyboard(nav[0]);
+        return;
+      case "End":
+        e.preventDefault();
+        setValueByKeyboard(nav[nav.length - 1]);
+        return;
+      case " ":
+        if (typeBuffer) {
+          e.preventDefault();
+          typeahead(" ");
+        }
+        return; // sin buffer: el botón abre el desplegable (click nativo)
+      default:
+        if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          typeahead(e.key);
+        }
+    }
   }
 
   function clear(e: MouseEvent) {
@@ -169,32 +251,62 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (!isOpen) return;
+    if (!isOpen) {
+      handleClosedKeydown(e);
+      return;
+    }
     const total = filtered.length + (allLabel ? 1 : 0);
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();
         activeIndex = Math.min(activeIndex + 1, total - 1);
+        scrollActiveIntoView();
         break;
       case "ArrowUp":
         e.preventDefault();
-        activeIndex = Math.max(activeIndex - 1, -1);
+        activeIndex = Math.max(activeIndex - 1, 0);
+        scrollActiveIntoView();
+        break;
+      case "Home":
+        if (e.target === buttonEl) {
+          e.preventDefault();
+          activeIndex = 0;
+          scrollActiveIntoView();
+        }
+        break;
+      case "End":
+        if (e.target === buttonEl) {
+          e.preventDefault();
+          activeIndex = total - 1;
+          scrollActiveIntoView();
+        }
         break;
       case "Enter":
         e.preventDefault();
         if (allLabel && activeIndex === 0) {
           value = "";
           onchange?.("");
-          close();
+          close(true);
         } else {
           const idx = allLabel ? activeIndex - 1 : activeIndex;
           if (idx >= 0 && filtered[idx]) select(filtered[idx]);
         }
         break;
       case "Escape":
+        e.preventDefault();
+        close(true);
+        break;
+      case "Tab":
         close();
         break;
     }
+  }
+
+  async function scrollActiveIntoView() {
+    await tick();
+    dropdownEl
+      ?.querySelectorAll("ul > li")
+      [activeIndex]?.scrollIntoView({ block: "nearest" });
   }
 
   function handleClickOutside(e: MouseEvent) {
@@ -216,7 +328,9 @@
   <!-- Trigger button -->
   <button
     type="button"
+    bind:this={buttonEl}
     {disabled}
+    onkeydown={handleKeydown}
     onclick={() => !disabled && (isOpen ? close() : open())}
     class="w-full bg-surface-raised rounded-2xl border transition-all font-bold text-sm flex items-center gap-0 pr-3.5 text-left {resolvedButtonHeight} {normalizedButtonClass}
       {disabled
@@ -290,6 +404,7 @@
               type="text"
               placeholder="Buscar..."
               autocomplete="off"
+              onkeydown={handleKeydown}
               class="search-input h-full pl-9 pr-8 font-medium"
             />
             {#if searchTerm}
