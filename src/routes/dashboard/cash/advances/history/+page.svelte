@@ -79,6 +79,7 @@
 
   function isEditableAdvance(adv: any): boolean {
     if (!data.canEdit || !adv || adv.anulado || !hasCobroOrigin(adv)) return false;
+    if (adv.is_direct_advance === false) return false;
     const total = Number(adv.total_neto || 0);
     const saldo = Number(adv.saldo || 0);
     return total > 0 && Math.abs(saldo - total) <= 0.01;
@@ -380,14 +381,10 @@
   }
 
   function hasCobroOrigin(adv: any): boolean {
-    return Boolean(
-      adv?.nro_orig &&
-        ["COBRO", "COB"].includes(
-          String(adv.doc_orig || "")
-            .trim()
-            .toUpperCase(),
-        ),
-    );
+    const nroOrig = String(adv?.nro_orig || "").trim();
+    if (!nroOrig) return false;
+    const docOrig = String(adv?.doc_orig || "").trim().toUpperCase();
+    return docOrig === "" || ["COBRO", "COB", "COBR"].includes(docOrig);
   }
 
   $effect(() => {
