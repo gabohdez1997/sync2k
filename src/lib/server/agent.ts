@@ -248,6 +248,13 @@ export class AgentClient {
 	}
 
 	/**
+	 * Obtiene la tasa cambiaria (BCV) vigente desde el agente
+	 */
+	async getExchangeRate() {
+		return this.request<any>('/catalogos/tasa');
+	}
+
+	/**
 	 * Actualiza la tasa cambiaria (BCV) en el sistema local
 	 */
 	async updateTasa(tasa: number) {

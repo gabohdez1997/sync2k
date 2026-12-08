@@ -70,7 +70,11 @@ export const load: PageServerLoad = protectLoad('inv_receipts', async ({ url, lo
             defaultWarehouse = starCode || '01';
         }
 
-        currentTasa = Number((tasaRes as any)?.tasa || (tasaRes as any)?.data?.tasa || 1);
+        const tasaData = (tasaRes as any)?.data;
+        const rawTasa = Array.isArray(tasaData)
+            ? tasaData[0]?.tasa
+            : (tasaData?.tasa ?? (tasaRes as any)?.tasa);
+        currentTasa = Number(rawTasa) || 1;
     } catch (e: any) {
         console.warn('[RECEIPTS LOAD] Advertencia cargando catálogos:', e);
         loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
