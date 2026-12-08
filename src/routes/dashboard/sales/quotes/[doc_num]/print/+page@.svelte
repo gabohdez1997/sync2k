@@ -2,6 +2,7 @@
     import dayjs from "dayjs";
     import "dayjs/locale/es";
     import { onMount } from "svelte";
+    import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
     import type { PageData } from "./$types";
 
     dayjs.locale("es");
@@ -78,97 +79,17 @@
     const totalAPagarBS = totalFacturaBS - retencionBS;
     const totalAPagarUSDRef = totalAPagarBS / tasaRef;
 
-    // --- LÓGICA DE PAGINACIÓN DINÁMICA CALIBRADA ---
-    // Capacidad óptima calibrada para hoja Letter (27.94cm) idéntica a órdenes de compra
-    const CAPACITY_WITH_TOTALS = 28; // Capacidad holgada en hoja con totales
-    const CAPACITY_WITHOUT_TOTALS = 40; // Capacidad en hojas intermedias sin totales
-
-    function getItemWeight(item: any): number {
-        const desc = String(item?.art_des || "").trim();
-        // A tamaño 8.5px caben más de 50 caracteres por línea en la columna de descripción
-        if (desc.length > 100) return 2.2;
-        if (desc.length > 52) return 1.5;
-        return 1;
-    }
-
-    function paginate(items: any[]) {
-        let pages: any[] = [];
-        let remaining = [...items];
-
-        // Caso 1: Todo el documento cabe en una sola hoja con totales
-        const totalWeight = remaining.reduce((acc, it) => acc + getItemWeight(it), 0);
-        if (totalWeight <= CAPACITY_WITH_TOTALS) {
-            return [{
-                items: remaining,
-                showTotals: true,
-                emptyRowsCount: Math.max(0, Math.floor(CAPACITY_WITH_TOTALS - totalWeight))
-            }];
-        }
-
-        // Caso 2: Documento multi-página
-        while (remaining.length > 0) {
-            const remainingWeight = remaining.reduce((acc, it) => acc + getItemWeight(it), 0);
-            
-            // Si lo que queda cabe en la hoja final con totales
-            if (remainingWeight <= CAPACITY_WITH_TOTALS) {
-                pages.push({
-                    items: remaining.splice(0, remaining.length),
-                    showTotals: true,
-                    emptyRowsCount: Math.max(0, Math.floor(CAPACITY_WITH_TOTALS - remainingWeight))
-                });
-                break;
-            }
-
-            // Llenar página intermedia
-            let pageItems: any[] = [];
-            let currentWeight = 0;
-
-            while (remaining.length > 0) {
-                const nextWeight = getItemWeight(remaining[0]);
-                // Si meter este item deja el resto en un número que cabe con totales, o excede la capacidad sin totales
-                if (pageItems.length > 0 && (currentWeight + nextWeight > CAPACITY_WITHOUT_TOTALS)) {
-                    break;
-                }
-                // Si el remanente después de este item ya cabe perfectamente en una hoja con totales, cortar aquí
-                const futureRemainingWeight = remaining.slice(1).reduce((acc, it) => acc + getItemWeight(it), 0);
-                if (futureRemainingWeight > 0 && futureRemainingWeight <= CAPACITY_WITH_TOTALS && currentWeight + nextWeight >= 15) {
-                    pageItems.push(remaining.shift());
-                    currentWeight += nextWeight;
-                    break;
-                }
-
-                currentWeight += nextWeight;
-                pageItems.push(remaining.shift());
-            }
-
-            pages.push({
-                items: pageItems,
-                showTotals: false,
-                emptyRowsCount: Math.max(0, Math.floor(CAPACITY_WITHOUT_TOTALS - currentWeight))
-            });
-        }
-
-        // Asegurar que la última página siempre tenga totales
-        if (pages.length > 0 && !pages[pages.length - 1].showTotals) {
-            pages.push({
-                items: [],
-                showTotals: true,
-                emptyRowsCount: CAPACITY_WITH_TOTALS
-            });
-        }
-
-        if (pages.length === 0) {
-            pages.push({
-                items: [],
-                showTotals: true,
-                emptyRowsCount: CAPACITY_WITH_TOTALS
-            });
-        }
-
-        return pages;
-    }
-
-    const pages = paginate(allItems);
+    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador) ---
+    const pages = paginatePrintItems(allItems, {
+        capacityWithTotals: 30,
+        capacityWithoutTotals: 41,
+        minItemsOnLastPage: 2,
+        getWeight: (item: any) =>
+            estimateRowWeight({
+                text: item?.art_des || "",
+                charsPerLine: 56,
+            }),
+    });
 
     onMount(() => {
         window.scrollTo(0, 0);

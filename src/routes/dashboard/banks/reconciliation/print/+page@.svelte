@@ -2,6 +2,7 @@
   import dayjs from "dayjs";
   import "dayjs/locale/es";
   import { onMount } from "svelte";
+  import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
 
   dayjs.locale("es");
 
@@ -63,96 +64,17 @@
   const diffBanco =
     data.saldoBanco !== null ? round2(Number(data.saldoBanco) - saldoFinalLibrosConc) : null;
 
-  // --- LÓGICA DE PAGINACIÓN DINÁMICA CALIBRADA (MISMO PATRÓN QUE PEDIDOS / ÓRDENES) ---
-  const CAPACITY_WITH_TOTALS = 24;
-  const CAPACITY_WITHOUT_TOTALS = 35;
-
-  function getItemWeight(item: any): number {
-    const desc = String(item?.descrip || "").trim();
-    if (desc.length > 90) return 2.1;
-    if (desc.length > 44) return 1.45;
-    return 1;
-  }
-
-  function paginate(items: any[]) {
-    const pages: any[] = [];
-    const remaining = [...items];
-
-    const totalWeight = remaining.reduce((acc, it) => acc + getItemWeight(it), 0);
-    if (totalWeight <= CAPACITY_WITH_TOTALS) {
-      return [
-        {
-          items: remaining,
-          showTotals: true,
-          emptyRowsCount: Math.max(0, Math.floor(CAPACITY_WITH_TOTALS - totalWeight)),
-        },
-      ];
-    }
-
-    while (remaining.length > 0) {
-      const remainingWeight = remaining.reduce((acc, it) => acc + getItemWeight(it), 0);
-
-      if (remainingWeight <= CAPACITY_WITH_TOTALS) {
-        pages.push({
-          items: remaining.splice(0, remaining.length),
-          showTotals: true,
-          emptyRowsCount: Math.max(0, Math.floor(CAPACITY_WITH_TOTALS - remainingWeight)),
-        });
-        break;
-      }
-
-      const pageItems: any[] = [];
-      let currentWeight = 0;
-
-      while (remaining.length > 0) {
-        const nextWeight = getItemWeight(remaining[0]);
-        if (pageItems.length > 0 && currentWeight + nextWeight > CAPACITY_WITHOUT_TOTALS) {
-          break;
-        }
-        const futureRemainingWeight = remaining
-          .slice(1)
-          .reduce((acc, it) => acc + getItemWeight(it), 0);
-        if (
-          futureRemainingWeight > 0 &&
-          futureRemainingWeight <= CAPACITY_WITH_TOTALS &&
-          currentWeight + nextWeight >= 14
-        ) {
-          pageItems.push(remaining.shift());
-          currentWeight += nextWeight;
-          break;
-        }
-
-        currentWeight += nextWeight;
-        pageItems.push(remaining.shift());
-      }
-
-      pages.push({
-        items: pageItems,
-        showTotals: false,
-        emptyRowsCount: Math.max(0, Math.floor(CAPACITY_WITHOUT_TOTALS - currentWeight)),
-      });
-    }
-
-    if (pages.length > 0 && !pages[pages.length - 1].showTotals) {
-      pages.push({
-        items: [],
-        showTotals: true,
-        emptyRowsCount: CAPACITY_WITH_TOTALS,
-      });
-    }
-
-    if (pages.length === 0) {
-      pages.push({
-        items: [],
-        showTotals: true,
-        emptyRowsCount: CAPACITY_WITH_TOTALS,
-      });
-    }
-
-    return pages;
-  }
-
-  const pages = paginate(orderedMovements);
+  // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador) ---
+  const pages = paginatePrintItems(orderedMovements, {
+    capacityWithTotals: 28,
+    capacityWithoutTotals: 39,
+    minItemsOnLastPage: 2,
+    getWeight: (item: any) =>
+      estimateRowWeight({
+        text: item?.descrip || "",
+        charsPerLine: 48,
+      }),
+  });
 
   onMount(() => {
     window.scrollTo(0, 0);

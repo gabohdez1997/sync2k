@@ -2,6 +2,7 @@
     import dayjs from "dayjs";
     import "dayjs/locale/es";
     import { onMount } from "svelte";
+    import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
     import type { PageData } from "./$types";
 
     dayjs.locale("es");
@@ -60,109 +61,17 @@
         });
     }
 
-    // --- PAGINACIÓN DINÁMICA CALIBRADA (mismo esquema que Reporte de Pedidos) ---
-    const CAPACITY_WITH_TOTALS = 24;
-    const CAPACITY_WITHOUT_TOTALS = 38;
-
-    function getItemWeight(item: any): number {
-        const desc = String(item?.art_des || "").trim();
-        if (desc.length > 95) return 2.2;
-        if (desc.length > 48) return 1.5;
-        return 1;
-    }
-
-    function paginate(items: any[]) {
-        let pages: Array<{
-            items: any[];
-            startIndex: number;
-            showTotals: boolean;
-            emptyRowsCount: number;
-        }> = [];
-        let remaining = [...items];
-        let offset = 0;
-
-        const totalWeight = remaining.reduce((acc, it) => acc + getItemWeight(it), 0);
-        if (totalWeight <= CAPACITY_WITH_TOTALS) {
-            return [
-                {
-                    items: remaining,
-                    startIndex: 0,
-                    showTotals: true,
-                    emptyRowsCount: Math.max(0, Math.floor(CAPACITY_WITH_TOTALS - totalWeight)),
-                },
-            ];
-        }
-
-        while (remaining.length > 0) {
-            const remainingWeight = remaining.reduce((acc, it) => acc + getItemWeight(it), 0);
-            if (remainingWeight <= CAPACITY_WITH_TOTALS) {
-                pages.push({
-                    items: remaining.splice(0, remaining.length),
-                    startIndex: offset,
-                    showTotals: true,
-                    emptyRowsCount: Math.max(0, Math.floor(CAPACITY_WITH_TOTALS - remainingWeight)),
-                });
-                break;
-            }
-
-            let pageItems: any[] = [];
-            let currentWeight = 0;
-            const pageStart = offset;
-
-            while (remaining.length > 0) {
-                const nextWeight = getItemWeight(remaining[0]);
-                if (pageItems.length > 0 && currentWeight + nextWeight > CAPACITY_WITHOUT_TOTALS) {
-                    break;
-                }
-                const futureRemainingWeight = remaining
-                    .slice(1)
-                    .reduce((acc, it) => acc + getItemWeight(it), 0);
-                if (
-                    futureRemainingWeight > 0 &&
-                    futureRemainingWeight <= CAPACITY_WITH_TOTALS &&
-                    currentWeight + nextWeight >= 14
-                ) {
-                    pageItems.push(remaining.shift());
-                    currentWeight += nextWeight;
-                    offset++;
-                    break;
-                }
-
-                currentWeight += nextWeight;
-                pageItems.push(remaining.shift());
-                offset++;
-            }
-
-            pages.push({
-                items: pageItems,
-                startIndex: pageStart,
-                showTotals: false,
-                emptyRowsCount: Math.max(0, Math.floor(CAPACITY_WITHOUT_TOTALS - currentWeight)),
-            });
-        }
-
-        if (pages.length > 0 && !pages[pages.length - 1].showTotals) {
-            pages.push({
-                items: [],
-                startIndex: offset,
-                showTotals: true,
-                emptyRowsCount: CAPACITY_WITH_TOTALS,
-            });
-        }
-
-        if (pages.length === 0) {
-            pages.push({
-                items: [],
-                startIndex: 0,
-                showTotals: true,
-                emptyRowsCount: CAPACITY_WITH_TOTALS,
-            });
-        }
-
-        return pages;
-    }
-
-    const pages = paginate(allItems);
+    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador) ---
+    const pages = paginatePrintItems(allItems, {
+        capacityWithTotals: 30,
+        capacityWithoutTotals: 40,
+        minItemsOnLastPage: 2,
+        getWeight: (item: any) =>
+            estimateRowWeight({
+                text: item?.art_des || "",
+                charsPerLine: 56,
+            }),
+    });
 
     onMount(() => {
         window.scrollTo(0, 0);

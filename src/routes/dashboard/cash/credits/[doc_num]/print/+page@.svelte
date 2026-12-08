@@ -2,6 +2,7 @@
     import dayjs from "dayjs";
     import "dayjs/locale/es";
     import { onMount } from "svelte";
+    import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
     import type { PageData } from "./$types";
 
     dayjs.locale("es");
@@ -85,42 +86,17 @@
         return "";
     })();
 
-    const LIMIT_WITH_TOTALS = 36;
-    const LIMIT_WITHOUT_TOTALS = 44;
-
-    function paginate(items: any[]) {
-        let pages = [];
-        let remaining = [...items];
-        
-        while (remaining.length > 0) {
-            if (remaining.length <= LIMIT_WITH_TOTALS) {
-                pages.push({ 
-                    items: remaining.splice(0, remaining.length), 
-                    showTotals: true,
-                    expectedRows: LIMIT_WITH_TOTALS
-                });
-            } else {
-                pages.push({ 
-                    items: remaining.splice(0, LIMIT_WITHOUT_TOTALS), 
-                    showTotals: false,
-                    expectedRows: LIMIT_WITHOUT_TOTALS
-                });
-            }
-        }
-        
-        if (pages.length > 0 && !pages[pages.length - 1].showTotals) {
-            if (pages[pages.length - 1].items.length > LIMIT_WITH_TOTALS) {
-                pages.push({ items: [], showTotals: true, expectedRows: LIMIT_WITH_TOTALS });
-            } else {
-                pages[pages.length - 1].showTotals = true;
-                pages[pages.length - 1].expectedRows = LIMIT_WITH_TOTALS;
-            }
-        }
-
-        return pages.length > 0 ? pages : [{ items: [], showTotals: true, expectedRows: LIMIT_WITH_TOTALS }];
-    }
-
-    const pages = paginate(allItems);
+    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador) ---
+    const pages = paginatePrintItems(allItems, {
+        capacityWithTotals: hasRetention ? 30 : 32,
+        capacityWithoutTotals: 42,
+        minItemsOnLastPage: 2,
+        getWeight: (item: any) =>
+            estimateRowWeight({
+                text: item?.art_des || "",
+                charsPerLine: 56,
+            }),
+    });
 
     onMount(() => {
         window.scrollTo(0, 0);
@@ -255,8 +231,8 @@
                                     </td>
                                 </tr>
                             {/each}
-                            {#if page.items.length < page.expectedRows}
-                                {#each Array(page.expectedRows - page.items.length) as _}
+                            {#if page.emptyRowsCount > 0}
+                                {#each Array(page.emptyRowsCount) as _}
                                     <tr class="empty-row"><td colspan="6">&nbsp;</td></tr>
                                 {/each}
                             {/if}

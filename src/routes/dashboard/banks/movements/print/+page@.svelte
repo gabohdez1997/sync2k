@@ -2,6 +2,7 @@
   import dayjs from "dayjs";
   import "dayjs/locale/es";
   import { onMount } from "svelte";
+  import { estimateRowWeight } from "$lib/utils/printPagination";
 
   dayjs.locale("es");
 
@@ -111,8 +112,10 @@
           voidedCount += 1;
         }
 
-        const descLen = String(m.descrip || "").trim().length;
-        const weight = descLen > 48 ? 1.45 : 1;
+        const weight = estimateRowWeight({
+          text: m.descrip || "",
+          charsPerLine: 48,
+        });
         reportRows.push({ kind: "movement", mov: m, weight });
       }
 
@@ -150,8 +153,8 @@
   const voidedCount = $derived(reportSummary.voidedCount);
 
   // Paginación multipágina calibrada para hoja Carta (Vertical)
-  const CAPACITY_WITH_TOTALS = 28;
-  const CAPACITY_WITHOUT_TOTALS = 37;
+  const CAPACITY_WITH_TOTALS = 31;
+  const CAPACITY_WITHOUT_TOTALS = 40;
 
   interface ReportPage {
     rows: ReportRow[];

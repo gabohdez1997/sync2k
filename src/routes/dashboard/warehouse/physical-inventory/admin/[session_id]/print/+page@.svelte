@@ -2,6 +2,7 @@
   import dayjs from "dayjs";
   import "dayjs/locale/es";
   import { onMount } from "svelte";
+  import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
   import type { PageData } from "./$types";
 
   dayjs.locale("es");
@@ -45,44 +46,17 @@
     }
   }
 
-  // Paginación Carta Horizontal (Landscape)
-  const ROWS_PER_PAGE = 26;
-  const ROWS_LAST_PAGE = 22;
-
-  function paginate(all: any[]) {
-    const pages: Array<{ items: any[]; startIndex: number; showTotals: boolean }> = [];
-    if (all.length === 0) {
-      return [{ items: [], startIndex: 0, showTotals: true }];
-    }
-
-    let offset = 0;
-    while (offset < all.length) {
-      const remaining = all.length - offset;
-      if (remaining <= ROWS_LAST_PAGE) {
-        pages.push({
-          items: all.slice(offset),
-          startIndex: offset,
-          showTotals: true,
-        });
-        break;
-      }
-      const chunk = all.slice(offset, offset + ROWS_PER_PAGE);
-      pages.push({
-        items: chunk,
-        startIndex: offset,
-        showTotals: false,
-      });
-      offset += chunk.length;
-    }
-
-    if (pages.length > 0 && !pages[pages.length - 1].showTotals) {
-      pages.push({ items: [], startIndex: offset, showTotals: true });
-    }
-
-    return pages;
-  }
-
-  const pages = paginate(rows);
+  // Paginación inteligente Carta Horizontal (Landscape)
+  const pages = paginatePrintItems(rows, {
+    capacityWithTotals: 24,
+    capacityWithoutTotals: 29,
+    minItemsOnLastPage: 2,
+    getWeight: (item: any) =>
+      estimateRowWeight([
+        { text: item?.art_des || "", charsPerLine: 52 },
+        { text: item?.ubicacion || item?.co_ubic || "", charsPerLine: 18 },
+      ]),
+  });
 
   onMount(() => {
     window.scrollTo(0, 0);

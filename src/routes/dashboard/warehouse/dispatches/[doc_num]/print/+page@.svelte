@@ -3,6 +3,7 @@
     import dayjs from "dayjs";
     import "dayjs/locale/es";
     import { onMount } from "svelte";
+    import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
     import type { PageData } from "./$types";
 
     dayjs.locale("es");
@@ -73,64 +74,17 @@
         0,
     );
 
-    // --- LÓGICA DE PAGINACIÓN DINÁMICA CALIBRADA ---
-    const CAPACITY_WITH_TOTALS = 22;
-    const CAPACITY_WITHOUT_TOTALS = 36;
-
-    function getItemWeight(item: any): number {
-        const desc = String(item?.art_des || item?.des_art || "").trim();
-        if (desc.length > 90) return 3;
-        if (desc.length > 45) return 2;
-        return 1;
-    }
-
-    function paginate(items: any[]) {
-        let pages: any[] = [];
-        let remaining = [...items];
-
-        while (remaining.length > 0) {
-            const remainingWeight = remaining.reduce(
-                (acc, it) => acc + getItemWeight(it),
-                0,
-            );
-            if (remainingWeight <= CAPACITY_WITH_TOTALS) {
-                pages.push({
-                    items: remaining.splice(0, remaining.length),
-                    showTotals: true,
-                });
-            } else if (remainingWeight <= CAPACITY_WITHOUT_TOTALS) {
-                pages.push({
-                    items: remaining.splice(0, remaining.length),
-                    showTotals: false,
-                });
-            } else {
-                let currentBatch: any[] = [];
-                let currentWeight = 0;
-                while (remaining.length > 0) {
-                    const nextWeight = getItemWeight(remaining[0]);
-                    if (currentWeight + nextWeight > CAPACITY_WITHOUT_TOTALS) {
-                        break;
-                    }
-                    currentWeight += nextWeight;
-                    currentBatch.push(remaining.shift());
-                }
-                pages.push({
-                    items: currentBatch,
-                    showTotals: false,
-                });
-            }
-        }
-
-        if (pages.length === 0) {
-            pages.push({ items: [], showTotals: true });
-        } else if (!pages[pages.length - 1].showTotals) {
-            pages.push({ items: [], showTotals: true });
-        }
-
-        return pages;
-    }
-
-    const pages = paginate(allItems);
+    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador) ---
+    const pages = paginatePrintItems(allItems, {
+        capacityWithTotals: 28,
+        capacityWithoutTotals: 39,
+        minItemsOnLastPage: 2,
+        getWeight: (item: any) =>
+            estimateRowWeight({
+                text: item?.art_des || item?.des_art || "",
+                charsPerLine: 52,
+            }),
+    });
 
     onMount(() => {
         window.scrollTo(0, 0);

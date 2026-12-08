@@ -2,6 +2,7 @@
     import dayjs from "dayjs";
     import "dayjs/locale/es";
     import { onMount } from "svelte";
+    import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
     import type { PageData } from "./$types";
 
     dayjs.locale("es");
@@ -53,47 +54,17 @@
         }
     });
 
-    // --- LÓGICA DE PAGINACIÓN ---
-    const LIMIT_WITH_TOTALS = 30;
-    const LIMIT_WITHOUT_TOTALS = 38;
-
-    function paginate(items: any[]) {
-        let pages = [];
-        let remaining = [...items];
-
-        while (remaining.length > 0) {
-            if (remaining.length <= LIMIT_WITH_TOTALS) {
-                pages.push({
-                    items: remaining.splice(0, remaining.length),
-                    showTotals: true,
-                    expectedRows: LIMIT_WITH_TOTALS,
-                });
-            } else {
-                pages.push({
-                    items: remaining.splice(0, LIMIT_WITHOUT_TOTALS),
-                    showTotals: false,
-                    expectedRows: LIMIT_WITHOUT_TOTALS,
-                });
-            }
-        }
-
-        if (pages.length > 0 && !pages[pages.length - 1].showTotals) {
-            if (pages[pages.length - 1].items.length > LIMIT_WITH_TOTALS) {
-                pages.push({
-                    items: [],
-                    showTotals: true,
-                    expectedRows: LIMIT_WITH_TOTALS,
-                });
-            } else {
-                pages[pages.length - 1].showTotals = true;
-                pages[pages.length - 1].expectedRows = LIMIT_WITH_TOTALS;
-            }
-        }
-
-        return pages;
-    }
-
-    const pages = paginate(documents);
+    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador) ---
+    const pages = paginatePrintItems(documents, {
+        capacityWithTotals: 31,
+        capacityWithoutTotals: 40,
+        minItemsOnLastPage: 2,
+        getWeight: (item: any) =>
+            estimateRowWeight([
+                { text: item?.observa || item?.descrip || "", charsPerLine: 46 },
+                { text: item?.nro_doc || "", charsPerLine: 18 },
+            ]),
+    });
 
     onMount(() => {
         window.scrollTo(0, 0);
@@ -357,8 +328,8 @@
                                     {/if}
                                 </tr>
                             {/each}
-                            {#if page.items.length < page.expectedRows}
-                                {#each Array(page.expectedRows - page.items.length) as _}
+                            {#if page.emptyRowsCount > 0}
+                                {#each Array(page.emptyRowsCount) as _}
                                     <tr class="empty-row"
                                         ><td colspan="8">&nbsp;</td></tr
                                     >
