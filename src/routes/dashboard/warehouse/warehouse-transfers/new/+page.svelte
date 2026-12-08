@@ -547,13 +547,13 @@
         await update();
       };
     }}
-    class="w-full max-w-6xl mx-auto px-4 space-y-8"
+    class="w-full space-y-8"
   >
     <!-- ========================================== -->
     <!-- PASO 1: CONFIGURACIÓN Y MOTIVO             -->
     <!-- ========================================== -->
     {#if activeTab === 0}
-      <div class="space-y-6 max-w-5xl mx-auto" transition:fade={{ duration: 150 }}>
+      <div class="space-y-6 w-full" transition:fade={{ duration: 150 }}>
         <div class="text-center space-y-2">
           <h2 class="text-3xl font-black text-text-base">Configuración del Traslado</h2>
           <p class="text-text-muted text-sm max-w-md mx-auto">
@@ -917,7 +917,7 @@
     <!-- PASO 3: CONFIRMACIÓN Y GUARDADO            -->
     <!-- ========================================== -->
     {#if activeTab === 2}
-      <div in:fade class="max-w-4xl mx-auto space-y-8 pb-32 px-4">
+      <div in:fade class="w-full lg:w-[80%] mx-auto space-y-8 pb-32">
         <div class="text-center">
           <h2 class="text-3xl font-black tracking-tight text-text-base uppercase italic">
             Confirmación de Traslado

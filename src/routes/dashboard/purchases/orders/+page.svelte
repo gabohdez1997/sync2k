@@ -2169,7 +2169,7 @@
       </div>
     {:else if activeTab === 2}
       <!-- SECCIÓN 3: CONFIRMACIÓN Y CIERRE (FULL WIDTH) -->
-      <div in:fade class="max-w-4xl mx-auto space-y-8 pb-32 px-4">
+      <div in:fade class="w-full lg:w-[80%] mx-auto space-y-8 pb-32">
         <div class="text-center">
           <h2 class="text-3xl font-black tracking-tight text-text-base uppercase italic">
             Cierre de Orden de Compra

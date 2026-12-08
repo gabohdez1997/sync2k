@@ -28,6 +28,7 @@
     Ban,
     Undo2,
     FileSpreadsheet,
+    Printer,
   } from "lucide-svelte";
   import { fade } from "svelte/transition";
   import { toast } from "svelte-sonner";
@@ -761,6 +762,16 @@
                     >
                       <Eye size={18} />
                     </button>
+
+                    <!-- Imprimir Reporte PDF -->
+                    <a
+                      href="/dashboard/warehouse/transfers/{item.id}/print"
+                      target="_blank"
+                      class="p-2 rounded-xl bg-surface-soft hover:bg-brand-500/10 text-text-muted hover:text-brand-500 border border-border-subtle transition-all cursor-pointer flex items-center justify-center"
+                      title="Imprimir Reporte PDF"
+                    >
+                      <Printer size={18} />
+                    </a>
 
                     <!-- Ingresar Inventario (Confirmar recepción) -->
                     {#if item.status === "TRANSITO" && activeTab !== "outgoing" && (selectedBranch === "all" || item.target_branch_id === selectedBranch)}

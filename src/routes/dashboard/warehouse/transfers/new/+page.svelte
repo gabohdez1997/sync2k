@@ -1045,7 +1045,7 @@
         await update();
       };
     }} 
-    class="w-full max-w-6xl mx-auto px-4 space-y-8"
+    class="w-full space-y-8"
   >
     <input type="hidden" name="source_branch_id" value={sourceBranchId} />
     <input type="hidden" name="target_branch_id" value={targetBranchId} />
@@ -1056,7 +1056,7 @@
     <!-- PASO 1: SELECCION DE SEDES Y MOTIVO        -->
     <!-- ========================================== -->
     {#if activeTab === 0}
-      <div class="space-y-6 max-w-5xl mx-auto" transition:fade={{ duration: 150 }}>
+      <div class="space-y-6 w-full" transition:fade={{ duration: 150 }}>
         
         <!-- SUBTITULOS FUERA DE LA CARD -->
         <div class="text-center space-y-2">
@@ -1525,7 +1525,7 @@
     <!-- PASO 3: CONFIRMACIÓN Y GUARDADO DE TRASLADO -->
     <!-- ========================================== -->
     {#if activeTab === 2}
-      <div in:fade class="max-w-4xl mx-auto space-y-8 pb-32 px-4">
+      <div in:fade class="w-full lg:w-[80%] mx-auto space-y-8 pb-32">
         <!-- Subtítulo -->
         <div class="text-center">
           <h2 class="text-3xl font-black tracking-tight text-text-base uppercase italic">

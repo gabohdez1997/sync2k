@@ -322,8 +322,6 @@
   <PageHeader
     title={isEditing ? "Editar Artículo" : "Nuevo Artículo"}
     icon={isEditing ? Edit2 : Plus}
-    backHref="/dashboard/purchases/articles"
-    backTitle="Volver a Artículos"
     badge={co_art || null}
   >
     {#snippet actions()}
@@ -341,16 +339,16 @@
     <ConnectionErrorCard error={loadError} />
   {:else}
   <!-- Step Bar -->
-  <div class="glass rounded-3xl border border-white/5 shadow-xl p-6">
+  <div class="w-full max-w-4xl mx-auto px-4 mt-2">
     <div class="flex items-center justify-center gap-0 relative max-w-2xl mx-auto">
-      <div class="absolute left-[16.67%] right-[16.67%] top-1/2 -translate-y-[calc(50%+12px)] h-[2px] bg-white/10 z-0"></div>
+      <div class="absolute left-[16.67%] right-[16.67%] top-1/2 -translate-y-[calc(50%+12px)] h-[2px] bg-border-subtle z-0"></div>
       <div class="absolute left-[16.67%] top-1/2 -translate-y-[calc(50%+12px)] h-[2px] bg-brand-500 transition-all duration-500 z-0" style="width: {activeTab === 0 ? '0%' : activeTab === 1 ? '33.33%' : '66.67%'}"></div>
       {#each steps as step, i}
-        <button onclick={() => activeTab = i} class="relative z-10 flex flex-col items-center gap-2 group flex-1">
-          <div class={`h-12 w-12 rounded-2xl flex items-center justify-center border-2 transition-all duration-300 ${activeTab >= i ? 'bg-brand-600 border-brand-500 shadow-lg shadow-brand-500/20' : 'bg-surface-base border-white/5'}`}>
+        <button type="button" onclick={() => activeTab = i} class="relative z-10 flex flex-col items-center gap-2 group flex-1 cursor-pointer">
+          <div class={`h-12 w-12 rounded-2xl flex items-center justify-center border-2 transition-all duration-300 ${activeTab >= i ? 'bg-brand-600 border-brand-500 shadow-lg shadow-brand-500/20' : 'bg-surface-raised border-border-subtle'}`}>
             <svelte:component this={step.icon} size={20} class={activeTab >= i ? 'text-white' : 'text-text-muted'} />
           </div>
-          <span class={`text-[10px] font-black uppercase tracking-widest ${activeTab === i ? 'text-brand-400' : 'text-text-muted'}`}>{step.label}</span>
+          <span class={`text-[10px] font-black uppercase tracking-widest ${activeTab === i ? 'text-brand-500' : 'text-text-muted'}`}>{step.label}</span>
         </button>
       {/each}
     </div>
