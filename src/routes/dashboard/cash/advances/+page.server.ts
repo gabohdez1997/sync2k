@@ -5,11 +5,11 @@ import { getActiveBranches } from '$lib/server/branches';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = protectLoad('cash_payments', async ({ url, locals, fetch }) => {
+export const load: PageServerLoad = protectLoad('cash_advances', async ({ url, locals, fetch }) => {
 	const profile = (locals as any).profile;
 	if (!profile) throw new Error('Perfil no cargado.');
 
-	const canCreate = hasPermission(profile, 'cash_payments', 'create');
+	const canCreate = hasPermission(profile, 'cash_advances', 'create');
 	if (!canCreate) {
 		throw redirect(303, '/dashboard/cash/advances/history');
 	}

@@ -209,7 +209,6 @@
           label: "Anticipos",
           href: "/dashboard/cash/advances",
           icon: Coins,
-          permissionId: "cash_payments",
         },
         {
           id: "cash_credits",

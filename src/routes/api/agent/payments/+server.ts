@@ -92,7 +92,7 @@ export const POST: RequestHandler = async ({ request, url, locals, fetch }) => {
 				const movCaja = resData.mov_caja || resData.data?.mov_caja || null;
 				await supabaseAdmin.from('audit_log').insert({
 					action: 'CREATE',
-					module: 'cash_payments',
+					module: body.is_advance ? 'cash_advances' : 'cash_payments',
 					record_id: advDocNum || docNum,
 					user_email: profile.email ?? 'system',
 					branch_id: branchId || branch.id,

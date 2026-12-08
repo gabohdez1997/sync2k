@@ -614,6 +614,7 @@ const DEFAULT_ADMIN_PERMISSIONS = {
   sales_price_checker: { read: true, create: false, update: false, delete: false, void: false, others: false },
   cash_billing: { read: true, create: true, update: false, delete: true, void: true, others: true },
   cash_payments: { read: true, create: true, update: true, delete: true, void: true, others: true, authorize: true },
+  cash_advances: { read: true, create: true, update: false, delete: true, void: true, others: true },
   cash_credits: { read: true, create: true, update: true, delete: true, void: true, others: true },
   cash_exchange: { read: true, create: true, update: true, delete: true, void: false, others: true },
   sec_articles: { read: true, create: true, update: true, delete: true, void: false, others: true },

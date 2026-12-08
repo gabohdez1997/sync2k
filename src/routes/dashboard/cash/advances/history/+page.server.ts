@@ -5,7 +5,7 @@ import { AgentClient } from '$lib/server/agent';
 import { fail } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = protectLoad('cash_payments', async ({ url, locals, fetch }) => {
+export const load: PageServerLoad = protectLoad('cash_advances', async ({ url, locals, fetch }) => {
 	const profile = (locals as any).profile;
 	if (!profile) throw new Error('Perfil no cargado.');
 
@@ -41,10 +41,10 @@ export const load: PageServerLoad = protectLoad('cash_payments', async ({ url, l
 	let pagination = { total: 0, page: 1, limit: 12, totalPages: 0 };
 	let errorMsg = '';
 
-	const canVoid = hasPermission(profile, 'cash_payments', 'void');
-	const canDelete = hasPermission(profile, 'cash_payments', 'delete');
-	const canSeeOthers = hasPermission(profile, 'cash_payments', 'others');
-	const canCreate = hasPermission(profile, 'cash_payments', 'create');
+	const canVoid = hasPermission(profile, 'cash_advances', 'void');
+	const canDelete = hasPermission(profile, 'cash_advances', 'delete');
+	const canSeeOthers = hasPermission(profile, 'cash_advances', 'others');
+	const canCreate = hasPermission(profile, 'cash_advances', 'create');
 
 	let co_us_in = url.searchParams.get('co_us_in') || '';
 
@@ -144,7 +144,7 @@ export const load: PageServerLoad = protectLoad('cash_payments', async ({ url, l
 });
 
 export const actions = {
-	voidAdvance: protectAction('cash_payments', async ({ request, locals, fetch }) => {
+	voidAdvance: protectAction('cash_advances', async ({ request, locals, fetch }) => {
 		const formData = await request.formData();
 		const cob_num = String(formData.get('cob_num') || '').trim();
 		const nro_ajnm = String(formData.get('nro_ajnm') || '').trim();
@@ -152,7 +152,7 @@ export const actions = {
 		const password = String(formData.get('password') || '');
 		const profile = (locals as any).profile;
 
-		if (!hasPermission(profile, 'cash_payments', 'void')) {
+		if (!hasPermission(profile, 'cash_advances', 'void')) {
 			return fail(403, { success: false, message: 'No tienes permiso para anular anticipos.' });
 		}
 
@@ -182,7 +182,7 @@ export const actions = {
 				try {
 					await supabaseAdmin.from('audit_log').insert({
 						action: 'VOID',
-						module: 'cash_payments',
+						module: 'cash_advances',
 						record_id: nro_ajnm || cob_num,
 						user_email: email,
 						branch_id: branch.id,
@@ -207,7 +207,7 @@ export const actions = {
 		}
 	}),
 
-	deleteAdvance: protectAction('cash_payments', async ({ request, locals, fetch }) => {
+	deleteAdvance: protectAction('cash_advances', async ({ request, locals, fetch }) => {
 		const formData = await request.formData();
 		const cob_num = String(formData.get('cob_num') || '').trim();
 		const nro_ajnm = String(formData.get('nro_ajnm') || '').trim();
@@ -215,7 +215,7 @@ export const actions = {
 		const password = String(formData.get('password') || '');
 		const profile = (locals as any).profile;
 
-		if (!hasPermission(profile, 'cash_payments', 'delete')) {
+		if (!hasPermission(profile, 'cash_advances', 'delete')) {
 			return fail(403, { success: false, message: 'No tienes permiso para eliminar anticipos.' });
 		}
 
@@ -236,7 +236,7 @@ export const actions = {
 
 		const agentClient = new AgentClient(branch, profile, fetch);
 
-		const canSeeOthers = hasPermission(profile, 'cash_payments', 'others');
+		const canSeeOthers = hasPermission(profile, 'cash_advances', 'others');
 		if (!canSeeOthers) {
 			try {
 				const getRes = await agentClient.request<any>(`/cobros/${encodeURIComponent(cob_num)}`);
@@ -264,7 +264,7 @@ export const actions = {
 			try {
 				await supabaseAdmin.from('audit_log').insert({
 					action: 'DELETE',
-					module: 'cash_payments',
+					module: 'cash_advances',
 					record_id: nro_ajnm || cob_num,
 					user_email: email,
 					branch_id: branch.id,

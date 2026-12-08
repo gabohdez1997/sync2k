@@ -83,6 +83,13 @@
           hasAuthorize: true,
         },
         {
+          id: "cash_advances",
+          label: "Anticipos",
+          hasOthers: true,
+          hasVoid: true,
+          excludeUpdate: true,
+        },
+        {
           id: "cash_credits",
           label: "Devoluciones",
           hasOthers: true,

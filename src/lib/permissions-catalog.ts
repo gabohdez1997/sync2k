@@ -47,6 +47,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     options: [
       { id: 'cash_billing', label: 'Factura de Venta', hasOthers: true, hasVoid: true, excludeUpdate: true },
       { id: 'cash_payments', label: 'Cobros', hasOthers: true, hasVoid: true, hasAuthorize: true },
+      { id: 'cash_advances', label: 'Anticipos', hasOthers: true, hasVoid: true, excludeUpdate: true },
       { id: 'cash_credits', label: 'Devoluciones', hasOthers: true, hasVoid: true },
       { id: 'cash_exchange', label: 'Tasa Cambiaria' },
     ],
