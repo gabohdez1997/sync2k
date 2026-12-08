@@ -2018,12 +2018,13 @@
         </div>
 
         {#if paymentToVoid}
+          {@const voidAmounts = getPaymentAmounts(paymentToVoid)}
           <div class="bg-surface-soft p-4 rounded-2xl border border-border-subtle text-left space-y-1 text-xs text-text-muted">
             <p><span class="font-bold text-text-base">Cliente:</span> {paymentToVoid.cli_des}</p>
             <p><span class="font-bold text-text-base">Fecha:</span> {new Date(paymentToVoid.fecha).toLocaleDateString('es-VE')}</p>
             <p>
-              <span class="font-bold text-text-base">Monto:</span> USD {Number(paymentToVoid.monto / (paymentToVoid.tasa > 0 ? paymentToVoid.tasa : 1)).toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-              (Bs. {Number(paymentToVoid.monto).toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})})
+              <span class="font-bold text-text-base">Monto:</span> USD {voidAmounts.usd.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+              (Bs. {voidAmounts.bs.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})})
             </p>
           </div>
         {/if}
@@ -2038,9 +2039,12 @@
               isVoiding = false;
               if (result.type === 'success') {
                 showVoidModal = false;
+                toast.success((result as any).data?.message || 'Cobro anulado exitosamente');
                 await update();
               } else if (result.type === 'failure') {
-                toast.error(result.data?.message || 'Error al anular el cobro');
+                toast.error((result.data as any)?.message || 'Error al anular el cobro');
+              } else if (result.type === 'error') {
+                toast.error((result.error as any)?.message || 'Error inesperado al anular el cobro');
               }
             };
           }}
@@ -2123,14 +2127,17 @@
           </p>
         </div>
 
-        <div class="bg-surface-soft/60 rounded-2xl p-4 text-xs text-left space-y-1.5 border border-border-subtle">
-          <p><span class="font-bold text-text-base">Cliente:</span> {paymentToDelete.cli_des}</p>
-          <p><span class="font-bold text-text-base">Fecha:</span> {new Date(paymentToDelete.fecha).toLocaleDateString('es-VE')}</p>
-          <p>
-            <span class="font-bold text-text-base">Monto:</span> USD {Number(paymentToDelete.monto / (paymentToDelete.tasa > 0 ? paymentToDelete.tasa : 1)).toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-            (Bs. {Number(paymentToDelete.monto).toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})})
-          </p>
-        </div>
+        {#if paymentToDelete}
+          {@const delAmounts = getPaymentAmounts(paymentToDelete)}
+          <div class="bg-surface-soft/60 rounded-2xl p-4 text-xs text-left space-y-1.5 border border-border-subtle">
+            <p><span class="font-bold text-text-base">Cliente:</span> {paymentToDelete.cli_des}</p>
+            <p><span class="font-bold text-text-base">Fecha:</span> {new Date(paymentToDelete.fecha).toLocaleDateString('es-VE')}</p>
+            <p>
+              <span class="font-bold text-text-base">Monto:</span> USD {delAmounts.usd.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+              (Bs. {delAmounts.bs.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})})
+            </p>
+          </div>
+        {/if}
 
         <form 
           method="POST" 
@@ -2145,7 +2152,9 @@
                 toast.success((result as any).data?.message || 'Cobro eliminado exitosamente');
                 await update();
               } else if (result.type === 'failure') {
-                toast.error(result.data?.message || 'Error al eliminar el cobro');
+                toast.error((result.data as any)?.message || 'Error al eliminar el cobro');
+              } else if (result.type === 'error') {
+                toast.error((result.error as any)?.message || 'Error inesperado al eliminar el cobro');
               }
             };
           }}

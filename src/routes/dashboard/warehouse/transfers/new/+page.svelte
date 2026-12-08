@@ -207,6 +207,7 @@
   // Inicializar estados para nuevos artículos (EXACTO A COTIZACIONES)
   $effect(() => {
     if (localArticles && localArticles.length > 0) {
+      const defSource = String(globalSourceWarehouse || '').trim();
       localArticles.forEach((art) => {
         const co = (art.co_art || art.codigo || '').trim();
         if (!co) return;
@@ -216,7 +217,10 @@
         }
         const validDispo = getFilteredDisponibilidad(art);
         if (selectedWarehouses[co] === undefined && validDispo?.length > 0) {
-          selectedWarehouses[co] = validDispo[0].co_alma;
+          const preferred = defSource
+            ? validDispo.find((a: any) => String(a.co_alma || '').trim() === defSource)
+            : null;
+          selectedWarehouses[co] = String((preferred || validDispo[0]).co_alma || '').trim();
         }
       });
     }
@@ -239,18 +243,28 @@
   // Almacenes de la Sede Origen
   let sourceWarehouses = $state<any[]>([]);
   let loadingSourceWarehouses = $state(false);
-  let globalSourceWarehouse = $state(data.editingTransfer?.items?.[0]?.co_alma_source || '');
+  let globalSourceWarehouse = $state(String(data.editingTransfer?.items?.[0]?.co_alma_source || '').trim());
+  let lastLoadedSourceBranch = '';
 
   $effect(() => {
-    if (sourceBranchId) {
+    const branchId = sourceBranchId;
+    if (branchId && lastLoadedSourceBranch && branchId !== lastLoadedSourceBranch) {
+      localArticles = [];
+      selectedWarehouses = {};
+    }
+    if (branchId) {
+      lastLoadedSourceBranch = branchId;
       loadingSourceWarehouses = true;
-      fetch(`/api/agent/warehouses?branch_id=${sourceBranchId}`)
+      fetch(`/api/agent/warehouses?branch_id=${branchId}`)
         .then((res) => res.json())
         .then((d) => {
           if (d.warehouses && Array.isArray(d.warehouses)) {
-            sourceWarehouses = d.warehouses;
+            sourceWarehouses = d.warehouses.map((w: any) => ({
+              ...w,
+              co_alma: String(w.co_alma || w.id || '').trim()
+            }));
             if (sourceWarehouses.length > 0) {
-              if (!globalSourceWarehouse || !sourceWarehouses.some(w => String(w.co_alma || w.id || '').trim() === String(globalSourceWarehouse).trim())) {
+              if (!globalSourceWarehouse || !sourceWarehouses.some(w => w.co_alma === String(globalSourceWarehouse).trim())) {
                 globalSourceWarehouse = sourceWarehouses[0].co_alma;
               }
             }
@@ -266,6 +280,7 @@
           loadingSourceWarehouses = false;
         });
     } else {
+      lastLoadedSourceBranch = '';
       sourceWarehouses = [];
       globalSourceWarehouse = '';
     }
@@ -279,12 +294,23 @@
   }
 
   function handleGlobalSourceWarehouseChange(newSourceAlma: string) {
-    globalSourceWarehouse = newSourceAlma;
+    const cleanAlma = String(newSourceAlma || '').trim();
+    globalSourceWarehouse = cleanAlma;
+    if (localArticles && localArticles.length > 0) {
+      localArticles.forEach((art) => {
+        const co = (art.co_art || art.codigo || '').trim();
+        if (!co) return;
+        const validDispo = getFilteredDisponibilidad(art);
+        if (validDispo.some((a: any) => String(a.co_alma || '').trim() === cleanAlma)) {
+          selectedWarehouses[co] = cleanAlma;
+        }
+      });
+    }
     selectedItems.forEach((it) => {
-      it.co_alma_source = newSourceAlma;
-      it.stock_origen = getItemStock(it, newSourceAlma);
+      it.co_alma_source = cleanAlma;
+      it.stock_origen = getItemStock(it, cleanAlma);
     });
-    toast.info(`Almacén origen actualizado a "${getSourceWarehouseName(newSourceAlma)}" para todos los renglones`);
+    toast.info(`Almacén origen actualizado a "${getSourceWarehouseName(cleanAlma)}" para todos los renglones`);
   }
 
   // Almacenes de la Sede Destino
@@ -352,7 +378,7 @@
       return;
     }
 
-    const almaCode = selectedWarehouses[code] || validDispo[0]?.co_alma || '01';
+    const almaCode = selectedWarehouses[code] || globalSourceWarehouse || validDispo[0]?.co_alma || '01';
     const curAlm = validDispo.find((a: any) => String(a.co_alma).trim() === String(almaCode).trim()) || validDispo[0];
     const currentStock = Number(curAlm?.stock ?? article.stock_global ?? article.stock ?? 0);
     const rawQtyToAdd = qtyPerArticle[code] || getStep(article);
@@ -1078,8 +1104,8 @@
                       },
                     ]
                   : sourceWarehouses.map((alm: any) => ({
-                      value: alm.co_alma,
-                      label: `${alm.des_alma || alm.des_sub || alm.nombre || alm.co_alma} (${alm.co_alma})`,
+                      value: String(alm.co_alma || alm.id || '').trim(),
+                      label: `${alm.des_alma || alm.des_sub || alm.nombre || alm.co_alma} (${String(alm.co_alma || '').trim()})`,
                     }))}
                 value={sourceWarehouses.length === 0 ? "01" : globalSourceWarehouse}
                 onchange={(val) => handleGlobalSourceWarehouseChange(val)}
@@ -1266,7 +1292,7 @@
             {#each displayArticles as article}
               {@const code = (article.co_art || article.codigo || '').trim()}
               {@const validDispo = getFilteredDisponibilidad(article)}
-              {@const curAlmId = selectedWarehouses[code]}
+              {@const curAlmId = selectedWarehouses[code] || globalSourceWarehouse}
               {@const curAlm = validDispo.find((a: any) => String(a.co_alma).trim() === String(curAlmId).trim()) || validDispo[0]}
               {@const isAdded = selectedItems.some(i => i.co_art === code)}
 
@@ -1326,7 +1352,10 @@
                             value: alm.co_alma,
                             label: alm.des_alma || alm.co_alma,
                           }))}
-                          bind:value={selectedWarehouses[code]}
+                          value={selectedWarehouses[code] ?? curAlm?.co_alma ?? ""}
+                          onchange={(val) => {
+                            selectedWarehouses[code] = val;
+                          }}
                           placeholder="Almacén..."
                           icon={Package}
                           compact={true}
@@ -1791,7 +1820,10 @@
                                 value: alm.co_alma,
                                 label: alm.des_alma || alm.des_sub || alm.nombre || alm.co_alma,
                               }))}
-                          bind:value={item.co_alma_target}
+                          value={item.co_alma_target ?? "01"}
+                          onchange={(val) => {
+                            item.co_alma_target = val;
+                          }}
                           icon={Package}
                           compact={true}
                           clearable={false}

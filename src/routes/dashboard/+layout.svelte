@@ -65,6 +65,7 @@
     AlertTriangle,
     Bell,
     ChevronsUpDown,
+    Coins,
   } from "lucide-svelte";
   import { slide, fade } from "svelte/transition";
   import { onMount } from "svelte";
@@ -202,6 +203,13 @@
           label: "Cobros",
           href: "/dashboard/cash/payments",
           icon: Wallet,
+        },
+        {
+          id: "cash_advances",
+          label: "Anticipos",
+          href: "/dashboard/cash/advances",
+          icon: Coins,
+          permissionId: "cash_payments",
         },
         {
           id: "cash_credits",
@@ -731,7 +739,8 @@
           (r.name?.toLowerCase().includes("admin") ||
             r.name?.toLowerCase().includes("administrador"))),
     );
-    const perms = profile?.permissions?.[item.id];
+    const permKey = item.permissionId || item.id;
+    const perms = profile?.permissions?.[permKey];
     if (isAdmin && (!perms || perms.read !== false)) return item.href;
     if (!perms) return null;
     if (perms.read) {
@@ -742,6 +751,7 @@
           "sales_orders",
           "cash_billing",
           "cash_payments",
+          "cash_advances",
           "inv_receipts",
           "inv_dispatches",
           "pur_orders",

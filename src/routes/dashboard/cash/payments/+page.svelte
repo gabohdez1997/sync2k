@@ -27,6 +27,7 @@
     ShoppingBag,
     Clock,
     KeyRound,
+    Coins,
   } from "lucide-svelte";
   import { toast } from "svelte-sonner";
   import ImportItemCard from "$lib/components/ui/ImportItemCard.svelte";
@@ -1487,9 +1488,10 @@
     loadExchangeRate(fechaCobro);
   });
 
-  // Cargar factura precargada si viene por URL
+  // Cargar factura o cliente precargado si viene por URL
   $effect(() => {
     const importInvoiceNum = $page.url.searchParams.get("import_invoice");
+    const preloadCoCli = $page.url.searchParams.get("co_cli");
     if (importInvoiceNum && selectedBranch) {
       // Evitar bucles de recarga infinitos eliminando el parámetro de la URL
       const queryParams = new URLSearchParams($page.url.searchParams);
@@ -1530,6 +1532,45 @@
         .catch((err) => {
           console.error(err);
           toast.error("Error al conectar para precargar la factura.");
+        });
+    } else if (preloadCoCli && selectedBranch) {
+      const queryParams = new URLSearchParams($page.url.searchParams);
+      queryParams.delete("co_cli");
+      goto(`?${queryParams.toString()}`, {
+        replaceState: true,
+        keepFocus: true,
+      });
+
+      fetch(
+        `/api/agent/customers?search=${encodeURIComponent(preloadCoCli)}&branch_id=${selectedBranch}`,
+      )
+        .then((res) => res.json())
+        .then((resJson) => {
+          const list = resJson.data || [];
+          const matchedClient =
+            list.find(
+              (c: any) => String(c.co_cli || "").trim() === preloadCoCli.trim(),
+            ) || list[0];
+          if (matchedClient) {
+            selectInvoice({
+              ...matchedClient,
+              co_cli: String(matchedClient.co_cli || preloadCoCli).trim(),
+              cli_des: matchedClient.cli_des || matchedClient.descripcion || "",
+              nro_doc: "",
+              co_tipo_doc: "",
+            });
+            toast.success(
+              `Documentos y anticipos del cliente ${String(matchedClient.cli_des || preloadCoCli).trim()} cargados.`,
+            );
+          } else {
+            toast.error(
+              `No se encontró el cliente ${preloadCoCli} en esta sucursal.`,
+            );
+          }
+        })
+        .catch((err) => {
+          console.error(err);
+          toast.error("Error al cargar los datos del cliente.");
         });
     }
   });
@@ -1793,9 +1834,12 @@
         );
 
         documentos.forEach((doc) => {
+          const targetNro = (inv.nro_doc || "").trim();
+          const targetTipo = (inv.co_tipo_doc || "").trim();
           const isTargetDoc =
-            doc.nro_doc.trim() === inv.nro_doc.trim() &&
-            doc.co_tipo_doc.trim() === inv.co_tipo_doc.trim();
+            Boolean(targetNro) &&
+            doc.nro_doc.trim() === targetNro &&
+            doc.co_tipo_doc.trim() === targetTipo;
           const docTasa = doc.tasa > 0 ? doc.tasa : 1;
           const totalNetoUsd = doc.total_neto / docTasa;
           const montoImpUsd = doc.monto_imp / docTasa;
@@ -3123,6 +3167,14 @@
         <ShoppingBag size={16} />
         Importar Factura
       </button>
+
+      <a
+        href="/dashboard/cash/advances?branch_id={selectedBranch}"
+        class="header-btn-secondary"
+      >
+        <Coins size={16} class="text-brand-400" />
+        Anticipos
+      </a>
 
       <a
         href="/dashboard/cash/payments/history?branch_id={selectedBranch}"

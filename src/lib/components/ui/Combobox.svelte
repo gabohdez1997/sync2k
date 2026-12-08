@@ -31,7 +31,7 @@
 
   let {
     options = [],
-    value = $bindable(""),
+    value = $bindable(),
     placeholder = "Seleccionar...",
     allLabel = "",
     icon: Icon = null,
@@ -212,7 +212,7 @@
 <svelte:window onclick={handleClickOutside} />
 
 <div bind:this={containerEl} class="relative {cleanedExtraClass}" {id}>
-  {#if name}<input type="hidden" {name} {value} />{/if}
+  {#if name}<input type="hidden" {name} value={value ?? ""} />{/if}
   <!-- Trigger button -->
   <button
     type="button"

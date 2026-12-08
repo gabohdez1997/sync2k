@@ -6,8 +6,10 @@ import { createServerClient } from '@supabase/ssr';
 import { env as publicEnv } from '$env/dynamic/public';
 import { env as privateEnv } from '$env/dynamic/private';
 import { getUserProfile } from '$lib/server/auth';
+import { supabaseAdmin } from '$lib/server/supabase';
 import {
   isLocalMode,
+  queryLocalDb,
   resolveTenantForHost,
   runWithTenantContext,
   type TenantContext,
@@ -55,7 +57,28 @@ export const handle: Handle = async ({ event, resolve }) => {
           getSession: async () => ({ data: { session: null }, error: null }),
           getUser: async () => ({ data: { user: null }, error: null }),
           signOut: async () => ({ error: null }),
+          signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
+            try {
+              const res = await queryLocalDb(
+                'SELECT id, email, password_hash, active FROM profiles WHERE LOWER(email) = LOWER($1) LIMIT 1',
+                [String(email || '').trim()]
+              );
+              const row = res.rows[0];
+              if (!row || !row.password_hash || row.active === false) {
+                return { data: { user: null }, error: { message: 'Contraseña incorrecta.' } };
+              }
+              const bcrypt = (await import('bcryptjs')).default;
+              const ok = await bcrypt.compare(String(password || ''), row.password_hash);
+              if (!ok) {
+                return { data: { user: null }, error: { message: 'Contraseña incorrecta.' } };
+              }
+              return { data: { user: { id: row.id, email: row.email } }, error: null };
+            } catch (e: any) {
+              return { data: { user: null }, error: { message: e?.message || 'Error al validar contraseña.' } };
+            }
+          },
         },
+        from: (table: string) => supabaseAdmin.from(table),
       } as any)
     : createServerClient(
         publicEnv.PUBLIC_SUPABASE_URL || '',

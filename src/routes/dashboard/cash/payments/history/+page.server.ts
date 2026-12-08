@@ -161,8 +161,23 @@ export const actions = {
 		const agentClient = new AgentClient(branch, profile, fetch);
 
 		try {
-			const res: any = await agentClient.request(`/cobros/${cob_num}/anular`, { method: 'POST' });
+			const res: any = await agentClient.request(`/cobros/${encodeURIComponent(cob_num)}/anular?sede=${encodeURIComponent(branch.id)}`, { method: 'POST' });
 			if (res && res.success) {
+				try {
+					await supabaseAdmin.from('audit_log').insert({
+						action: 'VOID',
+						module: 'cash_payments',
+						record_id: cob_num,
+						user_email: email,
+						branch_id: branch.id,
+						metadata: {
+							message: `Cobro ${cob_num} anulado exitosamente`,
+							cob_num: cob_num
+						}
+					});
+				} catch (auditError) {
+					console.error('Error al guardar log de auditoría de anulación de cobro:', auditError);
+				}
 				return { success: true, message: `Cobro ${cob_num} anulado exitosamente.` };
 			} else {
 				return fail(500, { success: false, message: res?.message || 'No se pudo anular el cobro en el Agente.' });
@@ -228,7 +243,7 @@ export const actions = {
 
 			// Auditoría
 			try {
-				await locals.supabase.from('audit_log').insert({
+				await supabaseAdmin.from('audit_log').insert({
 					action: 'DELETE',
 					module: 'cash_payments',
 					record_id: cob_num,

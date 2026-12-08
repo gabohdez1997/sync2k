@@ -39,7 +39,7 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 		if (fec_d) params.set('fec_d', fec_d);
 		if (fec_h) params.set('fec_h', fec_h);
 
-		const resData = await agentClient.request<any>(`/cobros?${params.toString()}`);
+		const resData: any = await agentClient.request<any>(`/cobros?${params.toString()}`);
 
 		const pagination = resData.data?.pagination || resData.pagination || {};
 		return json({
@@ -79,7 +79,7 @@ export const POST: RequestHandler = async ({ request, url, locals, fetch }) => {
 
 		const body = await request.json();
 
-		const resData = await agentClient.request<any>(`/cobros`, {
+		const resData: any = await agentClient.request<any>(`/cobros`, {
 			method: 'POST',
 			body: JSON.stringify(body)
 		});
@@ -87,15 +87,24 @@ export const POST: RequestHandler = async ({ request, url, locals, fetch }) => {
 		if (resData && (resData.success || resData.success !== false)) {
 			try {
 				const docNum = resData.data?.doc_num || resData.doc_num || resData.results?.[0]?.doc_num || '';
+				const advDocNum = resData.advance_doc?.nro_doc || resData.data?.advance_doc?.nro_doc || '';
+				const movBan = resData.mov_ban || resData.data?.mov_ban || null;
+				const movCaja = resData.mov_caja || resData.data?.mov_caja || null;
 				await supabaseAdmin.from('audit_log').insert({
 					action: 'CREATE',
 					module: 'cash_payments',
-					record_id: docNum,
+					record_id: advDocNum || docNum,
 					user_email: profile.email ?? 'system',
 					branch_id: branchId || branch.id,
 					metadata: {
-						message: `Cobro ${docNum} creado con éxito`,
+						message: body.is_advance
+							? `Anticipo AJNM ${advDocNum} (Cobro ${docNum}) registrado con éxito`
+							: `Cobro ${docNum} creado con éxito`,
 						doc_num: docNum,
+						is_advance: Boolean(body.is_advance),
+						advance_doc: resData.advance_doc || resData.data?.advance_doc || null,
+						mov_ban: movBan,
+						mov_caja: movCaja,
 						client_code: body.co_cli,
 						total_monto: body.monto
 					}
