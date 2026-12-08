@@ -656,7 +656,7 @@
 {#if showProcessModal}
     <div class="fixed inset-0 z-[60] flex items-center justify-center p-4">
         <div
-            class="absolute inset-0 bg-black/90 backdrop-blur-md"
+            class="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onclick={() => !isProcessing && (showProcessModal = false)}
             onkeydown={(e) =>
                 e.key === "Escape" && !isProcessing && (showProcessModal = false)}
@@ -665,18 +665,18 @@
         ></div>
 
         <div
-            class="glass w-full max-w-md rounded-[40px] border border-white/10 shadow-2xl relative z-10 overflow-hidden"
+            class="bg-surface-raised w-full max-w-md rounded-[40px] border border-border-subtle shadow-2xl relative z-10 overflow-hidden text-text-base"
             transition:slide
         >
             <div class="p-8 text-center space-y-6">
                 <div
-                    class="h-20 w-20 rounded-3xl bg-green-500/20 text-green-400 flex items-center justify-center mx-auto shadow-lg shadow-green-500/10"
+                    class="h-20 w-20 rounded-3xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/10"
                 >
                     <CheckSquare size={40} />
                 </div>
 
                 <div class="space-y-2">
-                    <h2 class="text-2xl font-black tracking-tight">Liberar Mercadería</h2>
+                    <h2 class="text-2xl font-black tracking-tight text-text-base">Liberar Mercadería</h2>
                     <p class="text-text-muted text-sm px-4">
                         ¿Estás seguro de que deseas liberar los artículos comprometidos restantes del pedido
                         <span class="text-text-base font-bold">{orderToProcess?.doc_num}</span>?
@@ -684,7 +684,7 @@
                     </p>
                     {#if orderToProcess}
                         {@const qStatus = getStatus(orderToProcess)}
-                        <div class="text-left p-4 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                        <div class="text-left p-4 rounded-2xl bg-surface-soft border border-border-subtle space-y-2">
                             <p class="text-xs text-text-muted"><span class="font-bold">Cliente:</span> {orderToProcess.cli_des || orderToProcess.co_cli}</p>
                             <p class="text-xs text-text-muted"><span class="font-bold">Fecha:</span> {dayjs(orderToProcess.fec_emis).format('DD/MM/YYYY HH:mm')}</p>
                             <p class="text-xs text-text-muted">
@@ -745,7 +745,7 @@
                                 bind:value={processPassword}
                                 required
                                 placeholder="Introduzca su contraseña"
-                                class="w-full h-14 bg-white/5 border border-white/10 rounded-2xl pl-12 pr-5 focus:border-green-500/50 outline-none transition-all"
+                                class="w-full h-14 bg-surface-base border border-border-bold rounded-2xl pl-12 pr-5 focus:border-emerald-500 outline-none transition-all text-text-base"
                             />
                         </div>
                     </div>
@@ -755,14 +755,14 @@
                             type="button"
                             onclick={() => (showProcessModal = false)}
                             disabled={isProcessing}
-                            class="flex-1 h-14 rounded-2xl font-bold bg-white/5 hover:bg-white/10 transition-all text-text-muted disabled:opacity-50"
+                            class="flex-1 h-14 rounded-2xl font-bold bg-surface-soft hover:bg-surface-strong transition-all text-text-muted hover:text-text-base border border-border-subtle cursor-pointer disabled:opacity-50"
                         >
                             Cancelar
                         </button>
                         <button
                             type="submit"
                             disabled={isProcessing || !processPassword}
-                            class="flex-1 h-14 rounded-2xl font-bold bg-green-600 hover:bg-green-500 text-white shadow-lg shadow-green-500/20 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                            class="flex-1 h-14 rounded-2xl font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-500/20 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                         >
                             {#if isProcessing}
                                 <Loader2 size={18} class="animate-spin" />
@@ -781,7 +781,7 @@
 {#if showVoidAllModal}
     <div class="fixed inset-0 z-[60] flex items-center justify-center p-4">
         <div
-            class="absolute inset-0 bg-black/90 backdrop-blur-md"
+            class="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onclick={() => !isVoidingAll && (showVoidAllModal = false)}
             onkeydown={(e) =>
                 e.key === "Escape" && !isVoidingAll && (showVoidAllModal = false)}
@@ -790,31 +790,31 @@
         ></div>
 
         <div
-            class="glass w-full max-w-md rounded-[40px] border border-amber-500/20 shadow-2xl shadow-amber-500/10 relative z-10 overflow-hidden"
+            class="bg-surface-raised w-full max-w-md rounded-[40px] border border-amber-500/25 shadow-2xl shadow-amber-500/10 relative z-10 overflow-hidden text-text-base"
             transition:slide
         >
             <div class="p-8 text-center space-y-6">
                 <div
-                    class="h-20 w-20 rounded-3xl bg-amber-500/20 text-amber-500 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/10"
+                    class="h-20 w-20 rounded-3xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/10"
                 >
                     <Ban size={40} />
                 </div>
 
                 <div class="space-y-2">
-                    <h2 class="text-2xl font-black tracking-tight text-amber-400">Anulación Masiva</h2>
+                    <h2 class="text-2xl font-black tracking-tight text-amber-600 dark:text-amber-400">Anulación Masiva</h2>
                     <p class="text-text-muted text-sm px-4">
-                        ¿Estás absolutamente seguro de que deseas <span class="text-amber-400 font-bold">anular TODOS</span> los documentos sin procesar en la sucursal actual?
+                        ¿Estás absolutamente seguro de que deseas <span class="text-amber-600 dark:text-amber-400 font-bold">anular TODOS</span> los documentos sin procesar en la sucursal actual?
                     </p>
-                    <div class="text-left p-4 rounded-2xl bg-amber-500/5 border border-amber-500/10 space-y-2 text-xs">
+                    <div class="text-left p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-2 text-xs">
                         <p class="text-text-muted leading-relaxed">
-                            <span class="font-bold text-amber-400/80">Ámbito de Seguridad:</span> 
+                            <span class="font-bold text-amber-700 dark:text-amber-400">Ámbito de Seguridad:</span> 
                             {#if data.canSeeOthers}
                                 Se anularán todos los documentos sin procesar de todos los vendedores en la sucursal activa.
                             {:else}
                                 Solo se anularán los documentos sin procesar creados bajo su código de vendedor ({data.filters?.co_ven || 'su usuario'}).
                             {/if}
                         </p>
-                        <p class="text-red-400 font-bold">
+                        <p class="text-red-600 dark:text-red-400 font-bold">
                             Esta acción es masiva y no se puede deshacer. Se requerirá autenticación con su contraseña.
                         </p>
                     </div>
@@ -860,7 +860,7 @@
                                 bind:value={voidAllPassword}
                                 required
                                 placeholder="Introduzca su contraseña"
-                                class="w-full h-14 bg-white/5 border border-white/10 rounded-2xl pl-12 pr-5 focus:border-amber-500/50 outline-none transition-all"
+                                class="w-full h-14 bg-surface-base border border-border-bold rounded-2xl pl-12 pr-5 focus:border-amber-500 outline-none transition-all text-text-base"
                             />
                         </div>
                     </div>
@@ -870,14 +870,14 @@
                             type="button"
                             onclick={() => (showVoidAllModal = false)}
                             disabled={isVoidingAll}
-                            class="flex-1 h-14 rounded-2xl font-bold bg-white/5 hover:bg-white/10 transition-all text-text-muted disabled:opacity-50"
+                            class="flex-1 h-14 rounded-2xl font-bold bg-surface-soft hover:bg-surface-strong transition-all text-text-muted hover:text-text-base border border-border-subtle cursor-pointer disabled:opacity-50"
                         >
                             Cancelar
                         </button>
                         <button
                             type="submit"
                             disabled={isVoidingAll || !voidAllPassword}
-                            class="flex-1 h-14 rounded-2xl font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-500/20 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                            class="flex-1 h-14 rounded-2xl font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-500/20 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                         >
                             {#if isVoidingAll}
                                 <Loader2 size={18} class="animate-spin" />
