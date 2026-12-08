@@ -222,7 +222,7 @@
                                     <td class="font-bold uppercase text-left">{item?.art_des || "---"}</td>
                                     <td class="font-mono">{item?.co_alma_source || "01"}→{item?.co_alma_target || "01"}</td>
                                     <td class="font-mono">{formatNumber(qty, 2)}</td>
-                                    <td class="font-black uppercase">{item?.co_uni || "UND"}</td>
+                                    <td class="font-black uppercase">{item?.des_uni || item?.co_uni || "UND"}</td>
                                     <td class="text-right font-mono">{formatNumber(cost, 2)}</td>
                                     <td class="text-right font-mono font-bold">{formatNumber(rowTotal, 2)}</td>
                                 </tr>
@@ -542,7 +542,7 @@
         width: 14%;
     }
     .col-desc {
-        width: 36%;
+        width: 34%;
     }
     .col-alm {
         width: 9%;
@@ -551,7 +551,7 @@
         width: 8%;
     }
     .col-uni {
-        width: 7%;
+        width: 9%;
     }
     .col-price {
         width: 11%;

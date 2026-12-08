@@ -26,6 +26,7 @@
     FileText,
     Loader2,
     X,
+    Printer,
   } from "lucide-svelte";
 
   let { data } = $props();
@@ -393,6 +394,15 @@
                     >
                       <Eye size={18} />
                     </button>
+
+                    <a
+                      href="/dashboard/warehouse/adjustments/{encodeURIComponent(item.ajue_num)}/print?branch_id={encodeURIComponent(selectedBranch)}"
+                      target="_blank"
+                      class="p-2 rounded-xl bg-surface-soft hover:bg-brand-500/10 text-text-muted hover:text-brand-500 border border-border-subtle transition-all cursor-pointer flex items-center justify-center"
+                      title="Imprimir Reporte PDF"
+                    >
+                      <Printer size={18} />
+                    </a>
 
                     {#if canEditRow(item)}
                       <a

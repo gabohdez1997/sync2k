@@ -1,4 +1,5 @@
 import { protectLoad } from '$lib/server/permissions';
+import { AgentClient } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { getSupabaseAdmin } from '$lib/server/supabase';
 import { error } from '@sveltejs/kit';
@@ -80,6 +81,50 @@ export const load: PageServerLoad = protectLoad('inv_transfers', async ({ params
 	transfer.accepted_by_name = acceptedByName;
 
 	const branch = transfer.source_branch || transfer.target_branch || {};
+
+	// Resolver descripciones de unidades de medida desde el agente (saUnidad)
+	const agentBranch = transfer.source_branch?.agent_url
+		? transfer.source_branch
+		: transfer.target_branch?.agent_url
+			? transfer.target_branch
+			: null;
+
+	if (agentBranch && Array.isArray(transfer.items) && transfer.items.length > 0) {
+		try {
+			const agentClient = new AgentClient(
+				{
+					slug: agentBranch.id,
+					agent_url: agentBranch.agent_url,
+					agent_api_key: agentBranch.agent_token
+				},
+				profile,
+				fetch
+			);
+			const uniRes: any = await agentClient.request('/catalogos/unidades');
+			const uniList = Array.isArray(uniRes?.data)
+				? uniRes.data
+				: Array.isArray(uniRes)
+					? uniRes
+					: [];
+			if (uniList.length > 0) {
+				const uniMap = new Map<string, string>();
+				for (const u of uniList) {
+					const code = String(u?.co_uni || '').trim().toUpperCase();
+					const desc = String(u?.des_uni || '').trim();
+					if (code && desc) uniMap.set(code, desc);
+				}
+				transfer.items = transfer.items.map((it: any) => {
+					const code = String(it?.co_uni || '').trim().toUpperCase();
+					return {
+						...it,
+						des_uni: uniMap.get(code) || it?.des_uni || it?.co_uni || 'UND'
+					};
+				});
+			}
+		} catch (uniErr) {
+			console.warn('[PRINT-BRANCH-TRANSFER] Warning loading unidades catalog:', uniErr);
+		}
+	}
 
 	return {
 		transfer,
