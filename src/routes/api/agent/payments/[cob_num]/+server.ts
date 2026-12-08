@@ -1,6 +1,8 @@
 // src/routes/api/agent/payments/[cob_num]/+server.ts
 import { json } from '@sveltejs/kit';
 import { AgentClient } from '$lib/server/agent';
+import { hasPermission } from '$lib/server/auth';
+import { supabaseAdmin } from '$lib/server/supabase';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, url, locals, fetch }) => {
@@ -59,6 +61,14 @@ export const PUT: RequestHandler = async ({ params, url, locals, request, fetch 
 		}
 
 		const payload = await request.json();
+		const targetModule = payload?.is_advance ? 'cash_advances' : 'cash_payments';
+
+		if (!hasPermission(profile, targetModule, 'update')) {
+			return json(
+				{ error: `No tienes permiso para editar ${payload?.is_advance ? 'anticipos' : 'cobros'}.` },
+				{ status: 403 }
+			);
+		}
 
 		const agentClient = new AgentClient({
 			slug: branch.id,
@@ -72,6 +82,29 @@ export const PUT: RequestHandler = async ({ params, url, locals, request, fetch 
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(payload)
 		});
+
+		if (resData?.success) {
+			try {
+				await supabaseAdmin.from('audit_log').insert({
+					action: 'UPDATE',
+					module: targetModule,
+					record_id: payload?.nro_ajnm || cob_num,
+					user_email: locals.session?.user?.email || profile.email || 'unknown',
+					branch_id: branch.id,
+					metadata: {
+						message: payload?.is_advance
+							? `Anticipo ${payload?.nro_ajnm || cob_num} (Cobro ${cob_num}) editado`
+							: `Cobro ${cob_num} editado`,
+						cob_num,
+						nro_ajnm: payload?.nro_ajnm || null,
+						co_cli: payload?.co_cli || null,
+						tasa: payload?.tasa || null
+					}
+				});
+			} catch (auditError) {
+				console.error('[API PUT PAYMENT] Error guardando auditoría:', auditError);
+			}
+		}
 
 		return json(resData);
 	} catch (e: any) {

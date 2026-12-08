@@ -87,7 +87,6 @@
           label: "Anticipos",
           hasOthers: true,
           hasVoid: true,
-          excludeUpdate: true,
         },
         {
           id: "cash_credits",

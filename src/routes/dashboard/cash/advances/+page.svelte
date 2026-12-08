@@ -464,10 +464,29 @@
         return;
       }
 
-      const cobNum = resJson.doc_num || resJson.data?.doc_num || "---";
-      const advDoc = resJson.advance_doc || resJson.data?.advance_doc || null;
-      const movBan = resJson.mov_ban || resJson.data?.mov_ban || null;
-      const movCaja = resJson.mov_caja || resJson.data?.mov_caja || null;
+      const firstResult = Array.isArray(resJson.results)
+        ? resJson.results[0]
+        : null;
+      const cobNum =
+        resJson.doc_num ||
+        resJson.data?.doc_num ||
+        firstResult?.doc_num ||
+        "---";
+      const advDoc =
+        resJson.advance_doc ||
+        resJson.data?.advance_doc ||
+        firstResult?.advance_doc ||
+        null;
+      const movBan =
+        resJson.mov_ban ||
+        resJson.data?.mov_ban ||
+        firstResult?.mov_ban ||
+        null;
+      const movCaja =
+        resJson.mov_caja ||
+        resJson.data?.mov_caja ||
+        firstResult?.mov_caja ||
+        null;
 
       generatedResult = {
         cobNum,

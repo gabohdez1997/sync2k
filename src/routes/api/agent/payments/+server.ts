@@ -86,10 +86,12 @@ export const POST: RequestHandler = async ({ request, url, locals, fetch }) => {
 
 		if (resData && (resData.success || resData.success !== false)) {
 			try {
-				const docNum = resData.data?.doc_num || resData.doc_num || resData.results?.[0]?.doc_num || '';
-				const advDocNum = resData.advance_doc?.nro_doc || resData.data?.advance_doc?.nro_doc || '';
-				const movBan = resData.mov_ban || resData.data?.mov_ban || null;
-				const movCaja = resData.mov_caja || resData.data?.mov_caja || null;
+				const firstRes = Array.isArray(resData.results) ? resData.results[0] : null;
+				const docNum = resData.data?.doc_num || resData.doc_num || firstRes?.doc_num || '';
+				const advDocObj = resData.advance_doc || resData.data?.advance_doc || firstRes?.advance_doc || null;
+				const advDocNum = advDocObj?.nro_doc || '';
+				const movBan = resData.mov_ban || resData.data?.mov_ban || firstRes?.mov_ban || null;
+				const movCaja = resData.mov_caja || resData.data?.mov_caja || firstRes?.mov_caja || null;
 				await supabaseAdmin.from('audit_log').insert({
 					action: 'CREATE',
 					module: body.is_advance ? 'cash_advances' : 'cash_payments',
@@ -102,7 +104,7 @@ export const POST: RequestHandler = async ({ request, url, locals, fetch }) => {
 							: `Cobro ${docNum} creado con éxito`,
 						doc_num: docNum,
 						is_advance: Boolean(body.is_advance),
-						advance_doc: resData.advance_doc || resData.data?.advance_doc || null,
+						advance_doc: advDocObj,
 						mov_ban: movBan,
 						mov_caja: movCaja,
 						client_code: body.co_cli,

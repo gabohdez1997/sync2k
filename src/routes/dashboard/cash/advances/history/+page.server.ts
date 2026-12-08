@@ -18,6 +18,7 @@ export const load: PageServerLoad = protectLoad('cash_advances', async ({ url, l
 			selectedBranchId: '',
 			pagination: { total: 0, page: 1, limit: 12, totalPages: 0 },
 			canVoid: false,
+			canEdit: false,
 			canDelete: false,
 			canSeeOthers: false,
 			canCreate: false,
@@ -42,6 +43,7 @@ export const load: PageServerLoad = protectLoad('cash_advances', async ({ url, l
 	let errorMsg = '';
 
 	const canVoid = hasPermission(profile, 'cash_advances', 'void');
+	const canEdit = hasPermission(profile, 'cash_advances', 'update');
 	const canDelete = hasPermission(profile, 'cash_advances', 'delete');
 	const canSeeOthers = hasPermission(profile, 'cash_advances', 'others');
 	const canCreate = hasPermission(profile, 'cash_advances', 'create');
@@ -58,6 +60,7 @@ export const load: PageServerLoad = protectLoad('cash_advances', async ({ url, l
 				selectedBranchId,
 				pagination: { total: 0, page: 1, limit: 12, totalPages: 0 },
 				canVoid,
+				canEdit,
 				canDelete,
 				canSeeOthers,
 				canCreate,
@@ -130,6 +133,7 @@ export const load: PageServerLoad = protectLoad('cash_advances', async ({ url, l
 		selectedBranchId,
 		pagination,
 		canVoid,
+		canEdit,
 		canDelete,
 		canSeeOthers,
 		canCreate,

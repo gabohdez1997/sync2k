@@ -8,7 +8,7 @@ UPDATE roles
 SET permissions = jsonb_set(
   COALESCE(permissions, '{}'::jsonb),
   '{cash_advances}',
-  '{"read": true, "create": true, "update": false, "delete": true, "void": true, "others": true}'::jsonb,
+  '{"read": true, "create": true, "update": true, "delete": true, "void": true, "others": true}'::jsonb,
   true
 )
 WHERE name ILIKE '%admin%' OR name ILIKE '%root%';
