@@ -5,7 +5,6 @@
   import {
     Tag,
     Plus,
-    Search,
     Pen,
     Save,
     X,
@@ -19,6 +18,8 @@
   import type { PageData, ActionData } from './$types';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import SearchBar from '$lib/components/ui/SearchBar.svelte';
+  import Combobox from '$lib/components/ui/Combobox.svelte';
 
   let { data, form }: { data: PageData, form: ActionData } = $props();
   const loadError = $derived((data as { error?: string | null }).error ?? null);
@@ -142,15 +143,11 @@
   </PageHeader>
 
   <!-- Search -->
-  <div class="relative max-w-xl">
-    <Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-    <input
-      type="text"
-      bind:value={searchQuery}
-      placeholder="Buscar por código o descripción..."
-      class="w-full bg-surface-raised border border-border-subtle rounded-2xl pl-12 pr-4 py-3 text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all placeholder:text-text-muted/40"
-    />
-  </div>
+  <SearchBar
+    bind:value={searchQuery}
+    placeholder="Buscar por código o descripción..."
+    className="max-w-xl"
+  />
 
   {#if loadError}
     <ConnectionErrorCard error={loadError} />
@@ -284,17 +281,17 @@
                   <label for="co_lin" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1 flex items-center gap-1.5">
                     <Layers size={12} /> Línea
                   </label>
-                  <select
+                  <Combobox
                     id="co_lin"
+                    options={lines.map((line: any) => ({
+                      value: line.co_lin?.trim() ?? '',
+                      label: `${line.co_lin?.trim()} — ${line.lin_des?.trim()}`
+                    }))}
                     bind:value={modalLine}
-                    required
-                    class="w-full h-12 bg-surface-base border border-border-subtle rounded-xl px-4 text-sm font-bold focus:outline-none focus:border-brand-500/50 transition-all appearance-none cursor-pointer"
-                  >
-                    <option value="" disabled>Selecciona línea</option>
-                    {#each lines as line}
-                      <option value={line.co_lin?.trim()}>{line.co_lin?.trim()} — {line.lin_des?.trim()}</option>
-                    {/each}
-                  </select>
+                    placeholder="Selecciona línea"
+                    clearable={false}
+                    class="w-full"
+                  />
                 </div>
 
                 <!-- Sub-Línea -->
@@ -302,18 +299,18 @@
                   <label for="co_subl" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1 flex items-center gap-1.5">
                     <GitBranch size={12} /> Sub-Línea
                   </label>
-                  <select
+                  <Combobox
                     id="co_subl"
+                    options={availableSublines.map((sub: any) => ({
+                      value: sub.co_subl?.trim() ?? '',
+                      label: `${sub.co_subl?.trim()} — ${sub.subl_des?.trim()}`
+                    }))}
                     bind:value={modalSubline}
-                    required
+                    placeholder="Selecciona sub-línea"
                     disabled={!modalLine || availableSublines.length === 0}
-                    class="w-full h-12 bg-surface-base border border-border-subtle rounded-xl px-4 text-sm font-bold focus:outline-none focus:border-brand-500/50 transition-all appearance-none cursor-pointer disabled:opacity-50"
-                  >
-                    <option value="" disabled>Selecciona sub-línea</option>
-                    {#each availableSublines as sub}
-                      <option value={sub.co_subl?.trim()}>{sub.co_subl?.trim()} — {sub.subl_des?.trim()}</option>
-                    {/each}
-                  </select>
+                    clearable={false}
+                    class="w-full"
+                  />
                 </div>
               </div>
 

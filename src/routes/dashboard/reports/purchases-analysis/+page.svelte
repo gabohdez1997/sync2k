@@ -23,7 +23,6 @@
         Box,
         BarChart,
         BarChart2,
-        Search,
         ShoppingCart,
         ShieldCheck,
         FileSpreadsheet,
@@ -34,6 +33,7 @@
     } from "lucide-svelte";
     import Combobox from "$lib/components/ui/Combobox.svelte";
     import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
+    import SearchBar from "$lib/components/ui/SearchBar.svelte";
     import { invalidate } from "$app/navigation";
     import { goto } from "$app/navigation";
     import { onMount } from "svelte";
@@ -1346,26 +1346,11 @@
             >
                 <!-- 1. Buscador + Escáner -->
                 <div class="flex items-center gap-2 w-full">
-                    <div class="relative flex-1 h-12">
-                        <input
-                            type="text"
-                            placeholder="Buscar por código o descripción..."
-                            bind:value={searchTerm}
-                            class="w-full h-full bg-surface-raised pl-10 pr-8 rounded-2xl border border-border-subtle focus:border-brand-500/30 outline-none text-text-base text-sm font-bold placeholder:font-normal placeholder:text-text-muted transition-all"
-                        />
-                        <Search
-                            size={18}
-                            class="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
-                        />
-                        {#if searchTerm}
-                            <button
-                                onclick={() => (searchTerm = "")}
-                                class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-base cursor-pointer"
-                            >
-                                <X size={14} />
-                            </button>
-                        {/if}
-                    </div>
+                    <SearchBar
+                        bind:value={searchTerm}
+                        placeholder="Buscar por código o descripción..."
+                        class="flex-1 min-w-0"
+                    />
                     <BarcodeScanner onScan={(code) => (searchTerm = code)} />
                 </div>
 

@@ -32,13 +32,13 @@
         PackagePlus,
         FileSpreadsheet,
         Award,
-        Search,
         BarChart2,
         DollarSign,
         Coins,
         CircleDollarSign,
     } from "lucide-svelte";
     import Combobox from "$lib/components/ui/Combobox.svelte";
+    import SearchBar from "$lib/components/ui/SearchBar.svelte";
     import { goto } from "$app/navigation";
     import { onMount, onDestroy } from "svelte";
 
@@ -1729,36 +1729,36 @@
                     </div>
 
                     <div
-                        class="flex items-center gap-1 bg-surface-raised border border-border-subtle rounded-2xl p-1 shrink-0 overflow-x-auto"
+                        class="filter-tabs flex-nowrap h-12 shrink-0 overflow-x-auto"
                     >
                         <button
                             type="button"
                             onclick={() => setQuickDate(7)}
-                            class="px-3 py-1.5 text-xs font-bold rounded-xl hover:bg-surface-soft text-text-muted hover:text-text-base transition-colors cursor-pointer"
+                            class="filter-tab filter-tab-inactive px-3 py-2"
                             >7d</button
                         >
                         <button
                             type="button"
                             onclick={() => setQuickDate(30)}
-                            class="px-3 py-1.5 text-xs font-bold rounded-xl hover:bg-surface-soft text-text-muted hover:text-text-base transition-colors cursor-pointer"
+                            class="filter-tab filter-tab-inactive px-3 py-2"
                             >30d</button
                         >
                         <button
                             type="button"
                             onclick={() => setQuickDate(90)}
-                            class="px-3 py-1.5 text-xs font-bold rounded-xl hover:bg-surface-soft text-text-muted hover:text-text-base transition-colors cursor-pointer"
+                            class="filter-tab filter-tab-inactive px-3 py-2"
                             >90d</button
                         >
                         <button
                             type="button"
                             onclick={() => setQuickDate(180)}
-                            class="px-3 py-1.5 text-xs font-bold rounded-xl hover:bg-surface-soft text-text-muted hover:text-text-base transition-colors cursor-pointer"
+                            class="filter-tab filter-tab-inactive px-3 py-2"
                             >6m</button
                         >
                         <button
                             type="button"
                             onclick={() => setQuickDate(365)}
-                            class="px-3 py-1.5 text-xs font-bold rounded-xl hover:bg-surface-soft text-text-muted hover:text-text-base transition-colors cursor-pointer"
+                            class="filter-tab filter-tab-inactive px-3 py-2"
                             >1a</button
                         >
                     </div>
@@ -2051,23 +2051,20 @@
                 <div class="space-y-6">
                     <!-- NAVEGACIÓN DE TABS / MÉTRICAS -->
                     <div
-                        class="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-2 pt-1"
+                        class="filter-tabs w-full"
                     >
                         {#each compTabs as tab}
                             <button
                                 type="button"
                                 onclick={() => (activeCompTab = tab.id)}
-                                class="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl font-bold text-xs transition-all shrink-0 cursor-pointer border {activeCompTab ===
-                                tab.id
-                                    ? `${tab.activeBg} ${tab.activeBorder} ${tab.activeText}`
-                                    : 'bg-surface-raised border-border-subtle text-text-muted hover:text-text-base hover:bg-surface-soft'}"
+                                class="filter-tab {activeCompTab === tab.id
+                                    ? 'filter-tab-active'
+                                    : 'filter-tab-inactive'}"
                             >
                                 <svelte:component
                                     this={tab.icon}
                                     size={16}
-                                    class={activeCompTab === tab.id
-                                        ? tab.iconColor
-                                        : "text-text-muted"}
+                                    class="shrink-0"
                                 />
                                 <span>{tab.label}</span>
                             </button>
@@ -2335,18 +2332,11 @@
                                                 </p>
                                             </div>
                                         </div>
-                                        <div class="relative w-full sm:w-64">
-                                            <Search
-                                                size={16}
-                                                class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                            />
-                                            <input
-                                                type="text"
-                                                bind:value={
-                                                    vendorFilterSearchDocs
-                                                }
+                                        <div class="w-full sm:w-64">
+                                            <SearchBar
+                                                bind:value={vendorFilterSearchDocs}
                                                 placeholder="Buscar vendedor..."
-                                                class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                                compact={true}
                                             />
                                         </div>
                                     </div>
@@ -2741,18 +2731,11 @@
                                                 </p>
                                             </div>
                                         </div>
-                                        <div class="relative w-full sm:w-64">
-                                            <Search
-                                                size={16}
-                                                class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                            />
-                                            <input
-                                                type="text"
-                                                bind:value={
-                                                    vendorFilterSearchDev
-                                                }
+                                        <div class="w-full sm:w-64">
+                                            <SearchBar
+                                                bind:value={vendorFilterSearchDev}
                                                 placeholder="Buscar vendedor..."
-                                                class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                                compact={true}
                                             />
                                         </div>
                                     </div>
@@ -3167,18 +3150,11 @@
                                                 </p>
                                             </div>
                                         </div>
-                                        <div class="relative w-full sm:w-64">
-                                            <Search
-                                                size={16}
-                                                class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                            />
-                                            <input
-                                                type="text"
-                                                bind:value={
-                                                    vendorFilterSearchPctDev
-                                                }
+                                        <div class="w-full sm:w-64">
+                                            <SearchBar
+                                                bind:value={vendorFilterSearchPctDev}
                                                 placeholder="Buscar vendedor..."
-                                                class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                                compact={true}
                                             />
                                         </div>
                                     </div>
@@ -3590,18 +3566,11 @@
                                                 </p>
                                             </div>
                                         </div>
-                                        <div class="relative w-full sm:w-64">
-                                            <Search
-                                                size={16}
-                                                class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                            />
-                                            <input
-                                                type="text"
-                                                bind:value={
-                                                    vendorFilterSearchPed
-                                                }
+                                        <div class="w-full sm:w-64">
+                                            <SearchBar
+                                                bind:value={vendorFilterSearchPed}
                                                 placeholder="Buscar vendedor..."
-                                                class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                                compact={true}
                                             />
                                         </div>
                                     </div>
@@ -3995,18 +3964,11 @@
                                                 </p>
                                             </div>
                                         </div>
-                                        <div class="relative w-full sm:w-64">
-                                            <Search
-                                                size={16}
-                                                class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                            />
-                                            <input
-                                                type="text"
-                                                bind:value={
-                                                    vendorFilterSearchCot
-                                                }
+                                        <div class="w-full sm:w-64">
+                                            <SearchBar
+                                                bind:value={vendorFilterSearchCot}
                                                 placeholder="Buscar vendedor..."
-                                                class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                                compact={true}
                                             />
                                         </div>
                                     </div>
@@ -4404,18 +4366,11 @@
                                                 </p>
                                             </div>
                                         </div>
-                                        <div class="relative w-full sm:w-64">
-                                            <Search
-                                                size={16}
-                                                class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                            />
-                                            <input
-                                                type="text"
-                                                bind:value={
-                                                    vendorFilterSearchFletes
-                                                }
+                                        <div class="w-full sm:w-64">
+                                            <SearchBar
+                                                bind:value={vendorFilterSearchFletes}
                                                 placeholder="Buscar vendedor..."
-                                                class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                                compact={true}
                                             />
                                         </div>
                                     </div>
@@ -4815,18 +4770,11 @@
                                                 </p>
                                             </div>
                                         </div>
-                                        <div class="relative w-full sm:w-64">
-                                            <Search
-                                                size={16}
-                                                class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                            />
-                                            <input
-                                                type="text"
-                                                bind:value={
-                                                    vendorFilterSearchCortes
-                                                }
+                                        <div class="w-full sm:w-64">
+                                            <SearchBar
+                                                bind:value={vendorFilterSearchCortes}
                                                 placeholder="Buscar vendedor..."
-                                                class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                                compact={true}
                                             />
                                         </div>
                                     </div>
@@ -5236,16 +5184,11 @@
                                             </p>
                                         </div>
                                     </div>
-                                    <div class="relative w-full sm:w-64">
-                                        <Search
-                                            size={16}
-                                            class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                        />
-                                        <input
-                                            type="text"
+                                    <div class="w-full sm:w-64">
+                                        <SearchBar
                                             bind:value={vendorFilterSearch}
                                             placeholder="Buscar vendedor..."
-                                            class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                            compact={true}
                                         />
                                     </div>
                                 </div>
@@ -5657,18 +5600,11 @@
                                             </p>
                                         </div>
                                     </div>
-                                    <div class="relative w-full sm:w-64">
-                                        <Search
-                                            size={16}
-                                            class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                        />
-                                        <input
-                                            type="text"
-                                            bind:value={
-                                                vendorFilterSearchPedArt
-                                            }
+                                    <div class="w-full sm:w-64">
+                                        <SearchBar
+                                            bind:value={vendorFilterSearchPedArt}
                                             placeholder="Buscar vendedor..."
-                                            class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                            compact={true}
                                         />
                                     </div>
                                 </div>
@@ -6080,18 +6016,11 @@
                                             </p>
                                         </div>
                                     </div>
-                                    <div class="relative w-full sm:w-64">
-                                        <Search
-                                            size={16}
-                                            class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                        />
-                                        <input
-                                            type="text"
-                                            bind:value={
-                                                vendorFilterSearchCotArt
-                                            }
+                                    <div class="w-full sm:w-64">
+                                        <SearchBar
+                                            bind:value={vendorFilterSearchCotArt}
                                             placeholder="Buscar vendedor..."
-                                            class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                            compact={true}
                                         />
                                     </div>
                                 </div>
@@ -6256,34 +6185,20 @@
                                     class="flex flex-wrap items-center gap-2 self-end sm:self-auto shrink-0"
                                 >
                                     <!-- Selector de Sucursal -->
-                                    <div
-                                        class="flex items-center gap-1.5 bg-surface-base border border-border-subtle rounded-xl px-2.5 py-1 text-xs"
-                                    >
-                                        <Building
-                                            size={14}
-                                            class="text-text-muted shrink-0"
-                                        />
-                                        <select
-                                            value={selectedCoSucu}
-                                            onchange={(e) => {
-                                                const val = (
-                                                    e.target as HTMLSelectElement
-                                                ).value;
-                                                handleSucursalChange(val);
-                                            }}
-                                            class="bg-transparent border-0 text-text-base text-xs font-bold focus:outline-none cursor-pointer pr-1"
-                                        >
-                                            <option value=""
-                                                >Todas las sucursales</option
-                                            >
-                                            {#each data.sucursales || [] as sucu}
-                                                <option value={sucu.co_sucu}>
-                                                    {sucu.sucur_des ||
-                                                        sucu.co_sucu} ({sucu.co_sucu})
-                                                </option>
-                                            {/each}
-                                        </select>
-                                    </div>
+                                    <Combobox
+                                        options={(data.sucursales || []).map((sucu: any) => ({
+                                            value: sucu.co_sucu,
+                                            label: `${sucu.sucur_des || sucu.co_sucu} (${sucu.co_sucu})`,
+                                        }))}
+                                        value={selectedCoSucu}
+                                        onchange={(val) => handleSucursalChange(val)}
+                                        placeholder="Todas las sucursales"
+                                        allLabel="Todas las sucursales"
+                                        icon={Building}
+                                        compact={true}
+                                        buttonClass="h-9 rounded-xl text-xs"
+                                        class="min-w-[200px]"
+                                    />
 
                                     <span
                                         class="text-xs font-black px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono"
@@ -6511,18 +6426,11 @@
                                             </p>
                                         </div>
                                     </div>
-                                    <div class="relative w-full sm:w-64">
-                                        <Search
-                                            size={16}
-                                            class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                        />
-                                        <input
-                                            type="text"
-                                            bind:value={
-                                                vendorFilterSearchCobrosUsd
-                                            }
+                                    <div class="w-full sm:w-64">
+                                        <SearchBar
+                                            bind:value={vendorFilterSearchCobrosUsd}
                                             placeholder="Buscar vendedor..."
-                                            class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                            compact={true}
                                         />
                                     </div>
                                 </div>
@@ -6695,34 +6603,20 @@
                                     class="flex flex-wrap items-center gap-2 self-end sm:self-auto shrink-0"
                                 >
                                     <!-- Selector de Sucursal -->
-                                    <div
-                                        class="flex items-center gap-1.5 bg-surface-base border border-border-subtle rounded-xl px-2.5 py-1 text-xs"
-                                    >
-                                        <Building
-                                            size={14}
-                                            class="text-text-muted shrink-0"
-                                        />
-                                        <select
-                                            value={selectedCoSucu}
-                                            onchange={(e) => {
-                                                const val = (
-                                                    e.target as HTMLSelectElement
-                                                ).value;
-                                                handleSucursalChange(val);
-                                            }}
-                                            class="bg-transparent border-0 text-text-base text-xs font-bold focus:outline-none cursor-pointer pr-1"
-                                        >
-                                            <option value=""
-                                                >Todas las sucursales</option
-                                            >
-                                            {#each data.sucursales || [] as sucu}
-                                                <option value={sucu.co_sucu}>
-                                                    {sucu.sucur_des ||
-                                                        sucu.co_sucu} ({sucu.co_sucu})
-                                                </option>
-                                            {/each}
-                                        </select>
-                                    </div>
+                                    <Combobox
+                                        options={(data.sucursales || []).map((sucu: any) => ({
+                                            value: sucu.co_sucu,
+                                            label: `${sucu.sucur_des || sucu.co_sucu} (${sucu.co_sucu})`,
+                                        }))}
+                                        value={selectedCoSucu}
+                                        onchange={(val) => handleSucursalChange(val)}
+                                        placeholder="Todas las sucursales"
+                                        allLabel="Todas las sucursales"
+                                        icon={Building}
+                                        compact={true}
+                                        buttonClass="h-9 rounded-xl text-xs"
+                                        class="min-w-[200px]"
+                                    />
 
                                     <span
                                         class="text-xs font-black px-3 py-1.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-mono"
@@ -6961,18 +6855,11 @@
                                             </p>
                                         </div>
                                     </div>
-                                    <div class="relative w-full sm:w-64">
-                                        <Search
-                                            size={16}
-                                            class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                        />
-                                        <input
-                                            type="text"
-                                            bind:value={
-                                                vendorFilterSearchCobrosBs
-                                            }
+                                    <div class="w-full sm:w-64">
+                                        <SearchBar
+                                            bind:value={vendorFilterSearchCobrosBs}
                                             placeholder="Buscar vendedor..."
-                                            class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                            compact={true}
                                         />
                                     </div>
                                 </div>
@@ -7155,34 +7042,20 @@
                                     class="flex flex-wrap items-center gap-2 self-end sm:self-auto shrink-0"
                                 >
                                     <!-- Selector de Sucursal -->
-                                    <div
-                                        class="flex items-center gap-1.5 bg-surface-base border border-border-subtle rounded-xl px-2.5 py-1 text-xs"
-                                    >
-                                        <Building
-                                            size={14}
-                                            class="text-text-muted shrink-0"
-                                        />
-                                        <select
-                                            value={selectedCoSucu}
-                                            onchange={(e) => {
-                                                const val = (
-                                                    e.target as HTMLSelectElement
-                                                ).value;
-                                                handleSucursalChange(val);
-                                            }}
-                                            class="bg-transparent border-0 text-text-base text-xs font-bold focus:outline-none cursor-pointer pr-1"
-                                        >
-                                            <option value=""
-                                                >Todas las sucursales</option
-                                            >
-                                            {#each data.sucursales || [] as sucu}
-                                                <option value={sucu.co_sucu}>
-                                                    {sucu.sucur_des ||
-                                                        sucu.co_sucu} ({sucu.co_sucu})
-                                                </option>
-                                            {/each}
-                                        </select>
-                                    </div>
+                                    <Combobox
+                                        options={(data.sucursales || []).map((sucu: any) => ({
+                                            value: sucu.co_sucu,
+                                            label: `${sucu.sucur_des || sucu.co_sucu} (${sucu.co_sucu})`,
+                                        }))}
+                                        value={selectedCoSucu}
+                                        onchange={(val) => handleSucursalChange(val)}
+                                        placeholder="Todas las sucursales"
+                                        allLabel="Todas las sucursales"
+                                        icon={Building}
+                                        compact={true}
+                                        buttonClass="h-9 rounded-xl text-xs"
+                                        class="min-w-[200px]"
+                                    />
 
                                     <span
                                         class="text-xs font-black px-3 py-1.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-mono"
@@ -7407,18 +7280,11 @@
                                             </p>
                                         </div>
                                     </div>
-                                    <div class="relative w-full sm:w-64">
-                                        <Search
-                                            size={16}
-                                            class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                                        />
-                                        <input
-                                            type="text"
-                                            bind:value={
-                                                vendorFilterSearchFacturadoUsd
-                                            }
+                                    <div class="w-full sm:w-64">
+                                        <SearchBar
+                                            bind:value={vendorFilterSearchFacturadoUsd}
                                             placeholder="Buscar vendedor..."
-                                            class="w-full bg-surface-base border border-border-subtle rounded-xl pl-9 pr-3 py-2 text-xs text-text-base focus:outline-none focus:border-brand-500"
+                                            compact={true}
                                         />
                                     </div>
                                 </div>

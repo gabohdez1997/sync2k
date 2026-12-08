@@ -7,7 +7,6 @@
     ArrowRightLeft,
     Plus,
     RefreshCw,
-    Search,
     Store,
     CheckCircle,
     XCircle,
@@ -35,6 +34,7 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import { notifyError } from "$lib/utils/errorHandler";
 
   let { data } = $props();
@@ -637,35 +637,30 @@
     class="glass p-6 rounded-3xl border border-white/5 shadow-2xl flex flex-col md:flex-row gap-4 items-center justify-between relative z-20"
   >
     <!-- Tabs Navegación -->
-    <div
-      class="flex items-center bg-surface-soft/60 border border-border-subtle p-1.5 rounded-2xl w-full md:w-auto"
-    >
+    <div class="filter-tabs w-full md:w-auto">
       <button
         onclick={() => (activeTab = "incoming")}
-        class="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {activeTab ===
-        'incoming'
-          ? 'bg-brand-500 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+        class="filter-tab {activeTab === 'incoming'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <Truck size={16} />
         Entrantes (Por Recibir)
       </button>
       <button
         onclick={() => (activeTab = "outgoing")}
-        class="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {activeTab ===
-        'outgoing'
-          ? 'bg-brand-500 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+        class="filter-tab {activeTab === 'outgoing'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <ArrowRightLeft size={16} />
         Salientes
       </button>
       <button
         onclick={() => (activeTab = "all")}
-        class="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {activeTab ===
-        'all'
-          ? 'bg-brand-500 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+        class="filter-tab {activeTab === 'all'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <FileText size={16} />
         Todos
@@ -691,16 +686,10 @@
         </div>
       {/if}
 
-      <div class="relative w-full sm:w-64">
-        <input
-          type="text"
+      <div class="w-full sm:w-64">
+        <SearchBar
           bind:value={searchInput}
           placeholder="Buscar por Nro. o Sede..."
-          class="w-full h-12 bg-surface-soft/60 border border-border-subtle rounded-2xl pl-10 pr-4 text-xs font-bold text-text-base placeholder:text-text-muted/40 focus:outline-none focus:ring-2 focus:ring-brand-500/50"
-        />
-        <Search
-          size={16}
-          class="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted opacity-50"
         />
       </div>
     </div>

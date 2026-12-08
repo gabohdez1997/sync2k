@@ -30,6 +30,7 @@
   } from "lucide-svelte";
   import { enhance } from "$app/forms";
   import Combobox from "$lib/components/ui/Combobox.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
@@ -335,30 +336,13 @@
       />
 
       <div class="w-full flex items-center gap-2">
-        <form
-          class="relative group h-14 flex-1"
-          onsubmit={(e) => {
-            e.preventDefault();
-            handleSearch();
-          }}
-        >
-          <input
-            type="text"
-            bind:value={searchTerm}
-            placeholder="Buscar código o descripción..."
-            class="w-full h-full bg-surface-base pl-6 pr-14 rounded-2xl border border-white/5 focus:border-brand-500/30 outline-none transition-all font-bold text-sm placeholder:font-normal placeholder:text-text-secondary/30"
-          />
-          <button
-            type="submit"
-            class="absolute right-1 top-1 bottom-1 w-12 flex items-center justify-center bg-surface-soft hover:bg-surface-strong text-brand-400 rounded-xl transition-all border border-border-subtle active:scale-95"
-          >
-            {#if isSearching}
-              <span class="animate-pulse">...</span>
-            {:else}
-              <Search size={18} />
-            {/if}
-          </button>
-        </form>
+        <SearchBar
+          bind:value={searchTerm}
+          {isSearching}
+          onsubmit={handleSearch}
+          placeholder="Buscar código o descripción..."
+          className="flex-1"
+        />
         <BarcodeScanner
           onScan={(code) => {
             searchTerm = code;
@@ -397,83 +381,68 @@
     <!-- SELECTORES DE ESTADO (FILA 2) -->
     <div class="flex flex-wrap items-center gap-4 border-t border-white/5 pt-6">
       <!-- Stock -->
-      <div
-        class="flex items-center bg-white/5 border border-white/5 p-1 rounded-xl h-11"
-      >
+      <div class="filter-tabs">
         <button
           onclick={() => updateFilter("in_stock", "true")}
-          class="px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all {stockFilter ===
-          'true'
-            ? 'bg-brand-500 text-white shadow-lg'
-            : 'text-text-muted hover:text-white'}">Con Stock</button
+          class="filter-tab {stockFilter === 'true'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}">Con Stock</button
         >
         <button
           onclick={() => updateFilter("in_stock", "false")}
-          class="px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all {stockFilter ===
-          'false'
-            ? 'bg-brand-500 text-white shadow-lg'
-            : 'text-text-muted hover:text-white'}">Sin Stock</button
+          class="filter-tab {stockFilter === 'false'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}">Sin Stock</button
         >
         <button
           onclick={() => updateFilter("in_stock", "all")}
-          class="px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all {stockFilter ===
-          'all'
-            ? 'bg-brand-500 text-white shadow-lg'
-            : 'text-text-muted hover:text-white'}">Todos</button
+          class="filter-tab {stockFilter === 'all'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}">Todos</button
         >
       </div>
 
       <!-- Por Llegar -->
-      <div
-        class="flex items-center bg-white/5 border border-white/5 p-1 rounded-xl h-11"
-      >
+      <div class="filter-tabs">
         <button
           onclick={() => updateFilter("solo_pendientes", "true")}
-          class="px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all {pendingFilter ===
-          'true'
-            ? 'bg-brand-500 text-white shadow-lg'
-            : 'text-text-muted hover:text-white'}">Por Llegar</button
+          class="filter-tab {pendingFilter === 'true'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}">Por Llegar</button
         >
         <button
           onclick={() => updateFilter("solo_pendientes", "all")}
-          class="px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all {pendingFilter ===
-          'all'
-            ? 'bg-brand-500 text-white shadow-lg'
-            : 'text-text-muted hover:text-white'}">Todos</button
+          class="filter-tab {pendingFilter === 'all'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}">Todos</button
         >
       </div>
 
       <!-- Tipo Costo -->
-      <div
-        class="flex items-center bg-white/5 border border-white/5 p-1 rounded-xl h-11"
-      >
+      <div class="filter-tabs">
         <button
           onclick={() => updateFilter("cost_type", "real")}
-          class="px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all {costFilter ===
-          'real'
-            ? 'bg-brand-500 text-white shadow-lg'
-            : 'text-text-muted hover:text-white'}">Costo Real</button
+          class="filter-tab {costFilter === 'real'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}">Costo Real</button
         >
         <button
           onclick={() => updateFilter("cost_type", "calculated")}
-          class="px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all {costFilter ===
-          'calculated'
-            ? 'bg-brand-500 text-white shadow-lg'
-            : 'text-text-muted hover:text-white'}">Calculado</button
+          class="filter-tab {costFilter === 'calculated'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}">Calculado</button
         >
         <button
           onclick={() => updateFilter("cost_type", "none")}
-          class="px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all {costFilter ===
-          'none'
-            ? 'bg-brand-500 text-white shadow-lg'
-            : 'text-text-muted hover:text-white'}">Sin Costo</button
+          class="filter-tab {costFilter === 'none'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}">Sin Costo</button
         >
         <button
           onclick={() => updateFilter("cost_type", "all")}
-          class="px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all {costFilter ===
-          'all'
-            ? 'bg-brand-500 text-white shadow-lg'
-            : 'text-text-muted hover:text-white'}">Todos</button
+          class="filter-tab {costFilter === 'all'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}">Todos</button
         >
       </div>
     </div>

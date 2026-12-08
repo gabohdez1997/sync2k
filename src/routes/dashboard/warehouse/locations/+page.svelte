@@ -5,7 +5,6 @@
   import { fade } from "svelte/transition";
   import {
     Package,
-    Search,
     Store,
     Box,
     AlertCircle,
@@ -27,6 +26,7 @@
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData; form?: any } = $props();
@@ -556,14 +556,18 @@
 <div class="flex flex-col gap-8" in:fade>
   <PageHeader title="Ubicaciones y Etiquetas" icon={MapPin}>
     {#snippet actions()}
-      <select
+      <Combobox
+        options={[
+          { value: "standard", label: "Etiquetas Estándar" },
+          { value: "small", label: "Etiquetas Pequeñas (6x3)" },
+        ]}
         bind:value={selectedPrintFormat}
-        aria-label="Formato de etiquetas"
-        class="header-select"
-      >
-        <option value="standard">Etiquetas Estándar</option>
-        <option value="small">Etiquetas Pequeñas (6x3)</option>
-      </select>
+        icon={Printer}
+        compact={true}
+        clearable={false}
+        searchable={false}
+        class="min-w-[180px]"
+      />
 
       <button
         onclick={() => handlePrintLabels(selectedPrintFormat)}
@@ -603,7 +607,7 @@
           placeholder="Sucursal..."
           allLabel="Todas las Sucursales"
           icon={Store}
-          class="w-full h-14"
+          class="w-full"
           onchange={() => handleSearch()}
         />
       </div>
@@ -618,7 +622,7 @@
           placeholder="Almacén / Depósito..."
           allLabel="Todos los Almacenes"
           icon={Package}
-          class="w-full h-14"
+          class="w-full"
           onchange={() => handleSearch()}
         />
       </div>
@@ -626,32 +630,13 @@
 
     <!-- 2. Buscador + Scanner -->
     <div class="w-full flex items-center gap-2">
-      <form
-        class="relative group h-14 flex-1"
-        onsubmit={(e) => {
-          e.preventDefault();
-          handleSearch();
-        }}
-      >
-        <input
-          type="text"
-          bind:value={searchTerm}
-          placeholder="Buscar código, descripción o referencia..."
-          class="w-full h-full bg-surface-base pl-6 pr-14 rounded-2xl border border-white/5 focus:border-brand-500/30 outline-none transition-all font-bold text-sm placeholder:font-normal placeholder:text-text-secondary/30"
-        />
-        <button
-          type="submit"
-          disabled={isSearching}
-          class="absolute right-1 top-1 bottom-1 w-12 flex items-center justify-center bg-surface-soft hover:bg-surface-strong text-brand-400 rounded-xl transition-all border border-border-subtle active:scale-95 disabled:opacity-50"
-          title="Buscar"
-        >
-          {#if isSearching}
-            <span class="animate-pulse">...</span>
-          {:else}
-            <Search size={18} />
-          {/if}
-        </button>
-      </form>
+      <SearchBar
+        class="flex-1"
+        bind:value={searchTerm}
+        placeholder="Buscar código, descripción o referencia..."
+        {isSearching}
+        onsubmit={handleSearch}
+      />
       <BarcodeScanner
         onScan={(code) => {
           searchTerm = code;
@@ -671,7 +656,7 @@
         placeholder="Línea..."
         allLabel="Todas las Líneas"
         icon={ListFilter}
-        class="w-full h-14"
+        class="w-full"
         onchange={() => {
           selectedCategoria = "";
           handleSearch();
@@ -690,7 +675,7 @@
         placeholder="Categoría..."
         allLabel="Todas las Categorías"
         icon={ListFilter}
-        class="w-full h-14"
+        class="w-full"
         onchange={() => handleSearch()}
       />
     </div>
@@ -704,27 +689,29 @@
           placeholder="Ubicación..."
           allLabel="Todas las Ubicaciones"
           icon={MapPin}
-          class="w-full h-14"
+          class="w-full"
           onchange={() => handleSearch()}
         />
       </div>
     {/if}
 
     <!-- 6. Switch Stock (Estilo USD/BS) -->
-    <div class="w-full h-14 flex items-center justify-start xl:justify-center">
-      <div
-        class="flex items-center bg-white/5 border border-white/5 p-1 rounded-xl h-full"
-      >
+    <div class="w-full h-12 flex items-center justify-start xl:justify-center">
+      <div class="filter-tabs h-12">
         <button
+          type="button"
           onclick={() => toggleShowAll(false)}
-          class={`px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${!showAll ? "bg-brand-500 text-white shadow-lg shadow-brand-500/20" : "text-text-muted hover:text-white"}`}
-          >Con Stock</button
+          class="filter-tab h-full py-0 {!showAll ? 'filter-tab-active' : 'filter-tab-inactive'}"
         >
+          Con Stock
+        </button>
         <button
+          type="button"
           onclick={() => toggleShowAll(true)}
-          class={`px-4 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${showAll ? "bg-brand-500 text-white shadow-lg shadow-brand-500/20" : "text-text-muted hover:text-white"}`}
-          >Sin Stock</button
+          class="filter-tab h-full py-0 {showAll ? 'filter-tab-active' : 'filter-tab-inactive'}"
         >
+          Sin Stock
+        </button>
       </div>
     </div>
   </div>

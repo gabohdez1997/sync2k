@@ -5,7 +5,6 @@
   import { fade, fly } from "svelte/transition";
   import { 
     ClipboardList, 
-    Search,
     User,
     Calendar,
     Tag,
@@ -38,6 +37,7 @@
   } from "lucide-svelte";
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
@@ -159,19 +159,13 @@
 
   <!-- Filters Bar -->
   <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-    <!-- Search (form submit on Enter) -->
-    <form
-      onsubmit={(e) => { e.preventDefault(); applyFilters(); }}
-      class="relative md:col-span-2"
-    >
-      <Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-      <input 
-        type="text" 
-        bind:value={searchQuery}
-        placeholder="Buscar por correo, acción o entidad..."
-        class="w-full bg-surface-raised border border-border-subtle rounded-2xl pl-12 pr-4 py-3 text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all placeholder:text-text-muted/40"
-      />
-    </form>
+    <!-- Search (submit on Enter) -->
+    <SearchBar
+      bind:value={searchQuery}
+      placeholder="Buscar por correo, acción o entidad..."
+      onsubmit={applyFilters}
+      className="md:col-span-2"
+    />
 
     <!-- Branch Filter -->
     <Combobox

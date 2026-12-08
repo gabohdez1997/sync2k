@@ -25,6 +25,7 @@
   import { toast } from "svelte-sonner";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
 
   let { data } = $props();
 
@@ -698,17 +699,16 @@
     >
       {#snippet actions()}
         {#if data.branches && data.branches.length > 1}
-          <select
+          <Combobox
+            options={data.branches.map((b: any) => ({ value: b.id, label: b.name }))}
             bind:value={filterSede}
             onchange={handleBranchChange}
             disabled={isEditing}
-            aria-label="Sucursal"
-            class="header-select disabled:opacity-60"
-          >
-            {#each data.branches as b}
-              <option value={b.id}>{b.name}</option>
-            {/each}
-          </select>
+            compact={true}
+            clearable={false}
+            icon={Store}
+            class="min-w-[180px]"
+          />
         {/if}
 
         <a
@@ -747,14 +747,14 @@
       />
     {:else}
       <!-- MODO TABS -->
-    <div class="inline-flex p-1.5 rounded-2xl bg-surface-soft border border-border-subtle gap-1.5">
+    <div class="filter-tabs">
       <button
         type="button"
         disabled={isEditing && isEditingTransfer}
         onclick={() => (activeTab = "individual")}
-        class="px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed {activeTab === 'individual'
-          ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20'
-          : 'text-text-muted hover:text-text-base'}"
+        class="filter-tab disabled:opacity-40 disabled:cursor-not-allowed {activeTab === 'individual'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <Receipt size={16} />
         Movimiento Individual
@@ -763,9 +763,9 @@
         type="button"
         disabled={isEditing && !isEditingTransfer}
         onclick={() => (activeTab = "transfer")}
-        class="px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed {activeTab === 'transfer'
-          ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20'
-          : 'text-text-muted hover:text-text-base'}"
+        class="filter-tab disabled:opacity-40 disabled:cursor-not-allowed {activeTab === 'transfer'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <ArrowRightLeft size={16} />
         Transferencia entre Cuentas
@@ -793,19 +793,18 @@
 
             <div>
               <label for="cod_cta" class="text-xs font-bold text-text-muted block mb-1.5">Cuenta Bancaria *</label>
-              <select
+              <Combobox
                 id="cod_cta"
+                options={data.cuentasBancarias.map((c: any) => ({
+                  value: c.cod_cta,
+                  label: `${c.cod_cta} · ${c.des_ban} (${c.num_cta}) [${c.co_mone}] — Saldo: ${formatAccountDualBalance(c, showUSD, activeTasa)}`,
+                }))}
                 value={codCta}
-                onchange={(e) => handleSelectAccount((e.currentTarget as HTMLSelectElement).value)}
-                class="w-full h-12 px-4 bg-surface-soft border border-border-subtle rounded-xl text-sm font-bold focus:border-brand-500 outline-none cursor-pointer"
-              >
-                <option value="">-- Seleccionar Cuenta --</option>
-                {#each data.cuentasBancarias as c}
-                  <option value={c.cod_cta}>
-                    {c.cod_cta} · {c.des_ban} ({c.num_cta}) [{c.co_mone}] — Saldo: {formatAccountDualBalance(c, showUSD, activeTasa)}
-                  </option>
-                {/each}
-              </select>
+                placeholder="-- Seleccionar Cuenta --"
+                clearable={false}
+                class="w-full"
+                onchange={(val) => handleSelectAccount(val)}
+              />
             </div>
 
             <!-- TIPO DE OPERACION POR NATURALEZA -->
@@ -934,16 +933,18 @@
 
               <div>
                 <label for="co_cta_ie" class="text-xs font-bold text-text-muted block mb-1.5">Cuenta Ingreso / Egreso</label>
-                <select
+                <Combobox
                   id="co_cta_ie"
+                  options={data.cuentasIngrEgr.map((cie: any) => ({
+                    value: cie.co_cta_ingr_egr,
+                    label: `${cie.co_cta_ingr_egr} · ${cie.descrip}`,
+                  }))}
                   bind:value={coCtaIngrEgr}
+                  clearable={false}
+                  buttonClass="h-11 rounded-xl text-sm font-medium"
+                  class="w-full"
                   onchange={() => (userChangedIngEgr = true)}
-                  class="w-full h-11 px-3 bg-surface-soft border border-border-subtle rounded-xl text-sm font-medium focus:border-brand-500 outline-none cursor-pointer"
-                >
-                  {#each data.cuentasIngrEgr as cie}
-                    <option value={cie.co_cta_ingr_egr}>{cie.co_cta_ingr_egr} · {cie.descrip}</option>
-                  {/each}
-                </select>
+                />
               </div>
 
               <div>
@@ -1121,12 +1122,18 @@
 
                 <div>
                   <label for="tr_orig" class="text-xs font-bold text-text-muted block mb-1">Cuenta Bancaria Origen *</label>
-                  <select id="tr_orig" bind:value={trCtaOrigen} class="w-full h-11 px-3 bg-surface-base border border-border-subtle rounded-xl text-sm font-bold outline-none">
-                    <option value="">-- Seleccionar --</option>
-                    {#each data.cuentasBancarias as c}
-                      <option value={c.cod_cta}>{c.cod_cta} · {c.des_ban} [{c.co_mone}]</option>
-                    {/each}
-                  </select>
+                  <Combobox
+                    id="tr_orig"
+                    options={data.cuentasBancarias.map((c: any) => ({
+                      value: c.cod_cta,
+                      label: `${c.cod_cta} · ${c.des_ban} [${c.co_mone}]`,
+                    }))}
+                    bind:value={trCtaOrigen}
+                    placeholder="-- Seleccionar --"
+                    clearable={false}
+                    buttonClass="h-11 rounded-xl text-sm"
+                    class="w-full"
+                  />
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
@@ -1142,11 +1149,18 @@
 
                 <div>
                   <label for="tr_ie_o" class="text-xs font-bold text-text-muted block mb-1">Cta Ing/Egr Salida</label>
-                  <select id="tr_ie_o" bind:value={trCtaIngEgrOrigen} class="w-full h-10 px-3 bg-surface-base border border-border-subtle rounded-xl text-xs outline-none">
-                    {#each data.cuentasIngrEgr as cie}
-                      <option value={cie.co_cta_ingr_egr}>{cie.co_cta_ingr_egr} · {cie.descrip}</option>
-                    {/each}
-                  </select>
+                  <Combobox
+                    id="tr_ie_o"
+                    options={data.cuentasIngrEgr.map((cie: any) => ({
+                      value: cie.co_cta_ingr_egr,
+                      label: `${cie.co_cta_ingr_egr} · ${cie.descrip}`,
+                    }))}
+                    bind:value={trCtaIngEgrOrigen}
+                    compact={true}
+                    clearable={false}
+                    buttonClass="rounded-xl text-xs"
+                    class="w-full"
+                  />
                 </div>
 
                 <div>
@@ -1179,12 +1193,18 @@
 
                 <div>
                   <label for="tr_dest" class="text-xs font-bold text-text-muted block mb-1">Cuenta Bancaria Destino *</label>
-                  <select id="tr_dest" bind:value={trCtaDestino} class="w-full h-11 px-3 bg-surface-base border border-border-subtle rounded-xl text-sm font-bold outline-none">
-                    <option value="">-- Seleccionar --</option>
-                    {#each data.cuentasBancarias as c}
-                      <option value={c.cod_cta}>{c.cod_cta} · {c.des_ban} [{c.co_mone}]</option>
-                    {/each}
-                  </select>
+                  <Combobox
+                    id="tr_dest"
+                    options={data.cuentasBancarias.map((c: any) => ({
+                      value: c.cod_cta,
+                      label: `${c.cod_cta} · ${c.des_ban} [${c.co_mone}]`,
+                    }))}
+                    bind:value={trCtaDestino}
+                    placeholder="-- Seleccionar --"
+                    clearable={false}
+                    buttonClass="h-11 rounded-xl text-sm"
+                    class="w-full"
+                  />
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
@@ -1200,11 +1220,18 @@
 
                 <div>
                   <label for="tr_ie_d" class="text-xs font-bold text-text-muted block mb-1">Cta Ing/Egr Entrada</label>
-                  <select id="tr_ie_d" bind:value={trCtaIngEgrDestino} class="w-full h-10 px-3 bg-surface-base border border-border-subtle rounded-xl text-xs outline-none">
-                    {#each data.cuentasIngrEgr as cie}
-                      <option value={cie.co_cta_ingr_egr}>{cie.co_cta_ingr_egr} · {cie.descrip}</option>
-                    {/each}
-                  </select>
+                  <Combobox
+                    id="tr_ie_d"
+                    options={data.cuentasIngrEgr.map((cie: any) => ({
+                      value: cie.co_cta_ingr_egr,
+                      label: `${cie.co_cta_ingr_egr} · ${cie.descrip}`,
+                    }))}
+                    bind:value={trCtaIngEgrDestino}
+                    compact={true}
+                    clearable={false}
+                    buttonClass="rounded-xl text-xs"
+                    class="w-full"
+                  />
                 </div>
 
                 <div>
@@ -1259,19 +1286,33 @@
                   </div>
                   <div>
                     <label for="tr_com_cta" class="text-xs font-bold text-text-muted block mb-1">Cuenta Cargo</label>
-                    <select id="tr_com_cta" bind:value={trCtaComision} class="w-full h-10 px-3 bg-surface-base border border-border-subtle rounded-xl text-xs outline-none">
-                      {#each data.cuentasBancarias as c}
-                        <option value={c.cod_cta}>{c.cod_cta} · {c.des_ban}</option>
-                      {/each}
-                    </select>
+                    <Combobox
+                      id="tr_com_cta"
+                      options={data.cuentasBancarias.map((c: any) => ({
+                        value: c.cod_cta,
+                        label: `${c.cod_cta} · ${c.des_ban}`,
+                      }))}
+                      bind:value={trCtaComision}
+                      compact={true}
+                      clearable={false}
+                      buttonClass="rounded-xl text-xs"
+                      class="w-full"
+                    />
                   </div>
                   <div>
                     <label for="tr_com_ie" class="text-xs font-bold text-text-muted block mb-1">Cta Egreso</label>
-                    <select id="tr_com_ie" bind:value={trCtaIngEgrComision} class="w-full h-10 px-3 bg-surface-base border border-border-subtle rounded-xl text-xs outline-none">
-                      {#each data.cuentasIngrEgr as cie}
-                        <option value={cie.co_cta_ingr_egr}>{cie.co_cta_ingr_egr} · {cie.descrip}</option>
-                      {/each}
-                    </select>
+                    <Combobox
+                      id="tr_com_ie"
+                      options={data.cuentasIngrEgr.map((cie: any) => ({
+                        value: cie.co_cta_ingr_egr,
+                        label: `${cie.co_cta_ingr_egr} · ${cie.descrip}`,
+                      }))}
+                      bind:value={trCtaIngEgrComision}
+                      compact={true}
+                      clearable={false}
+                      buttonClass="rounded-xl text-xs"
+                      class="w-full"
+                    />
                   </div>
                   <div>
                     <label for="tr_com_ref" class="text-xs font-bold text-text-muted block mb-1">Ref. Comisión</label>
@@ -1312,18 +1353,18 @@
               </div>
             </div>
 
-            <div class="inline-flex bg-surface-soft p-1 rounded-xl border border-border-subtle">
+            <div class="filter-tabs">
               <button
                 type="button"
                 onclick={() => switchCurrency(true)}
-                class="px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer {showUSD ? 'bg-brand-600 text-white shadow' : 'text-text-muted hover:text-text-base'}"
+                class="filter-tab px-3 py-1.5 {showUSD ? 'filter-tab-active' : 'filter-tab-inactive'}"
               >
                 USD
               </button>
               <button
                 type="button"
                 onclick={() => switchCurrency(false)}
-                class="px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer {!showUSD ? 'bg-brand-600 text-white shadow' : 'text-text-muted hover:text-text-base'}"
+                class="filter-tab px-3 py-1.5 {!showUSD ? 'filter-tab-active' : 'filter-tab-inactive'}"
               >
                 BS
               </button>

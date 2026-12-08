@@ -10,7 +10,6 @@
     Clock,
     DollarSign,
     Database,
-    Search,
     Eye,
     Check,
     X,
@@ -20,6 +19,7 @@
   import type { PaymentReport, PaymentReportStatus } from '$lib/server/saas';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import SearchBar from '$lib/components/ui/SearchBar.svelte';
 
   let { data }: { data: PageData } = $props();
 
@@ -118,52 +118,49 @@
   </div>
 
   <div class="glass rounded-2xl p-3 border border-border-subtle flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-1.5">
+    <div class="filter-tabs">
       <button
         type="button"
         onclick={() => (statusTab = 'pending')}
-        class="px-4 py-2 rounded-xl text-sm font-semibold transition-all {statusTab === 'pending'
-          ? 'bg-brand-600 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+        class="filter-tab {statusTab === 'pending'
+          ? 'bg-amber-600 text-white shadow-lg'
+          : 'filter-tab-inactive'}"
       >
         Pendientes ({stats.pending})
       </button>
       <button
         type="button"
         onclick={() => (statusTab = 'approved')}
-        class="px-4 py-2 rounded-xl text-sm font-semibold transition-all {statusTab === 'approved'
-          ? 'bg-brand-600 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+        class="filter-tab {statusTab === 'approved'
+          ? 'bg-emerald-600 text-white shadow-lg'
+          : 'filter-tab-inactive'}"
       >
         Aprobados ({stats.approved})
       </button>
       <button
         type="button"
         onclick={() => (statusTab = 'rejected')}
-        class="px-4 py-2 rounded-xl text-sm font-semibold transition-all {statusTab === 'rejected'
-          ? 'bg-brand-600 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+        class="filter-tab {statusTab === 'rejected'
+          ? 'bg-red-600 text-white shadow-lg'
+          : 'filter-tab-inactive'}"
       >
         Rechazados ({stats.rejected})
       </button>
       <button
         type="button"
         onclick={() => (statusTab = 'all')}
-        class="px-4 py-2 rounded-xl text-sm font-semibold transition-all {statusTab === 'all'
-          ? 'bg-brand-600 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+        class="filter-tab {statusTab === 'all'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         Todos ({reports.length})
       </button>
     </div>
 
-    <div class="relative min-w-[240px]">
-      <Search size={15} class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-      <input
-        type="text"
+    <div class="min-w-[240px] lg:w-72">
+      <SearchBar
         bind:value={searchQuery}
         placeholder="Buscar empresa, referencia o correo..."
-        class="w-full pl-9 pr-3 py-2 rounded-xl border border-border-bold bg-surface-raised text-text-base text-xs outline-none focus:border-brand-500"
       />
     </div>
   </div>

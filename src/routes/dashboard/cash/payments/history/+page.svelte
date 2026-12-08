@@ -1427,19 +1427,23 @@
                           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
                               <span class="text-[9px] text-text-muted font-bold block mb-1">CONCEPTO</span>
-                              <select
+                              <Combobox
+                                options={[
+                                  { value: "072", label: "072 = Servicio de Flete" },
+                                  { value: "055", label: "055 = Servicio de Corte" },
+                                ]}
                                 bind:value={r.co_islr}
+                                clearable={false}
+                                searchable={false}
+                                buttonClass="h-9 rounded-xl text-xs"
+                                class="w-full"
                                 onchange={() => {
                                   r.porc_islr = r.co_islr === '072' ? 3 : 2;
                                   r.manual_override_islr = false;
                                   r.reten_islr = 0;
                                   recalculateEditDocAmounts(idx);
                                 }}
-                                class="w-full bg-surface-soft border border-border-subtle px-2 py-1.5 rounded-lg text-xs appearance-none"
-                              >
-                                <option value="072">072 = Servicio de Flete</option>
-                                <option value="055">055 = Servicio de Corte</option>
-                              </select>
+                              />
                             </div>
                             <div>
                               <span class="text-[9px] text-text-muted font-bold block mb-1">BASE IMPONIBLE (Bs.)</span>
@@ -1506,32 +1510,40 @@
                         <!-- Tipo Instrumento -->
                         <div>
                           <span class="text-[9px] text-text-muted font-bold block mb-1 uppercase">Forma de Pago</span>
-                          <select
+                          <Combobox
+                            options={[
+                              { value: "EF", label: "Efectivo" },
+                              { value: "TJ", label: "Tarjeta de Débito/Crédito" },
+                              { value: "TE", label: "Transferencia Bancaria" },
+                              { value: "DP", label: "Depósito Bancario" },
+                              { value: "CH", label: "Cheque" },
+                            ]}
                             bind:value={fp.forma_pag}
+                            compact={true}
+                            clearable={false}
+                            searchable={false}
+                            buttonClass="rounded-xl text-xs"
+                            class="w-full"
                             onchange={() => handleEditFormaPagChange(fpIdx)}
-                            class="w-full h-10 px-3 bg-surface-soft border border-border-subtle rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-xs cursor-pointer text-text-base"
-                          >
-                            <option value="EF">Efectivo</option>
-                            <option value="TJ">Tarjeta de Débito/Crédito</option>
-                            <option value="TE">Transferencia Bancaria</option>
-                            <option value="DP">Depósito Bancario</option>
-                            <option value="CH">Cheque</option>
-                          </select>
+                          />
                         </div>
 
                         <!-- Caja (Para EF o TJ) -->
                         {#if fp.forma_pag === "EF" || fp.forma_pag === "TJ"}
                           <div>
                             <span class="text-[9px] text-text-muted font-bold block mb-1 uppercase">Caja Destino</span>
-                            <select
+                            <Combobox
+                              options={cajas.map((c: any) => ({
+                                value: c.cod_caja,
+                                label: `${c.descrip} (${c.co_mone?.trim()})`,
+                              }))}
                               bind:value={fp.cod_caja}
+                              compact={true}
+                              clearable={false}
+                              buttonClass="rounded-xl text-xs"
+                              class="w-full"
                               onchange={() => handleEditCajaCtaChange(fpIdx)}
-                              class="w-full h-10 px-3 bg-surface-soft border border-border-subtle rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-xs cursor-pointer text-text-base"
-                            >
-                              {#each cajas as c}
-                                <option value={c.cod_caja}>{c.descrip} ({c.co_mone?.trim()})</option>
-                              {/each}
-                            </select>
+                            />
                           </div>
                         {/if}
 
@@ -1540,26 +1552,32 @@
                           <div class="grid grid-cols-2 gap-2">
                             <div>
                               <span class="text-[9px] text-text-muted font-bold block mb-1 uppercase">Cuenta Destino</span>
-                              <select
+                              <Combobox
+                                options={cuentasBancarias.map((cb: any) => ({
+                                  value: cb.cod_cta,
+                                  label: `${cb.cod_cta?.trim()} - ${cb.num_cta} (${cb.co_mone?.trim()})`,
+                                }))}
                                 bind:value={fp.cod_cta}
+                                compact={true}
+                                clearable={false}
+                                buttonClass="rounded-xl text-xs"
+                                class="w-full"
                                 onchange={() => handleEditCajaCtaChange(fpIdx)}
-                                class="w-full h-10 px-2 bg-surface-soft border border-border-subtle rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-[10px] cursor-pointer text-text-base"
-                              >
-                                {#each cuentasBancarias as cb}
-                                  <option value={cb.cod_cta}>{cb.cod_cta?.trim()} - {cb.num_cta} ({cb.co_mone?.trim()})</option>
-                                {/each}
-                              </select>
+                              />
                             </div>
                             <div>
                               <span class="text-[9px] text-text-muted font-bold block mb-1 uppercase">Banco Emisor</span>
-                              <select
+                              <Combobox
+                                options={bancos.map((b: any) => ({
+                                  value: b.co_ban,
+                                  label: b.ban_des,
+                                }))}
                                 bind:value={fp.co_ban}
-                                class="w-full h-10 px-2 bg-surface-soft border border-border-subtle rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-[10px] cursor-pointer text-text-base"
-                              >
-                                {#each bancos as b}
-                                  <option value={b.co_ban}>{b.ban_des}</option>
-                                {/each}
-                              </select>
+                                compact={true}
+                                clearable={false}
+                                buttonClass="rounded-xl text-xs"
+                                class="w-full"
+                              />
                             </div>
                           </div>
                         {/if}
@@ -1568,14 +1586,17 @@
                         {#if fp.forma_pag === "TJ"}
                           <div>
                             <span class="text-[9px] text-text-muted font-bold block mb-1 uppercase">Tipo Tarjeta</span>
-                            <select
+                            <Combobox
+                              options={tarjetasCredito.map((t: any) => ({
+                                value: t.co_tar,
+                                label: t.tar_des,
+                              }))}
                               bind:value={fp.co_tar}
-                              class="w-full h-10 px-3 bg-surface-soft border border-border-subtle rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-xs cursor-pointer text-text-base"
-                            >
-                              {#each tarjetasCredito as t}
-                                <option value={t.co_tar}>{t.tar_des}</option>
-                              {/each}
-                            </select>
+                              compact={true}
+                              clearable={false}
+                              buttonClass="rounded-xl text-xs"
+                              class="w-full"
+                            />
                           </div>
                         {/if}
 

@@ -5,7 +5,6 @@
   import {
     Layers,
     Plus,
-    Search,
     Pen,
     Save,
     X,
@@ -17,6 +16,7 @@
   import type { PageData, ActionData } from './$types';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import SearchBar from '$lib/components/ui/SearchBar.svelte';
 
   let { data, form }: { data: PageData, form: ActionData } = $props();
   const loadError = $derived((data as { error?: string | null }).error ?? null);
@@ -90,15 +90,11 @@
   </PageHeader>
 
   <!-- Search -->
-  <div class="relative max-w-xl">
-    <Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-    <input
-      type="text"
-      bind:value={searchQuery}
-      placeholder="Buscar por código o descripción..."
-      class="w-full bg-surface-raised border border-border-subtle rounded-2xl pl-12 pr-4 py-3 text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all placeholder:text-text-muted/40"
-    />
-  </div>
+  <SearchBar
+    bind:value={searchQuery}
+    placeholder="Buscar por código o descripción..."
+    className="max-w-xl"
+  />
 
   {#if loadError}
     <ConnectionErrorCard error={loadError} />

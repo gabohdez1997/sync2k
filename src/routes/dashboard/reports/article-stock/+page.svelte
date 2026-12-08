@@ -7,8 +7,6 @@
         PackageCheck,
         PackageX,
         Warehouse,
-        Search,
-        X,
         FileSpreadsheet,
         RefreshCw,
         AlertTriangle,
@@ -20,6 +18,7 @@
     import { page } from "$app/stores";
     import Combobox from "$lib/components/ui/Combobox.svelte";
     import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
+    import SearchBar from "$lib/components/ui/SearchBar.svelte";
     import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
     import PageHeader from "$lib/components/ui/PageHeader.svelte";
     import * as XLSX from "xlsx";
@@ -603,37 +602,15 @@
         >
             <!-- 1. Buscador + Escáner -->
             <div class="flex items-center gap-2 w-full">
-                <form
-                    onsubmit={(e) => {
-                        e.preventDefault();
-                        applyFilters();
-                    }}
-                    class="relative flex-1 h-12"
-                >
-                    <input
-                        type="text"
-                        placeholder="Buscar por código o descripción..."
-                        bind:value={filterSearch}
-                        oninput={() => syncUrl()}
-                        class="w-full h-full bg-surface-raised pl-10 pr-8 rounded-2xl border border-border-subtle focus:border-brand-500/30 outline-none text-text-base text-sm font-bold placeholder:font-normal placeholder:text-text-muted transition-all"
-                    />
-                    <Search
-                        size={18}
-                        class="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
-                    />
-                    {#if filterSearch}
-                        <button
-                            type="button"
-                            onclick={() => {
-                                filterSearch = "";
-                                syncUrl();
-                            }}
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-base cursor-pointer"
-                        >
-                            <X size={14} />
-                        </button>
-                    {/if}
-                </form>
+                <SearchBar
+                    bind:value={filterSearch}
+                    placeholder="Buscar por código o descripción..."
+                    {isSearching}
+                    oninput={() => syncUrl()}
+                    onsubmit={applyFilters}
+                    onclear={() => syncUrl()}
+                    class="flex-1 min-w-0"
+                />
                 <BarcodeScanner
                     onScan={(code) => {
                         filterSearch = code;
@@ -690,7 +667,7 @@
                     >Stock Global</span
                 >
                 <div
-                    class="flex items-center bg-surface-raised border border-border-subtle p-1 rounded-2xl h-12 w-full"
+                    class="filter-tabs flex-nowrap h-12 w-full"
                 >
                     <button
                         type="button"
@@ -698,10 +675,10 @@
                             filterStock = "all";
                             syncUrl();
                         }}
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 {filterStock ===
+                        class="filter-tab flex-1 px-2.5 py-2 {filterStock ===
                         'all'
-                            ? 'bg-brand-500 text-white shadow-md'
-                            : 'text-text-muted hover:text-text-base'}"
+                            ? 'filter-tab-active'
+                            : 'filter-tab-inactive'}"
                         >Todos</button
                     >
                     <button
@@ -710,10 +687,10 @@
                             filterStock = "with";
                             syncUrl();
                         }}
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 {filterStock ===
+                        class="filter-tab flex-1 px-2.5 py-2 {filterStock ===
                         'with'
-                            ? 'bg-brand-500 text-white shadow-md'
-                            : 'text-text-muted hover:text-text-base'}"
+                            ? 'filter-tab-active'
+                            : 'filter-tab-inactive'}"
                         >Con Stock</button
                     >
                     <button
@@ -722,10 +699,10 @@
                             filterStock = "without";
                             syncUrl();
                         }}
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 {filterStock ===
+                        class="filter-tab flex-1 px-2.5 py-2 {filterStock ===
                         'without'
-                            ? 'bg-brand-500 text-white shadow-md'
-                            : 'text-text-muted hover:text-text-base'}"
+                            ? 'filter-tab-active'
+                            : 'filter-tab-inactive'}"
                         >Sin Stock</button
                     >
                 </div>
@@ -738,7 +715,7 @@
                     >Estatus</span
                 >
                 <div
-                    class="flex items-center bg-surface-raised border border-border-subtle p-1 rounded-2xl h-12 w-full"
+                    class="filter-tabs flex-nowrap h-12 w-full"
                 >
                     <button
                         type="button"
@@ -746,10 +723,10 @@
                             filterEstatus = "all";
                             syncUrl();
                         }}
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 {filterEstatus ===
+                        class="filter-tab flex-1 px-2.5 py-2 {filterEstatus ===
                         'all'
-                            ? 'bg-brand-500 text-white shadow-md'
-                            : 'text-text-muted hover:text-text-base'}"
+                            ? 'filter-tab-active'
+                            : 'filter-tab-inactive'}"
                         >Todos</button
                     >
                     <button
@@ -758,10 +735,10 @@
                             filterEstatus = "active";
                             syncUrl();
                         }}
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 {filterEstatus ===
+                        class="filter-tab flex-1 px-2.5 py-2 {filterEstatus ===
                         'active'
-                            ? 'bg-emerald-500 text-white shadow-md'
-                            : 'text-text-muted hover:text-text-base'}"
+                            ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20'
+                            : 'filter-tab-inactive'}"
                         >Activos</button
                     >
                     <button
@@ -770,10 +747,10 @@
                             filterEstatus = "inactive";
                             syncUrl();
                         }}
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 {filterEstatus ===
+                        class="filter-tab flex-1 px-2.5 py-2 {filterEstatus ===
                         'inactive'
-                            ? 'bg-red-500 text-white shadow-md'
-                            : 'text-text-muted hover:text-text-base'}"
+                            ? 'bg-red-600 text-white shadow-lg shadow-red-600/20'
+                            : 'filter-tab-inactive'}"
                         >Inactivos</button
                     >
                 </div>

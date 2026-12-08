@@ -362,7 +362,7 @@
         {isSearching} 
         onsubmit={handleSearch} 
         placeholder="Buscar por nombre, código o RIF..."
-        className="w-full h-14"
+        className="w-full"
       />
     </div>
   </div>

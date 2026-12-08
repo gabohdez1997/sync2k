@@ -4,7 +4,7 @@
   import { tick } from "svelte";
 
   interface Option {
-    value: string;
+    value: string | number;
     label: string;
   }
 
@@ -17,6 +17,10 @@
     onchange?: (value: string) => void;
     onopen?: () => void | Promise<void>;
     buttonClass?: string;
+    compact?: boolean;
+    clearable?: boolean;
+    disabled?: boolean;
+    searchable?: boolean;
     loading?: boolean;
     direction?: "down" | "up";
     portal?: boolean;
@@ -33,14 +37,25 @@
     icon: Icon = null,
     onchange,
     onopen,
-    buttonClass = "h-14",
+    buttonClass = "",
+    compact = false,
+    clearable = true,
+    disabled = false,
+    searchable = true,
     loading = false,
     direction = "down",
-    portal = false,
+    portal = true,
     class: extraClass = "",
     id = "",
     name = "",
   }: Props = $props();
+
+  const normalizedButtonClass = $derived(buttonClass.replace(/\bh-14\b/g, "h-12"));
+  const hasButtonHeight = $derived(/\bh-/.test(normalizedButtonClass));
+  const resolvedButtonHeight = $derived(
+    hasButtonHeight ? "" : compact ? "h-10" : "h-12",
+  );
+  const cleanedExtraClass = $derived(extraClass.replace(/\bh-14\b/g, "h-12"));
 
   let isOpen = $state(false);
   let searchTerm = $state("");
@@ -60,7 +75,7 @@
   );
 
   const selectedLabel = $derived(
-    safeOptions.find((o) => o.value === value)?.label ?? "",
+    safeOptions.find((o) => o.value === String(value ?? ""))?.label ?? "",
   );
 
   const filtered = $derived(
@@ -86,7 +101,7 @@
   function updatePortalPosition() {
     if (!portal || !containerEl || typeof window === "undefined") return;
     const rect = containerEl.getBoundingClientRect();
-    const width = Math.max(rect.width, 220);
+    const width = Math.min(Math.max(rect.width, 200), window.innerWidth - 16);
     const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
@@ -122,13 +137,16 @@
   });
 
   async function open() {
+    if (disabled) return;
     if (portal) updatePortalPosition();
     isOpen = true;
     onopen?.();
-    activeIndex = filtered.findIndex((o) => o.value === value);
+    activeIndex = filtered.findIndex((o) => o.value === String(value ?? ""));
     await tick();
     if (portal) updatePortalPosition();
-    inputEl?.focus();
+    if (searchable) {
+      inputEl?.focus();
+    }
   }
 
   function close() {
@@ -137,7 +155,7 @@
     activeIndex = -1;
   }
 
-  function select(option: Option) {
+  function select(option: { value: string; label: string }) {
     value = option.value;
     onchange?.(option.value);
     close();
@@ -193,39 +211,50 @@
 
 <svelte:window onclick={handleClickOutside} />
 
-<div bind:this={containerEl} class="relative {extraClass}" {id}>
+<div bind:this={containerEl} class="relative {cleanedExtraClass}" {id}>
   {#if name}<input type="hidden" {name} {value} />{/if}
   <!-- Trigger button -->
   <button
     type="button"
-    onclick={() => (isOpen ? close() : open())}
-    class="w-full bg-surface-base/80 rounded-2xl border transition-all font-bold text-sm cursor-pointer hover:bg-surface-soft flex items-center gap-0 pr-4 text-left {buttonClass}
+    {disabled}
+    onclick={() => !disabled && (isOpen ? close() : open())}
+    class="w-full bg-surface-raised rounded-2xl border transition-all font-bold text-sm flex items-center gap-0 pr-3.5 text-left {resolvedButtonHeight} {normalizedButtonClass}
+      {disabled
+      ? 'opacity-60 cursor-not-allowed'
+      : 'cursor-pointer hover:bg-surface-soft/50'}
       {isOpen
-      ? 'border-brand-500/50 ring-1 ring-brand-500/20'
+      ? 'border-brand-500/50 ring-2 ring-brand-500/15'
       : 'border-border-subtle'}
-      {value ? 'text-brand-500' : 'text-text-muted'}"
+      {value ? 'text-brand-600 dark:text-brand-400' : 'text-text-muted'}"
   >
     {#if Icon}
-      <span class="flex-shrink-0 pl-3 pr-2.5 text-brand-400">
-        <Icon size={18} />
+      <span class="flex-shrink-0 pl-3 pr-2.5 text-brand-500 dark:text-brand-400">
+        <Icon size={compact ? 16 : 18} />
       </span>
     {:else}
-      <span class="pl-3"></span>
+      <span class="pl-3.5"></span>
     {/if}
 
     <span class="flex-1 truncate">
       {selectedLabel || value || placeholder}
     </span>
 
-    {#if value}
-      <button
-        type="button"
-        onclick={clear}
-        class="flex-shrink-0 p-1 mr-1 text-text-muted hover:text-red-400 rounded-lg hover:bg-red-400/10 transition-colors"
+    {#if clearable && value && !disabled}
+      <span
+        role="button"
+        tabindex="0"
+        onclick={(e) => clear(e)}
+        onkeydown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            clear(e as any);
+          }
+        }}
+        class="flex-shrink-0 p-1 mr-1 text-text-muted hover:text-red-500 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer"
         title="Limpiar"
       >
         <X size={14} />
-      </button>
+      </span>
     {/if}
 
     <span
@@ -243,31 +272,48 @@
       bind:this={dropdownEl}
       use:portalAction
       class={portal
-        ? "fixed z-[9999] bg-surface-raised border border-border-subtle rounded-2xl shadow-2xl shadow-black/40 overflow-hidden"
-        : `absolute z-[200] ${direction === "up" ? "bottom-full mb-2" : "mt-2"} w-full bg-surface-raised border border-border-subtle rounded-2xl shadow-2xl shadow-black/40 overflow-hidden`}
+        ? "fixed z-[9999] bg-surface-raised border border-border-bold rounded-2xl shadow-2xl shadow-black/20 dark:shadow-black/50 overflow-hidden"
+        : `absolute z-[200] ${direction === "up" ? "bottom-full mb-2" : "mt-2"} w-full bg-surface-raised border border-border-bold rounded-2xl shadow-2xl shadow-black/20 dark:shadow-black/50 overflow-hidden`}
       style={portal ? portalStyle : "min-width: 220px;"}
     >
       <!-- Search input -->
-      <div class="p-2 border-b border-border-subtle relative">
-        <Search
-          size={14}
-          class="absolute left-5 top-1/2 -translate-y-1/2 text-text-muted"
-        />
-        <input
-          bind:this={inputEl}
-          bind:value={searchTerm}
-          type="text"
-          placeholder="Buscar..."
-          autocomplete="off"
-          class="w-full h-9 bg-surface-soft border border-border-subtle rounded-xl pl-8 pr-3 text-sm outline-none focus:border-brand-500/40 transition-colors placeholder:text-text-muted/50 text-text-base"
-        />
-      </div>
+      {#if searchable}
+        <div class="p-2 border-b border-border-subtle">
+          <div class="relative h-10">
+            <Search
+              size={15}
+              class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+            />
+            <input
+              bind:this={inputEl}
+              bind:value={searchTerm}
+              type="text"
+              placeholder="Buscar..."
+              autocomplete="off"
+              class="search-input h-full pl-9 pr-8 font-medium"
+            />
+            {#if searchTerm}
+              <button
+                type="button"
+                onclick={() => {
+                  searchTerm = "";
+                  inputEl?.focus();
+                }}
+                aria-label="Limpiar búsqueda"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-base transition-colors cursor-pointer"
+              >
+                <X size={13} />
+              </button>
+            {/if}
+          </div>
+        </div>
+      {/if}
 
       <!-- Options list -->
       <ul class="max-h-60 overflow-y-auto py-1 custom-scrollbar">
         {#if loading}
           <li
-            class="px-4 py-4 text-xs text-brand-400 flex items-center justify-center gap-2"
+            class="px-4 py-4 text-xs text-brand-500 flex items-center justify-center gap-2"
           >
             <span class="animate-spin">⟳</span>
             <span>Cargando opciones...</span>
@@ -285,14 +331,14 @@
                 onmouseenter={() => (activeIndex = 0)}
                 class="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center gap-2
                   {!value
-                  ? 'bg-brand-500/20 text-brand-300 font-bold'
+                  ? 'bg-brand-500/15 text-brand-600 dark:text-brand-400 font-bold'
                   : activeIndex === 0
-                    ? 'bg-white/5 text-text-base'
-                    : 'text-text-muted hover:bg-white/5 hover:text-text-base'}"
+                    ? 'bg-surface-soft text-text-base'
+                    : 'text-text-muted hover:bg-surface-soft hover:text-text-base'}"
               >
                 <span
                   class="w-1.5 h-1.5 rounded-full {!value
-                    ? 'bg-brand-400'
+                    ? 'bg-brand-500'
                     : ''} flex-shrink-0"
                 ></span>
                 <span class="truncate italic opacity-80">{allLabel}</span>
@@ -307,21 +353,22 @@
           {:else}
             {#each filtered as option, i}
               {@const rowIndex = allLabel ? i + 1 : i}
+              {@const isSelected = String(value ?? "") === option.value}
               <li>
                 <button
                   type="button"
                   onclick={() => select(option)}
                   onmouseenter={() => (activeIndex = rowIndex)}
                   class="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center gap-2
-                    {value === option.value
-                    ? 'bg-brand-500/20 text-brand-500 font-bold'
+                    {isSelected
+                    ? 'bg-brand-500/15 text-brand-600 dark:text-brand-400 font-bold'
                     : activeIndex === rowIndex
                       ? 'bg-surface-soft text-text-base'
                       : 'text-text-muted hover:bg-surface-soft hover:text-text-base'}"
                 >
                   <span
-                    class="w-1.5 h-1.5 rounded-full {value === option.value
-                      ? 'bg-brand-400'
+                    class="w-1.5 h-1.5 rounded-full {isSelected
+                      ? 'bg-brand-500'
                       : ''} flex-shrink-0"
                   ></span>
                   <span class="truncate">{option.label}</span>

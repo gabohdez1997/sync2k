@@ -5,7 +5,6 @@
   import {
     GitBranch,
     Plus,
-    Search,
     Pen,
     Save,
     X,
@@ -19,6 +18,8 @@
   import type { PageData, ActionData } from './$types';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import SearchBar from '$lib/components/ui/SearchBar.svelte';
+  import Combobox from '$lib/components/ui/Combobox.svelte';
 
   let { data, form }: { data: PageData, form: ActionData } = $props();
   const loadError = $derived((data as { error?: string | null }).error ?? null);
@@ -145,27 +146,23 @@
 
   <!-- Search + Filter -->
   <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-    <div class="relative md:col-span-2">
-      <Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-      <input
-        type="text"
-        bind:value={searchQuery}
-        placeholder="Buscar por código o descripción..."
-        class="w-full bg-surface-raised border border-border-subtle rounded-2xl pl-12 pr-4 py-3 text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all placeholder:text-text-muted/40"
-      />
-    </div>
-    <div class="relative">
-      <Filter size={16} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-      <select
-        bind:value={filterLine}
-        class="w-full bg-surface-raised border border-border-subtle rounded-2xl pl-12 pr-4 py-3 text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all appearance-none cursor-pointer text-sm"
-      >
-        <option value="">Todas las Líneas</option>
-        {#each lines as line}
-          <option value={line.co_lin?.trim()}>{line.co_lin?.trim()} — {line.lin_des?.trim()}</option>
-        {/each}
-      </select>
-    </div>
+    <SearchBar
+      bind:value={searchQuery}
+      placeholder="Buscar por código o descripción..."
+      className="md:col-span-2"
+    />
+    <Combobox
+      options={lines.map((line: any) => ({
+        value: line.co_lin?.trim() ?? '',
+        label: `${line.co_lin?.trim()} — ${line.lin_des?.trim()}`
+      }))}
+      bind:value={filterLine}
+      placeholder="Todas las Líneas"
+      allLabel="Todas las Líneas"
+      icon={Filter}
+      clearable={true}
+      class="w-full"
+    />
   </div>
 
   {#if loadError}
@@ -296,18 +293,18 @@
               <Layers size={12} />
               Línea Padre
             </label>
-            <select
+            <Combobox
               id="co_lin"
               name="co_lin"
+              options={lines.map((line: any) => ({
+                value: line.co_lin?.trim() ?? '',
+                label: `${line.co_lin?.trim()} — ${line.lin_des?.trim()}`
+              }))}
               bind:value={modalLine}
-              required
-              class="w-full h-14 bg-surface-base border border-border-subtle rounded-2xl px-5 text-sm font-bold focus:outline-none focus:border-brand-500/50 transition-all appearance-none cursor-pointer"
-            >
-              <option value="" disabled>Selecciona una línea</option>
-              {#each lines as line}
-                <option value={line.co_lin?.trim()}>{line.co_lin?.trim()} — {line.lin_des?.trim()}</option>
-              {/each}
-            </select>
+              placeholder="Selecciona una línea"
+              clearable={false}
+              class="w-full"
+            />
           </div>
 
           <!-- Código -->

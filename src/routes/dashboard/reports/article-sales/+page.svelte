@@ -7,7 +7,6 @@
         Filter,
         RefreshCw,
         AlertTriangle,
-        Search,
         Printer,
         FileSpreadsheet,
         Tag,
@@ -15,7 +14,6 @@
         ClipboardList,
         ShoppingBag,
         Calendar,
-        X,
         CheckCircle,
         FileText,
         ChevronLeft,
@@ -25,6 +23,7 @@
     import { page } from "$app/stores";
     import Combobox from "$lib/components/ui/Combobox.svelte";
     import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
+    import SearchBar from "$lib/components/ui/SearchBar.svelte";
     import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
     import PageHeader from "$lib/components/ui/PageHeader.svelte";
     import dayjs from "dayjs";
@@ -574,30 +573,14 @@
         >
             <!-- 1. Buscador + Escáner -->
             <div class="flex items-center gap-2 w-full">
-                <form onsubmit={(e) => { e.preventDefault(); applyFilters(); }} class="relative flex-1 h-12">
-                    <input
-                        type="text"
-                        placeholder="Buscar por código o descripción..."
-                        bind:value={filterSearch}
-                        class="w-full h-full bg-surface-raised pl-10 pr-8 rounded-2xl border border-border-subtle focus:border-brand-500/30 outline-none text-text-base text-sm font-bold placeholder:font-normal placeholder:text-text-muted transition-all"
-                    />
-                    <Search
-                        size={18}
-                        class="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
-                    />
-                    {#if filterSearch}
-                        <button
-                            type="button"
-                            onclick={() => {
-                                filterSearch = "";
-                                applyFilters();
-                            }}
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-base cursor-pointer"
-                        >
-                            <X size={14} />
-                        </button>
-                    {/if}
-                </form>
+                <SearchBar
+                    bind:value={filterSearch}
+                    placeholder="Buscar por código o descripción..."
+                    {isSearching}
+                    onsubmit={applyFilters}
+                    onclear={() => applyFilters()}
+                    class="flex-1 min-w-0"
+                />
                 <BarcodeScanner onScan={(code) => { filterSearch = code; applyFilters(); }} />
             </div>
 
@@ -636,26 +619,26 @@
             <!-- Actividad / Ventas Switch -->
             <div class="flex flex-col gap-1.5 min-w-0">
                 <span class="text-[10px] font-black uppercase tracking-wider text-text-muted ml-1 truncate">Actividad / Ventas</span>
-                <div class="flex items-center bg-surface-raised border border-border-subtle p-1 rounded-2xl h-12 w-full">
+                <div class="filter-tabs flex-nowrap h-12 w-full">
                     <button 
                         type="button"
                         onclick={() => filterMinSales = 'all'} 
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 truncate {filterMinSales === 'all' ? 'bg-brand-500 text-white shadow-md' : 'text-text-muted hover:text-text-base'}"
+                        class="filter-tab flex-1 px-2.5 py-2 truncate {filterMinSales === 'all' ? 'filter-tab-active' : 'filter-tab-inactive'}"
                     >Todos</button>
                     <button 
                         type="button"
                         onclick={() => filterMinSales = 'positive'} 
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 truncate {filterMinSales === 'positive' ? 'bg-brand-500 text-white shadow-md' : 'text-text-muted hover:text-text-base'}"
+                        class="filter-tab flex-1 px-2.5 py-2 truncate {filterMinSales === 'positive' ? 'filter-tab-active' : 'filter-tab-inactive'}"
                     >Con Venta</button>
                     <button 
                         type="button"
                         onclick={() => filterMinSales = 'negative'} 
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 truncate {filterMinSales === 'negative' ? 'bg-brand-500 text-white shadow-md' : 'text-text-muted hover:text-text-base'}"
+                        class="filter-tab flex-1 px-2.5 py-2 truncate {filterMinSales === 'negative' ? 'filter-tab-active' : 'filter-tab-inactive'}"
                     >Devueltos</button>
                     <button 
                         type="button"
                         onclick={() => filterMinSales = 'zero'} 
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 truncate {filterMinSales === 'zero' ? 'bg-brand-500 text-white shadow-md' : 'text-text-muted hover:text-text-base'}"
+                        class="filter-tab flex-1 px-2.5 py-2 truncate {filterMinSales === 'zero' ? 'filter-tab-active' : 'filter-tab-inactive'}"
                     >Saldo 0</button>
                 </div>
             </div>
@@ -663,21 +646,21 @@
             <!-- Estatus Artículo Switch -->
             <div class="flex flex-col gap-1.5 min-w-0">
                 <span class="text-[10px] font-black uppercase tracking-wider text-text-muted ml-1 truncate">Estatus Artículo</span>
-                <div class="flex items-center bg-surface-raised border border-border-subtle p-1 rounded-2xl h-12 w-full">
+                <div class="filter-tabs flex-nowrap h-12 w-full">
                     <button 
                         type="button"
                         onclick={() => filterEstatus = 'all'} 
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 truncate {filterEstatus === 'all' ? 'bg-brand-500 text-white shadow-md' : 'text-text-muted hover:text-text-base'}"
+                        class="filter-tab flex-1 px-2.5 py-2 truncate {filterEstatus === 'all' ? 'filter-tab-active' : 'filter-tab-inactive'}"
                     >Todos</button>
                     <button 
                         type="button"
                         onclick={() => filterEstatus = 'active'} 
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 truncate {filterEstatus === 'active' ? 'bg-emerald-500 text-white shadow-md' : 'text-text-muted hover:text-text-base'}"
+                        class="filter-tab flex-1 px-2.5 py-2 truncate {filterEstatus === 'active' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20' : 'filter-tab-inactive'}"
                     >Activos</button>
                     <button 
                         type="button"
                         onclick={() => filterEstatus = 'inactive'} 
-                        class="flex-1 h-full rounded-xl text-xs font-bold transition-all cursor-pointer px-2 truncate {filterEstatus === 'inactive' ? 'bg-red-500 text-white shadow-md' : 'text-text-muted hover:text-text-base'}"
+                        class="filter-tab flex-1 px-2.5 py-2 truncate {filterEstatus === 'inactive' ? 'bg-red-600 text-white shadow-lg shadow-red-600/20' : 'filter-tab-inactive'}"
                     >Inactivos</button>
                 </div>
             </div>
@@ -725,32 +708,32 @@
                 </div>
 
                 <!-- Atajos de Fecha -->
-                <div class="flex items-center gap-1 bg-surface-raised border border-border-subtle p-1 rounded-2xl h-12">
+                <div class="filter-tabs flex-nowrap h-12">
                     <button
                         type="button"
                         onclick={() => setPresetDate('today')}
-                        class="px-3 h-full rounded-xl text-xs font-bold text-text-muted hover:text-text-base hover:bg-surface-base transition-all cursor-pointer"
+                        class="filter-tab filter-tab-inactive px-3 py-2"
                     >
                         Hoy
                     </button>
                     <button
                         type="button"
                         onclick={() => setPresetDate('month')}
-                        class="px-3 h-full rounded-xl text-xs font-bold text-text-muted hover:text-text-base hover:bg-surface-base transition-all cursor-pointer"
+                        class="filter-tab filter-tab-inactive px-3 py-2"
                     >
                         Este Mes
                     </button>
                     <button
                         type="button"
                         onclick={() => setPresetDate('prev_month')}
-                        class="px-3 h-full rounded-xl text-xs font-bold text-text-muted hover:text-text-base hover:bg-surface-base transition-all cursor-pointer"
+                        class="filter-tab filter-tab-inactive px-3 py-2"
                     >
                         Mes Anterior
                     </button>
                     <button
                         type="button"
                         onclick={() => setPresetDate('year')}
-                        class="px-3 h-full rounded-xl text-xs font-bold text-text-muted hover:text-text-base hover:bg-surface-base transition-all cursor-pointer"
+                        class="filter-tab filter-tab-inactive px-3 py-2"
                     >
                         Este Año
                     </button>

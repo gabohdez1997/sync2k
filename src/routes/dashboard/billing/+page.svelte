@@ -3,7 +3,6 @@
   import { fade, slide, scale } from "svelte/transition";
   import {
     Receipt,
-    Search,
     Filter,
     Plus,
     FileText,
@@ -36,6 +35,8 @@
   import ImportItemCard from "$lib/components/ui/ImportItemCard.svelte";
   import AuthorizeEditModal from "$lib/components/ui/AuthorizeEditModal.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
 
   let { data } = $props();
 
@@ -1484,16 +1485,15 @@
     <PageHeader title="Factura de Venta" icon={Receipt}>
       {#snippet actions()}
         {#if data.branches && data.branches.length > 1}
-          <select
+          <Combobox
+            options={data.branches.map((b: any) => ({ value: b.id, label: b.name }))}
             bind:value={filterSede}
             onchange={handleBranchChange}
-            aria-label="Sucursal"
-            class="header-select"
-          >
-            {#each data.branches as b}
-              <option value={b.id}>{b.name}</option>
-            {/each}
-          </select>
+            compact={true}
+            clearable={false}
+            icon={Store}
+            class="min-w-[180px]"
+          />
         {/if}
 
         <button
@@ -2112,25 +2112,13 @@
         class="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar min-h-[300px] custom-scrollbar"
       >
         <!-- Buscador -->
-        <div class="relative">
-          <Search
-            size={18}
-            class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted"
-          />
-          <input
-            type="text"
-            placeholder="Buscar por nro. pedido, RIF o nombre de cliente..."
-            bind:value={importSearchQuery}
-            oninput={searchOrders}
-            class="w-full bg-surface-soft border border-border-subtle pl-12 pr-4 py-3.5 rounded-2xl text-sm text-text-base placeholder-text-muted/50 focus:border-brand-500/50 focus:ring-0 focus:outline-hidden transition-all font-medium"
-          />
-          {#if isSearchingOrders}
-            <RefreshCw
-              size={16}
-              class="animate-spin absolute right-4 top-1/2 -translate-y-1/2 text-brand-500"
-            />
-          {/if}
-        </div>
+        <SearchBar
+          bind:value={importSearchQuery}
+          isSearching={isSearchingOrders}
+          oninput={searchOrders}
+          onsubmit={searchOrders}
+          placeholder="Buscar por nro. pedido, RIF o nombre de cliente..."
+        />
 
         <!-- Resultados -->
         <div class="space-y-3">

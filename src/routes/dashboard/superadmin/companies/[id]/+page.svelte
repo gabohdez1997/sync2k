@@ -12,7 +12,6 @@
     Trash2,
     Wifi,
     Database,
-    Search,
     CheckCircle2,
     XCircle,
     Star,
@@ -32,8 +31,10 @@
     Plug,
   } from 'lucide-svelte';
   import type { PageData } from './$types';
+  import Combobox from '$lib/components/ui/Combobox.svelte';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import SearchBar from '$lib/components/ui/SearchBar.svelte';
   import type {
     ClientBranch,
     ClientIntegration,
@@ -543,13 +544,13 @@
   {:else if company}
     <!-- Tabs -->
     <div class="glass rounded-2xl p-3 border border-border-subtle flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-1.5">
+      <div class="filter-tabs">
         <button
           type="button"
           onclick={() => (activeTab = 'branches')}
-          class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 {activeTab === 'branches'
-            ? 'bg-brand-600 text-white shadow-sm'
-            : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+          class="filter-tab {activeTab === 'branches'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}"
         >
           <Store size={16} />
           Sucursales y Agentes ({branches.length})
@@ -557,9 +558,9 @@
         <button
           type="button"
           onclick={() => (activeTab = 'settings')}
-          class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 {activeTab === 'settings'
-            ? 'bg-brand-600 text-white shadow-sm'
-            : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+          class="filter-tab {activeTab === 'settings'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}"
         >
           <SlidersHorizontal size={16} />
           Parametrización (Branding)
@@ -567,9 +568,9 @@
         <button
           type="button"
           onclick={() => (activeTab = 'users')}
-          class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 {activeTab === 'users'
-            ? 'bg-brand-600 text-white shadow-sm'
-            : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+          class="filter-tab {activeTab === 'users'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}"
         >
           <Users size={16} />
           Usuarios ({users.length})
@@ -577,9 +578,9 @@
         <button
           type="button"
           onclick={() => (activeTab = 'roles')}
-          class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 {activeTab === 'roles'
-            ? 'bg-brand-600 text-white shadow-sm'
-            : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+          class="filter-tab {activeTab === 'roles'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}"
         >
           <Key size={16} />
           Roles y Permisos ({roles.length})
@@ -587,9 +588,9 @@
         <button
           type="button"
           onclick={() => (activeTab = 'printers')}
-          class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 {activeTab === 'printers'
-            ? 'bg-brand-600 text-white shadow-sm'
-            : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+          class="filter-tab {activeTab === 'printers'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}"
         >
           <Printer size={16} />
           Impresoras ({printers.length})
@@ -597,9 +598,9 @@
         <button
           type="button"
           onclick={() => (activeTab = 'integrations')}
-          class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 {activeTab === 'integrations'
-            ? 'bg-brand-600 text-white shadow-sm'
-            : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+          class="filter-tab {activeTab === 'integrations'
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}"
         >
           <Plug size={16} />
           Integraciones ({integrations.length})
@@ -607,23 +608,17 @@
       </div>
 
       {#if activeTab === 'branches'}
-        <div class="relative min-w-[230px]">
-          <Search size={15} class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
+        <div class="min-w-[230px] lg:w-64">
+          <SearchBar
             bind:value={branchSearch}
             placeholder="Buscar sucursal, URL o servidor..."
-            class="w-full pl-9 pr-3 py-2 rounded-xl border border-border-bold bg-surface-raised text-text-base text-xs outline-none focus:border-brand-500"
           />
         </div>
       {:else if activeTab === 'users'}
-        <div class="relative min-w-[230px]">
-          <Search size={15} class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
+        <div class="min-w-[230px] lg:w-64">
+          <SearchBar
             bind:value={userSearch}
             placeholder="Buscar usuario o correo..."
-            class="w-full pl-9 pr-3 py-2 rounded-xl border border-border-bold bg-surface-raised text-text-base text-xs outline-none focus:border-brand-500"
           />
         </div>
       {/if}
@@ -978,15 +973,11 @@
               </button>
             </div>
 
-            <div class="relative">
-              <Search size={14} class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-              <input
-                type="text"
-                bind:value={roleSearch}
-                placeholder="Filtrar roles..."
-                class="w-full pl-8 pr-3 py-2 rounded-xl border border-border-bold bg-surface-soft text-text-base text-xs outline-none focus:border-brand-500"
-              />
-            </div>
+            <SearchBar
+              bind:value={roleSearch}
+              placeholder="Filtrar roles..."
+              compact={true}
+            />
 
             <div class="space-y-1.5 max-h-[600px] overflow-y-auto pr-1">
               {#if filteredRoles.length === 0}
@@ -1665,11 +1656,15 @@
 
         <div>
           <label for="printer-branch" class="block text-xs font-bold text-text-muted mb-1">Sucursal *</label>
-          <select id="printer-branch" name="branch_id" bind:value={pBranchId} required class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm outline-none focus:border-brand-500">
-            {#each branches as b (b.id)}
-              <option value={b.id}>{b.name}</option>
-            {/each}
-          </select>
+          <Combobox
+            id="printer-branch"
+            name="branch_id"
+            bind:value={pBranchId}
+            options={branches.map((b) => ({ value: b.id, label: b.name }))}
+            compact={true}
+            clearable={false}
+            buttonClass="rounded-xl text-sm"
+          />
         </div>
 
         <div>
@@ -1722,20 +1717,36 @@
           </div>
           <div>
             <label for="int-category" class="block text-xs font-bold text-text-muted mb-1">Categoría</label>
-            <select id="int-category" name="category" bind:value={intCategory} class="w-full px-3.5 py-2 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm outline-none focus:border-brand-500">
-              <option value="billing">billing</option>
-              <option value="isp">isp</option>
-              <option value="payment">payment</option>
-              <option value="banking">banking</option>
-            </select>
+            <Combobox
+              id="int-category"
+              name="category"
+              bind:value={intCategory}
+              options={[
+                { value: 'billing', label: 'billing' },
+                { value: 'isp', label: 'isp' },
+                { value: 'payment', label: 'payment' },
+                { value: 'banking', label: 'banking' },
+              ]}
+              compact={true}
+              clearable={false}
+              buttonClass="rounded-xl text-sm"
+            />
           </div>
           <div>
             <label for="int-env" class="block text-xs font-bold text-text-muted mb-1">Entorno</label>
-            <select id="int-env" name="environment" bind:value={intEnvironment} class="w-full px-3.5 py-2 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm outline-none focus:border-brand-500">
-              <option value="production">production</option>
-              <option value="sandbox">sandbox</option>
-              <option value="demo">demo</option>
-            </select>
+            <Combobox
+              id="int-env"
+              name="environment"
+              bind:value={intEnvironment}
+              options={[
+                { value: 'production', label: 'production' },
+                { value: 'sandbox', label: 'sandbox' },
+                { value: 'demo', label: 'demo' },
+              ]}
+              compact={true}
+              clearable={false}
+              buttonClass="rounded-xl text-sm"
+            />
           </div>
           <div>
             <label for="int-url" class="block text-xs font-bold text-text-muted mb-1">Base URL</label>

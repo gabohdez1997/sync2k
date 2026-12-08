@@ -365,19 +365,16 @@
         <label for="rec-branch" class="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
           Sucursal
         </label>
-        <div class="flex items-center gap-2 bg-surface-soft border border-border-subtle rounded-xl px-3 py-2.5">
-          <Store size={16} class="text-brand-400 shrink-0" />
-          <select
-            id="rec-branch"
-            bind:value={selectedBranch}
-            onchange={() => loadPeriod({ branch_id: selectedBranch, cod_cta: "" })}
-            class="bg-transparent text-sm font-bold text-text-base focus:outline-none w-full cursor-pointer"
-          >
-            {#each data.branches as b}
-              <option value={b.id}>{b.name}</option>
-            {/each}
-          </select>
-        </div>
+        <Combobox
+          id="rec-branch"
+          options={(data.branches || []).map((b: any) => ({ value: b.id, label: b.name }))}
+          bind:value={selectedBranch}
+          icon={Store}
+          clearable={false}
+          placeholder="Sucursal..."
+          class="w-full"
+          onchange={(val) => loadPeriod({ branch_id: val, cod_cta: "" })}
+        />
       </div>
 
       <div class="md:col-span-5">
@@ -388,6 +385,7 @@
           options={accountOptions}
           bind:value={selectedCodCta}
           placeholder="Seleccionar cuenta bancaria..."
+          clearable={false}
           onchange={() => loadPeriod({ cod_cta: selectedCodCta })}
         />
       </div>
@@ -396,35 +394,37 @@
         <label for="rec-mes" class="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
           Mes
         </label>
-        <div class="flex items-center gap-2 bg-surface-soft border border-border-subtle rounded-xl px-3 py-2.5">
-          <Calendar size={15} class="text-text-muted shrink-0" />
-          <select
-            id="rec-mes"
-            bind:value={selectedMes}
-            onchange={() => loadPeriod({ mes: selectedMes })}
-            class="bg-transparent text-sm font-bold text-text-base focus:outline-none w-full cursor-pointer"
-          >
-            {#each MONTH_NAMES as m}
-              <option value={m.value}>{m.label}</option>
-            {/each}
-          </select>
-        </div>
+        <Combobox
+          id="rec-mes"
+          options={MONTH_NAMES}
+          value={String(selectedMes)}
+          icon={Calendar}
+          clearable={false}
+          searchable={false}
+          class="w-full"
+          onchange={(v) => {
+            selectedMes = Number(v);
+            loadPeriod({ mes: selectedMes });
+          }}
+        />
       </div>
 
       <div class="md:col-span-2">
         <label for="rec-anio" class="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
           Año
         </label>
-        <select
+        <Combobox
           id="rec-anio"
-          bind:value={selectedAnio}
-          onchange={() => loadPeriod({ anio: selectedAnio })}
-          class="w-full bg-surface-soft border border-border-subtle rounded-xl px-3 py-2.5 text-sm font-bold text-text-base focus:outline-none cursor-pointer"
-        >
-          {#each yearOptions as y}
-            <option value={y}>{y}</option>
-          {/each}
-        </select>
+          options={yearOptions.map((y) => ({ value: y, label: String(y) }))}
+          value={String(selectedAnio)}
+          clearable={false}
+          searchable={false}
+          class="w-full"
+          onchange={(v) => {
+            selectedAnio = Number(v);
+            loadPeriod({ anio: selectedAnio });
+          }}
+        />
       </div>
     </div>
 
@@ -613,27 +613,35 @@
             />
           </div>
 
-          <select
+          <Combobox
+            options={[
+              { value: "INGRESO", label: "Ingresos (+)" },
+              { value: "EGRESO", label: "Egresos (-)" },
+              { value: "IDB", label: "IGTF / IDB" },
+            ]}
             bind:value={natureFilter}
-            class="bg-surface-soft border border-border-subtle rounded-xl px-3 py-2 text-xs font-bold text-text-base focus:outline-none cursor-pointer"
-          >
-            <option value="">Todas Naturalezas</option>
-            <option value="INGRESO">Ingresos (+)</option>
-            <option value="EGRESO">Egresos (-)</option>
-            <option value="IDB">IGTF / IDB</option>
-          </select>
+            placeholder="Todas Naturalezas"
+            allLabel="Todas Naturalezas"
+            clearable={true}
+            searchable={false}
+            class="min-w-[180px]"
+          />
 
-          <select
+          <Combobox
+            options={[
+              { value: "BAN", label: "BAN - Bancos" },
+              { value: "PAG", label: "PAG - Pagos" },
+              { value: "COB", label: "COB - Cobros" },
+              { value: "CAJ", label: "CAJ - Caja" },
+              { value: "ORD", label: "ORD - Órdenes Pago" },
+            ]}
             bind:value={originFilter}
-            class="bg-surface-soft border border-border-subtle rounded-xl px-3 py-2 text-xs font-bold text-text-base focus:outline-none cursor-pointer"
-          >
-            <option value="">Todos Orígenes</option>
-            <option value="BAN">BAN - Bancos</option>
-            <option value="PAG">PAG - Pagos</option>
-            <option value="COB">COB - Cobros</option>
-            <option value="CAJ">CAJ - Caja</option>
-            <option value="ORD">ORD - Órdenes Pago</option>
-          </select>
+            placeholder="Todos Orígenes"
+            allLabel="Todos Orígenes"
+            clearable={true}
+            searchable={false}
+            class="min-w-[180px]"
+          />
         </div>
       </div>
 

@@ -18,12 +18,13 @@
     Search,
     Building2,
     Filter,
-    ChevronDown,
     ChevronLeft,
     ChevronRight
   } from "lucide-svelte";
   import type { PageData, ActionData } from "./$types";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -148,38 +149,23 @@
 
   <!-- Search & Filters -->
   <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-    <div class="relative flex-1 max-w-md">
-      <Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-      <input 
-        type="text" 
+    <div class="flex-1 max-w-md">
+      <SearchBar
         bind:value={searchQuery}
         placeholder="Buscar por nombre, correo o usuario Profit..."
-        class="w-full bg-surface-raised border border-border-subtle rounded-2xl pl-12 pr-10 py-3 text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all text-sm placeholder:text-text-muted/50"
       />
-      {#if searchQuery}
-        <button 
-          type="button"
-          onclick={() => (searchQuery = "")}
-          class="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-base p-1 rounded-lg transition-colors cursor-pointer"
-          title="Limpiar búsqueda"
-        >
-          <X size={15} />
-        </button>
-      {/if}
     </div>
 
-    <div class="relative min-w-[200px] sm:w-64">
-      <Filter size={16} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-      <select 
+    <div class="min-w-[200px] sm:w-64">
+      <Combobox
         bind:value={selectedRole}
-        class="w-full bg-surface-raised border border-border-subtle rounded-2xl pl-11 pr-10 py-3 text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all appearance-none cursor-pointer text-sm"
-      >
-        <option value="all">Todos los roles</option>
-        {#each data.availableRoles as role}
-          <option value={role.id}>{role.name}</option>
-        {/each}
-      </select>
-      <ChevronDown size={16} class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+        options={[
+          { value: "all", label: "Todos los roles" },
+          ...(data.availableRoles ?? []).map((role: any) => ({ value: role.id, label: role.name })),
+        ]}
+        icon={Filter}
+        clearable={false}
+      />
     </div>
 
     {#if selectedRole !== 'all' || searchQuery}

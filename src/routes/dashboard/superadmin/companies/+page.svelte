@@ -15,7 +15,6 @@
     Layers,
     Users,
     Store,
-    Search,
     Trash2,
     PauseCircle,
     PlayCircle,
@@ -31,8 +30,10 @@
     SlidersHorizontal,
   } from 'lucide-svelte';
   import type { PageData } from './$types';
+  import Combobox from '$lib/components/ui/Combobox.svelte';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import SearchBar from '$lib/components/ui/SearchBar.svelte';
   import type {
     CompanyWithSubscription,
     PaymentMethod,
@@ -494,13 +495,13 @@
 
   <!-- Tabs + Filtros -->
   <div class="glass rounded-2xl p-3 border border-border-subtle flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-1.5">
+    <div class="filter-tabs">
       <button
         type="button"
         onclick={() => (activeTab = 'companies')}
-        class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 {activeTab === 'companies'
-          ? 'bg-brand-600 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+        class="filter-tab {activeTab === 'companies'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <Building2 size={16} />
         Empresas ({companies.length})
@@ -508,9 +509,9 @@
       <button
         type="button"
         onclick={() => (activeTab = 'plans')}
-        class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 {activeTab === 'plans'
-          ? 'bg-brand-600 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+        class="filter-tab {activeTab === 'plans'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <Layers size={16} />
         Planes ({plans.length})
@@ -518,9 +519,9 @@
       <button
         type="button"
         onclick={() => (activeTab = 'methods')}
-        class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 {activeTab === 'methods'
-          ? 'bg-brand-600 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+        class="filter-tab {activeTab === 'methods'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <Wallet size={16} />
         Métodos de Pago ({paymentMethods.length})
@@ -529,23 +530,22 @@
 
     {#if activeTab === 'companies'}
       <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-        <select
+        <Combobox
           bind:value={statusFilter}
-          class="px-3 py-2 rounded-xl border border-border-bold bg-surface-raised text-text-base text-xs font-semibold outline-none focus:border-brand-500"
-        >
-          <option value="all">Todos los estados</option>
-          <option value="active">Activas</option>
-          <option value="warning">Por vencer / Gracia</option>
-          <option value="blocked">Vencidas / Suspendidas</option>
-        </select>
+          options={[
+            { value: 'all', label: 'Todos los estados' },
+            { value: 'active', label: 'Activas' },
+            { value: 'warning', label: 'Por vencer / Gracia' },
+            { value: 'blocked', label: 'Vencidas / Suspendidas' },
+          ]}
+          clearable={false}
+          class="min-w-[200px]"
+        />
 
-        <div class="relative min-w-[230px]">
-          <Search size={15} class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
+        <div class="min-w-[230px] lg:w-64">
+          <SearchBar
             bind:value={searchQuery}
             placeholder="Buscar empresa, código o RIF..."
-            class="w-full pl-9 pr-3 py-2 rounded-xl border border-border-bold bg-surface-raised text-text-base text-xs outline-none focus:border-brand-500"
           />
         </div>
       </div>
@@ -885,36 +885,38 @@
       </div>
 
       {#if editingCompanyId && editingCompany}
-        <div class="px-6 pt-3 pb-2 border-b border-border-subtle bg-surface-soft/50 flex items-center gap-2">
-          <button
-            type="button"
-            onclick={() => (companyModalTab = 'general')}
-            class="px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors {companyModalTab === 'general'
-              ? 'bg-brand-600 text-white shadow-sm'
-              : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
-          >
-            <Building2 size={14} />
-            Datos de la Empresa
-          </button>
-          <button
-            type="button"
-            onclick={() => (companyModalTab = 'infra')}
-            class="px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-colors {companyModalTab === 'infra'
-              ? 'bg-brand-600 text-white shadow-sm'
-              : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
-          >
-            <Database size={14} />
-            Infraestructura y BD
-            <span
-              class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {companyModalTab === 'infra'
-                ? 'bg-white/20 text-white'
-                : editingCompany.dbInspection?.reachable
-                  ? 'bg-emerald-500/15 text-emerald-500'
-                  : 'bg-amber-500/15 text-amber-500'}"
+        <div class="px-6 py-3 border-b border-border-subtle bg-surface-soft/50">
+          <div class="filter-tabs">
+            <button
+              type="button"
+              onclick={() => (companyModalTab = 'general')}
+              class="filter-tab {companyModalTab === 'general'
+                ? 'filter-tab-active'
+                : 'filter-tab-inactive'}"
             >
-              {editingCompany.dbInspection?.reachable ? 'Conectada' : 'Pendiente'}
-            </span>
-          </button>
+              <Building2 size={14} />
+              Datos de la Empresa
+            </button>
+            <button
+              type="button"
+              onclick={() => (companyModalTab = 'infra')}
+              class="filter-tab {companyModalTab === 'infra'
+                ? 'filter-tab-active'
+                : 'filter-tab-inactive'}"
+            >
+              <Database size={14} />
+              Infraestructura y BD
+              <span
+                class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {companyModalTab === 'infra'
+                  ? 'bg-white/20 text-white'
+                  : editingCompany.dbInspection?.reachable
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'}"
+              >
+                {editingCompany.dbInspection?.reachable ? 'Conectada' : 'Pendiente'}
+              </span>
+            </button>
+          </div>
         </div>
       {/if}
 
@@ -941,12 +943,20 @@
           {:else}
             <div>
               <label for="c-status" class="block text-xs font-bold text-text-muted mb-1">Estado</label>
-              <select id="c-status" name="status" bind:value={companyStatus} class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm">
-                <option value="active">Activa</option>
-                <option value="trial">Prueba (Trial)</option>
-                <option value="suspended">Suspendida</option>
-                <option value="cancelled">Cancelada</option>
-              </select>
+              <Combobox
+                id="c-status"
+                name="status"
+                bind:value={companyStatus}
+                options={[
+                  { value: 'active', label: 'Activa' },
+                  { value: 'trial', label: 'Prueba (Trial)' },
+                  { value: 'suspended', label: 'Suspendida' },
+                  { value: 'cancelled', label: 'Cancelada' },
+                ]}
+                compact={true}
+                clearable={false}
+                buttonClass="rounded-xl text-sm"
+              />
             </div>
           {/if}
           <div>
@@ -975,12 +985,20 @@
           {#if !editingCompanyId}
             <div>
               <label for="c-status" class="block text-xs font-bold text-text-muted mb-1">Estado</label>
-              <select id="c-status" name="status" bind:value={companyStatus} class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm">
-                <option value="active">Activa</option>
-                <option value="trial">Prueba (Trial)</option>
-                <option value="suspended">Suspendida</option>
-                <option value="cancelled">Cancelada</option>
-              </select>
+              <Combobox
+                id="c-status"
+                name="status"
+                bind:value={companyStatus}
+                options={[
+                  { value: 'active', label: 'Activa' },
+                  { value: 'trial', label: 'Prueba (Trial)' },
+                  { value: 'suspended', label: 'Suspendida' },
+                  { value: 'cancelled', label: 'Cancelada' },
+                ]}
+                compact={true}
+                clearable={false}
+                buttonClass="rounded-xl text-sm"
+              />
             </div>
           {/if}
         </div>
@@ -1023,19 +1041,29 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label for="c-plan" class="block text-xs font-bold text-text-muted mb-1">Plan</label>
-                <select id="c-plan" name="plan_id" bind:value={companyPlanId} class="w-full px-3 py-2 rounded-xl border border-border-bold bg-surface-raised text-text-base text-xs">
-                  <option value="">Sin plan inicial</option>
-                  {#each plans.filter((p) => p.is_active) as p}
-                    <option value={p.id}>{p.name} ({p.price_monthly} {p.currency}/mes)</option>
-                  {/each}
-                </select>
+                <Combobox
+                  id="c-plan"
+                  name="plan_id"
+                  bind:value={companyPlanId}
+                  options={plans.filter((p) => p.is_active).map((p) => ({ value: p.id, label: `${p.name} (${p.price_monthly} ${p.currency}/mes)` }))}
+                  allLabel="Sin plan inicial"
+                  placeholder="Sin plan inicial"
+                  buttonClass="h-9 rounded-xl text-xs"
+                />
               </div>
               <div>
                 <label for="c-cycle" class="block text-xs font-bold text-text-muted mb-1">Ciclo</label>
-                <select id="c-cycle" name="billing_cycle" bind:value={companyBillingCycle} class="w-full px-3 py-2 rounded-xl border border-border-bold bg-surface-raised text-text-base text-xs">
-                  <option value="monthly">Mensual</option>
-                  <option value="yearly">Anual</option>
-                </select>
+                <Combobox
+                  id="c-cycle"
+                  name="billing_cycle"
+                  bind:value={companyBillingCycle}
+                  options={[
+                    { value: 'monthly', label: 'Mensual' },
+                    { value: 'yearly', label: 'Anual' },
+                  ]}
+                  clearable={false}
+                  buttonClass="h-9 rounded-xl text-xs"
+                />
               </div>
               <div>
                 <label for="c-ends" class="block text-xs font-bold text-text-muted mb-1">Vence el</label>
@@ -1238,29 +1266,49 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label for="s-plan" class="block text-xs font-bold text-text-muted mb-1">Plan *</label>
-            <select id="s-plan" name="plan_id" bind:value={subPlanId} required class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm">
-              {#each plans as p}
-                <option value={p.id}>{p.name} ({p.price_monthly} {p.currency}/mes)</option>
-              {/each}
-            </select>
+            <Combobox
+              id="s-plan"
+              name="plan_id"
+              bind:value={subPlanId}
+              options={plans.map((p) => ({ value: p.id, label: `${p.name} (${p.price_monthly} ${p.currency}/mes)` }))}
+              compact={true}
+              clearable={false}
+              buttonClass="rounded-xl text-sm"
+            />
           </div>
           <div>
             <label for="s-cycle" class="block text-xs font-bold text-text-muted mb-1">Ciclo</label>
-            <select id="s-cycle" name="billing_cycle" bind:value={subCycle} class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm">
-              <option value="monthly">Mensual</option>
-              <option value="yearly">Anual</option>
-              <option value="custom">Personalizado</option>
-            </select>
+            <Combobox
+              id="s-cycle"
+              name="billing_cycle"
+              bind:value={subCycle}
+              options={[
+                { value: 'monthly', label: 'Mensual' },
+                { value: 'yearly', label: 'Anual' },
+                { value: 'custom', label: 'Personalizado' },
+              ]}
+              compact={true}
+              clearable={false}
+              buttonClass="rounded-xl text-sm"
+            />
           </div>
           <div>
             <label for="s-status" class="block text-xs font-bold text-text-muted mb-1">Estado</label>
-            <select id="s-status" name="status" bind:value={subStatus} class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm">
-              <option value="active">Activa</option>
-              <option value="trial">Prueba (Trial)</option>
-              <option value="past_due">En mora</option>
-              <option value="suspended">Suspendida</option>
-              <option value="cancelled">Cancelada</option>
-            </select>
+            <Combobox
+              id="s-status"
+              name="status"
+              bind:value={subStatus}
+              options={[
+                { value: 'active', label: 'Activa' },
+                { value: 'trial', label: 'Prueba (Trial)' },
+                { value: 'past_due', label: 'En mora' },
+                { value: 'suspended', label: 'Suspendida' },
+                { value: 'cancelled', label: 'Cancelada' },
+              ]}
+              compact={true}
+              clearable={false}
+              buttonClass="rounded-xl text-sm"
+            />
           </div>
           <div>
             <label for="s-grace" class="block text-xs font-bold text-text-muted mb-1">Días de gracia</label>
@@ -1331,7 +1379,22 @@
           <div><label for="p-name" class="block text-xs font-bold text-text-muted mb-1">Nombre *</label><input id="p-name" type="text" name="name" bind:value={planName} required class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm" /></div>
           <div><label for="p-m" class="block text-xs font-bold text-text-muted mb-1">Precio Mensual</label><input id="p-m" type="number" step="0.01" name="price_monthly" bind:value={planMonthly} class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm" /></div>
           <div><label for="p-y" class="block text-xs font-bold text-text-muted mb-1">Precio Anual</label><input id="p-y" type="number" step="0.01" name="price_yearly" bind:value={planYearly} class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm" /></div>
-          <div><label for="p-cur" class="block text-xs font-bold text-text-muted mb-1">Moneda</label><select id="p-cur" name="currency" bind:value={planCurrency} class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm"><option value="USD">USD</option><option value="VES">VES</option><option value="EUR">EUR</option></select></div>
+          <div>
+            <label for="p-cur" class="block text-xs font-bold text-text-muted mb-1">Moneda</label>
+            <Combobox
+              id="p-cur"
+              name="currency"
+              bind:value={planCurrency}
+              options={[
+                { value: 'USD', label: 'USD' },
+                { value: 'VES', label: 'VES' },
+                { value: 'EUR', label: 'EUR' },
+              ]}
+              compact={true}
+              clearable={false}
+              buttonClass="rounded-xl text-sm"
+            />
+          </div>
           <div><label for="p-g" class="block text-xs font-bold text-text-muted mb-1">Días gracia</label><input id="p-g" type="number" name="grace_days" bind:value={planGraceDays} class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm" /></div>
           <div><label for="p-b" class="block text-xs font-bold text-text-muted mb-1">Máx. Sucursales (0=∞)</label><input id="p-b" type="number" name="max_branches" bind:value={planMaxBranches} class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm" /></div>
           <div><label for="p-u" class="block text-xs font-bold text-text-muted mb-1">Máx. Usuarios (0=∞)</label><input id="p-u" type="number" name="max_users" bind:value={planMaxUsers} class="w-full px-3.5 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-sm" /></div>
@@ -1373,7 +1436,21 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div><label for="m-code" class="block text-xs font-bold text-text-muted mb-1">Código *</label><input id="m-code" type="text" name="code" bind:value={methodCode} required class="w-full px-3 py-2 rounded-xl border border-border-bold bg-surface-soft text-text-base text-xs font-mono" /></div>
           <div><label for="m-label" class="block text-xs font-bold text-text-muted mb-1">Nombre *</label><input id="m-label" type="text" name="label" bind:value={methodLabel} required class="w-full px-3 py-2 rounded-xl border border-border-bold bg-surface-soft text-text-base text-xs" /></div>
-          <div><label for="m-cur" class="block text-xs font-bold text-text-muted mb-1">Moneda</label><select id="m-cur" name="currency" bind:value={methodCurrency} class="w-full px-3 py-2 rounded-xl border border-border-bold bg-surface-soft text-text-base text-xs"><option value="USD">USD</option><option value="VES">VES</option><option value="USDT">USDT</option></select></div>
+          <div>
+            <label for="m-cur" class="block text-xs font-bold text-text-muted mb-1">Moneda</label>
+            <Combobox
+              id="m-cur"
+              name="currency"
+              bind:value={methodCurrency}
+              options={[
+                { value: 'USD', label: 'USD' },
+                { value: 'VES', label: 'VES' },
+                { value: 'USDT', label: 'USDT' },
+              ]}
+              clearable={false}
+              buttonClass="h-9 rounded-xl text-xs"
+            />
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

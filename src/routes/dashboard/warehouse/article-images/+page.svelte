@@ -5,13 +5,11 @@
   import { fade } from "svelte/transition";
   import {
     Package,
-    Search,
     Store,
     Box,
     Image as ImageIcon,
     ImagePlus,
     ListFilter,
-    X,
     UploadCloud,
     Loader2,
     RefreshCw,
@@ -23,6 +21,7 @@
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import type { PageData, ActionData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -353,26 +352,13 @@
       <div
         class="col-span-1 md:col-span-2 lg:col-span-1 flex items-center gap-2 z-[60]"
       >
-        <form onsubmit={handleSearch} class="relative group h-[46px] flex-1">
-          <input
-            type="text"
-            bind:value={searchTerm}
-            placeholder="Buscar código, descripción o referencia..."
-            class="w-full h-full bg-surface-raised pl-4 pr-12 rounded-2xl text-sm border border-white/5 focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/50 transition-all outline-none shadow-inner"
-          />
-          <button
-            type="submit"
-            disabled={isSearching}
-            class="absolute right-1 top-1 bottom-1 w-10 flex items-center justify-center bg-surface-soft hover:bg-surface-strong text-brand-400 rounded-xl transition-all border border-white/5 active:scale-95 disabled:opacity-50"
-            title="Buscar"
-          >
-            {#if isSearching}
-              <span class="animate-pulse text-xs">...</span>
-            {:else}
-              <Search size={16} />
-            {/if}
-          </button>
-        </form>
+        <SearchBar
+          class="flex-1"
+          bind:value={searchTerm}
+          placeholder="Buscar código, descripción o referencia..."
+          {isSearching}
+          onsubmit={handleSearch}
+        />
         <BarcodeScanner
           onScan={(code) => {
             searchTerm = code;

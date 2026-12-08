@@ -1347,7 +1347,7 @@
                   bind:value={selectedBranch}
                   placeholder="Sucursal de Compra..."
                   icon={Store}
-                  class="w-full h-14"
+                  class="w-full"
                   onchange={() => handleSearch()}
                 />
               </div>
@@ -1358,8 +1358,8 @@
                 bind:value={rifInput}
                 isSearching={searchingSupplier}
                 placeholder="J123456789"
-                className="w-full h-14"
-                onsubmit={(e: Event) => {
+                className="w-full"
+                onsubmit={() => {
                   const form = document.querySelector(
                     'form[action="?/searchSupplier"]',
                   ) as HTMLFormElement;
@@ -1834,28 +1834,20 @@
                 placeholder="Sucursal..."
                 icon={Store}
                 onchange={() => handleSearch()}
-                class="w-full h-14"
+                class="w-full"
               />
             </div>
           {/if}
 
           <!-- Buscador + Scanner -->
           <div class="flex items-center gap-2 col-span-2 {data.branches?.length > 1 ? 'lg:col-span-1' : 'lg:col-span-2'}">
-            <form onsubmit={handleSearch} class="relative group flex-1 h-14">
-              <input
-                type="text"
-                placeholder="Buscar código o descripción..."
-                bind:value={searchTerm}
-                class="w-full h-full bg-surface-base pl-6 pr-14 rounded-2xl border border-border-subtle focus:border-brand-500/30 outline-none transition-all font-bold text-sm placeholder:font-normal placeholder:text-text-secondary/30"
-              />
-              <button
-                type="submit"
-                class="absolute right-1 top-1 bottom-1 w-12 flex items-center justify-center bg-surface-soft hover:bg-surface-strong text-brand-400 rounded-xl transition-all border border-border-subtle active:scale-95"
-                title="Buscar Artículos"
-              >
-                <Search size={18} />
-              </button>
-            </form>
+            <SearchBar
+              bind:value={searchTerm}
+              isSearching={loadingArticles}
+              onsubmit={handleSearch}
+              placeholder="Buscar código o descripción..."
+              className="flex-1"
+            />
             <BarcodeScanner
               onScan={(code) => {
                 searchTerm = code;
@@ -1875,7 +1867,7 @@
               placeholder="Líneas (Todas)"
               allLabel="Líneas (Todas)"
               onchange={handleSearch}
-              class="w-full h-14"
+              class="w-full"
             />
           </div>
 
@@ -1890,7 +1882,7 @@
               placeholder="Categorías (Todas)"
               allLabel="Categorías (Todas)"
               onchange={() => handleSearch()}
-              class="w-full h-14"
+              class="w-full"
             />
           </div>
 
@@ -1931,14 +1923,14 @@
               {/if}
             </button>
 
-            <div class="flex items-center bg-white/5 border border-white/5 p-1 rounded-xl h-full">
+            <div class="filter-tabs h-full flex-nowrap">
               <button
                 onclick={() => toggleCurrency(true)}
-                class={`px-3 h-full rounded-lg text-[10px] font-black transition-all cursor-pointer ${showUSD ? "bg-brand-500 text-white" : "text-text-muted hover:text-white"}`}
+                class={`filter-tab h-full py-0 px-3 ${showUSD ? "filter-tab-active" : "filter-tab-inactive"}`}
               >USD</button>
               <button
                 onclick={() => toggleCurrency(false)}
-                class={`px-3 h-full rounded-lg text-[10px] font-black transition-all cursor-pointer ${!showUSD ? "bg-brand-500 text-white" : "text-text-muted hover:text-white"}`}
+                class={`filter-tab h-full py-0 px-3 ${!showUSD ? "filter-tab-active" : "filter-tab-inactive"}`}
               >Bs.</button>
             </div>
           </div>
@@ -2040,29 +2032,27 @@
                       </span>
                     </div>
 
-                    <div class="relative group">
-                      <select
-                        bind:value={selectedItemWarehouse[article.co_art || article.codigo]}
-                        class="w-full h-11 bg-surface-soft hover:bg-surface-strong rounded-xl px-4 text-xs font-black outline-none border border-border-subtle appearance-none transition-all cursor-pointer text-text-muted hover:text-text-base"
-                      >
-                        {#if article.disponibilidad && article.disponibilidad.length > 0}
-                          {#each article.disponibilidad as alm}
-                            <option value={alm.co_alma} class="bg-surface-dark text-white text-sm">
-                              {alm.des_alma || alm.co_alma} ({alm.stock || 0})
-                            </option>
-                          {/each}
-                        {:else if data.context?.warehouses && data.context.warehouses.length > 0}
-                          {#each data.context.warehouses as alm}
-                            <option value={alm.co_alma} class="bg-surface-dark text-white text-sm">
-                              {alm.des_alma || alm.co_alma} (0)
-                            </option>
-                          {/each}
-                        {:else}
-                          <option value="01" class="bg-surface-dark text-white text-sm">Principal (01)</option>
-                        {/if}
-                      </select>
-                      <ChevronDown size={14} class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted opacity-50 pointer-events-none" />
-                    </div>
+                    <Combobox
+                      options={article.disponibilidad && article.disponibilidad.length > 0
+                        ? article.disponibilidad.map((alm: any) => ({
+                            value: alm.co_alma,
+                            label: `${alm.des_alma || alm.co_alma} (${alm.stock || 0})`
+                          }))
+                        : data.context?.warehouses && data.context.warehouses.length > 0
+                          ? data.context.warehouses.map((alm: any) => ({
+                              value: alm.co_alma,
+                              label: `${alm.des_alma || alm.co_alma} (0)`
+                            }))
+                          : [{ value: "01", label: "Principal (01)" }]}
+                      value={selectedItemWarehouse[article.co_art || article.codigo] ?? ""}
+                      onchange={(v) => {
+                        selectedItemWarehouse[article.co_art || article.codigo] = v;
+                      }}
+                      buttonClass="h-11 rounded-xl text-xs"
+                      compact={true}
+                      clearable={false}
+                      class="w-full"
+                    />
                   </div>
 
                   <div class="flex items-center gap-2 mt-4">
@@ -2274,25 +2264,12 @@
           <div class="glass rounded-[32px] border border-border-subtle overflow-hidden">
             <div class="p-6 md:p-8 border-b border-border-subtle flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-surface-soft/50">
               <!-- Buscador en Renglones -->
-              <div class="relative flex-1 max-w-xl">
-                <Search size={16} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                <input
-                  type="text"
-                  bind:value={cartSearchTerm}
-                  placeholder={`Buscar artículo en renglones (${cart.length})...`}
-                  class="w-full h-12 pl-11 pr-10 rounded-2xl bg-surface-base border border-border-subtle focus:border-brand-500/50 outline-none text-xs font-bold text-text-base transition-all placeholder:text-text-muted"
-                />
-                {#if cartSearchTerm}
-                  <button
-                    type="button"
-                    onclick={() => (cartSearchTerm = '')}
-                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-white transition-colors cursor-pointer"
-                    title="Limpiar búsqueda"
-                  >
-                    <X size={14} />
-                  </button>
-                {/if}
-              </div>
+              <SearchBar
+                bind:value={cartSearchTerm}
+                placeholder={`Buscar artículo en renglones (${cart.length})...`}
+                compact={true}
+                className="flex-1 max-w-xl"
+              />
 
               <!-- Botón Agregar Artículo -->
               <button
@@ -2388,30 +2365,25 @@
 
                       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <!-- Almacén Selector con descripción -->
-                        <div class="relative group/sel">
-                          <select
-                            value={item.co_alma_selected}
-                            onchange={(e) => updateCartWarehouse(i, e.currentTarget.value)}
-                            class="w-full h-11 bg-surface-soft rounded-xl px-4 text-sm font-black outline-none border border-border-subtle appearance-none cursor-pointer focus:border-brand-500/30 transition-all hover:bg-surface-strong"
-                          >
-                            {#if item.disponibilidad && item.disponibilidad.length > 0}
-                              {#each item.disponibilidad as alm}
-                                <option value={alm.co_alma} class="bg-surface-base text-text-base text-sm">
-                                  {alm.des_alma || alm.co_alma} ({alm.stock || 0})
-                                </option>
-                              {/each}
-                            {:else if data.context?.warehouses && data.context.warehouses.length > 0}
-                              {#each data.context.warehouses as alm}
-                                <option value={alm.co_alma} class="bg-surface-base text-text-base text-sm">
-                                  {alm.des_alma || alm.co_alma} (0)
-                                </option>
-                              {/each}
-                            {:else}
-                              <option value="01" class="bg-surface-base text-text-base text-sm">Principal (01)</option>
-                            {/if}
-                          </select>
-                          <ChevronDown size={14} class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted group-hover/sel:text-brand-400 transition-colors pointer-events-none" />
-                        </div>
+                        <Combobox
+                          options={item.disponibilidad && item.disponibilidad.length > 0
+                            ? item.disponibilidad.map((alm: any) => ({
+                                value: alm.co_alma,
+                                label: `${alm.des_alma || alm.co_alma} (${alm.stock || 0})`
+                              }))
+                            : data.context?.warehouses && data.context.warehouses.length > 0
+                              ? data.context.warehouses.map((alm: any) => ({
+                                  value: alm.co_alma,
+                                  label: `${alm.des_alma || alm.co_alma} (0)`
+                                }))
+                              : [{ value: "01", label: "Principal (01)" }]}
+                          value={item.co_alma_selected ?? ""}
+                          onchange={(v) => updateCartWarehouse(i, v)}
+                          buttonClass="h-11 rounded-xl text-sm"
+                          compact={true}
+                          clearable={false}
+                          class="w-full"
+                        />
 
                         <!-- Costo Unitario Editable en Renglón -->
                         <div class="relative group/sel">
@@ -2529,14 +2501,14 @@
                 <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-text-muted">
                   Total Documento
                 </h4>
-                <div class="flex bg-surface-base p-1 rounded-xl border border-border-bold shadow-lg">
+                <div class="filter-tabs">
                   <button
                     onclick={() => toggleCurrency(true)}
-                    class={`px-5 py-2 rounded-lg text-xs font-black transition-all duration-300 cursor-pointer ${showUSD ? "bg-brand-600 text-white shadow-lg scale-105" : "text-text-muted hover:text-text-base"}`}
+                    class={`filter-tab ${showUSD ? "filter-tab-active" : "filter-tab-inactive"}`}
                   >USD</button>
                   <button
                     onclick={() => toggleCurrency(false)}
-                    class={`px-5 py-2 rounded-lg text-xs font-black transition-all duration-300 cursor-pointer ${!showUSD ? "bg-brand-600 text-white shadow-lg scale-105" : "text-text-muted hover:text-text-base"}`}
+                    class={`filter-tab ${!showUSD ? "filter-tab-active" : "filter-tab-inactive"}`}
                   >BS</button>
                 </div>
               </div>
@@ -2552,13 +2524,21 @@
                 <div class="flex justify-between items-center text-base font-bold">
                   <div class="flex items-center gap-3">
                     <span class="text-text-muted">I.V.A</span>
-                    <select
-                      bind:value={orderTaxRate}
-                      class="bg-surface-strong border border-border-bold text-[10px] font-black text-brand-400 cursor-pointer outline-none hover:bg-surface-soft rounded-lg px-3 py-1.5 transition-all shadow-sm"
-                    >
-                      <option value={16} class="bg-surface-base font-sans text-sm">Cargar 16%</option>
-                      <option value={0} class="bg-surface-base font-sans text-sm">Exento 0%</option>
-                    </select>
+                    <Combobox
+                      options={[
+                        { value: "16", label: "Cargar 16%" },
+                        { value: "0", label: "Exento 0%" }
+                      ]}
+                      value={String(orderTaxRate)}
+                      onchange={(v) => {
+                        orderTaxRate = Number(v);
+                      }}
+                      buttonClass="h-8 rounded-lg text-xs"
+                      compact={true}
+                      clearable={false}
+                      searchable={false}
+                      class="w-[140px]"
+                    />
                   </div>
                   <span class="font-mono text-brand-400">
                     {totals().symbol} {totals().iva.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -2815,7 +2795,7 @@
     transition:fade
   >
     <div
-      class="flex items-center gap-1 bg-surface-raised/95 border border-border-bold p-1.5 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.6)] backdrop-blur-xl cursor-grab active:cursor-grabbing"
+      class="filter-tabs bg-surface-raised/95 border-border-bold shadow-[0_20px_50px_rgba(0,0,0,0.6)] backdrop-blur-xl cursor-grab active:cursor-grabbing"
     >
       <!-- Grab handle dots on the left -->
       <div class="flex flex-col gap-0.5 px-1.5 opacity-40 shrink-0">
@@ -2835,20 +2815,20 @@
       
       <button
         onclick={() => toggleCurrency(true)}
-        class={`h-11 px-5 rounded-xl text-xs font-black tracking-widest transition-all duration-300 flex items-center gap-2 cursor-pointer ${
+        class={`filter-tab ${
           showUSD
-            ? "bg-brand-600 text-white shadow-lg shadow-brand-500/20 scale-105"
-            : "text-text-muted hover:text-text-base hover:bg-white/5"
+            ? "filter-tab-active"
+            : "filter-tab-inactive"
         }`}
       >
         USD
       </button>
       <button
         onclick={() => toggleCurrency(false)}
-        class={`h-11 px-5 rounded-xl text-xs font-black tracking-widest transition-all duration-300 flex items-center gap-2 cursor-pointer ${
+        class={`filter-tab ${
           !showUSD
-            ? "bg-brand-600 text-white shadow-lg shadow-brand-500/20 scale-105"
-            : "text-text-muted hover:text-text-base hover:bg-white/5"
+            ? "filter-tab-active"
+            : "filter-tab-inactive"
         }`}
       >
         BS
@@ -3123,15 +3103,19 @@
 
               <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
                 {#if importSheets.length > 1}
-                  <select
+                  <Combobox
+                    options={importSheets.map((sheet: string) => ({
+                      value: sheet,
+                      label: `Hoja: ${sheet}`
+                    }))}
                     value={selectedSheet}
-                    onchange={(e) => handleSheetChange(e.currentTarget.value)}
-                    class="h-9 px-3 rounded-xl bg-surface-base text-xs font-bold text-text-base border border-border-subtle outline-none cursor-pointer"
-                  >
-                    {#each importSheets as sheet}
-                      <option value={sheet}>Hoja: {sheet}</option>
-                    {/each}
-                  </select>
+                    onchange={(v) => handleSheetChange(v)}
+                    buttonClass="h-9 rounded-xl text-xs"
+                    compact={true}
+                    clearable={false}
+                    searchable={false}
+                    class="min-w-[160px]"
+                  />
                 {/if}
 
                 <button
@@ -3155,18 +3139,13 @@
                   </label>
                   <span class="text-[9px] font-bold text-text-muted uppercase">Requerido</span>
                 </div>
-                <div class="relative">
-                  <select
-                    id="codeColSelect"
-                    bind:value={selectedCodeCol}
-                    class="w-full h-12 bg-surface-base rounded-xl px-4 text-xs font-black text-text-base border border-border-subtle appearance-none cursor-pointer focus:border-brand-500/50 outline-none transition-all pr-10"
-                  >
-                    {#each detectedColumns as col}
-                      <option value={col}>{col}</option>
-                    {/each}
-                  </select>
-                  <ChevronDown size={16} class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                </div>
+                <Combobox
+                  id="codeColSelect"
+                  options={detectedColumns.map((col: string) => ({ value: col, label: col }))}
+                  bind:value={selectedCodeCol}
+                  clearable={false}
+                  class="w-full"
+                />
                 <p class="text-[10px] text-text-muted">Identifica el código o SKU del producto en Profit.</p>
               </div>
 
@@ -3178,18 +3157,13 @@
                   </label>
                   <span class="text-[9px] font-bold text-text-muted uppercase">Requerido</span>
                 </div>
-                <div class="relative">
-                  <select
-                    id="qtyColSelect"
-                    bind:value={selectedQtyCol}
-                    class="w-full h-12 bg-surface-base rounded-xl px-4 text-xs font-black text-text-base border border-border-subtle appearance-none cursor-pointer focus:border-brand-500/50 outline-none transition-all pr-10"
-                  >
-                    {#each detectedColumns as col}
-                      <option value={col}>{col}</option>
-                    {/each}
-                  </select>
-                  <ChevronDown size={16} class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                </div>
+                <Combobox
+                  id="qtyColSelect"
+                  options={detectedColumns.map((col: string) => ({ value: col, label: col }))}
+                  bind:value={selectedQtyCol}
+                  clearable={false}
+                  class="w-full"
+                />
                 <p class="text-[10px] text-text-muted">Unidades numéricas a comprar por artículo.</p>
               </div>
 
@@ -3201,19 +3175,15 @@
                   </label>
                   <span class="text-[9px] font-bold text-emerald-400 uppercase">Opcional</span>
                 </div>
-                <div class="relative">
-                  <select
-                    id="costColSelect"
-                    bind:value={selectedCostCol}
-                    class="w-full h-12 bg-surface-base rounded-xl px-4 text-xs font-black text-text-base border border-border-subtle appearance-none cursor-pointer focus:border-brand-500/50 outline-none transition-all pr-10"
-                  >
-                    <option value="">(No importar costo)</option>
-                    {#each detectedColumns as col}
-                      <option value={col}>{col}</option>
-                    {/each}
-                  </select>
-                  <ChevronDown size={16} class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                </div>
+                <Combobox
+                  id="costColSelect"
+                  options={detectedColumns.map((col: string) => ({ value: col, label: col }))}
+                  bind:value={selectedCostCol}
+                  placeholder="(No importar costo)"
+                  allLabel="(No importar costo)"
+                  clearable={true}
+                  class="w-full"
+                />
                 <p class="text-[10px] text-text-muted">Costo / precio unitario del archivo (si aplica).</p>
               </div>
 

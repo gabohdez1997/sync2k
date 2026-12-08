@@ -8,12 +8,10 @@
         Percent,
         ShieldCheck,
         Package,
-        Search,
         RefreshCw,
         FileSpreadsheet,
         AlertTriangle,
         Filter,
-        X,
         CheckCircle2,
         XCircle,
         Layers,
@@ -22,6 +20,7 @@
         Printer,
     } from "lucide-svelte";
     import Combobox from "$lib/components/ui/Combobox.svelte";
+    import SearchBar from "$lib/components/ui/SearchBar.svelte";
     import { goto } from "$app/navigation";
     import * as XLSX from "xlsx";
     import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
@@ -620,22 +619,12 @@
             {/if}
         </div>
 
-        <div class="relative w-full md:w-80">
-            <Search size={15} class="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
-            <input
-                type="text"
+        <div class="w-full md:w-80">
+            <SearchBar
                 bind:value={searchTerm}
                 placeholder="Buscar cliente, RIF, doc, control, Z..."
-                class="w-full pl-9 pr-8 py-2 bg-surface-sunken border border-border-subtle rounded-xl text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-500"
+                compact={true}
             />
-            {#if searchTerm}
-                <button
-                    onclick={() => (searchTerm = "")}
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
-                >
-                    <X size={14} />
-                </button>
-            {/if}
         </div>
     </div>
 

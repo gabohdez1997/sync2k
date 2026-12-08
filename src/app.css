@@ -146,6 +146,26 @@
   .header-select {
     @apply h-10 rounded-xl bg-surface-raised border border-border-subtle shadow-xs text-sm font-semibold text-text-base px-3.5 focus:border-brand-500 outline-none cursor-pointer transition-all;
   }
+
+  .search-input {
+    @apply w-full bg-surface-raised rounded-2xl border border-border-subtle focus:border-brand-500/40 focus:ring-2 focus:ring-brand-500/15 outline-none text-text-base text-sm font-bold placeholder:font-normal placeholder:text-text-muted transition-all;
+  }
+
+  .filter-tabs {
+    @apply inline-flex flex-wrap items-center gap-1 bg-surface-soft/60 border border-border-subtle p-1.5 rounded-2xl;
+  }
+
+  .filter-tab {
+    @apply px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap;
+  }
+
+  .filter-tab-inactive {
+    @apply text-text-muted hover:text-text-base hover:bg-surface-strong/60;
+  }
+
+  .filter-tab-active {
+    @apply bg-brand-600 text-white shadow-lg shadow-brand-600/20;
+  }
 }
 
 /* Scrollbar customization */

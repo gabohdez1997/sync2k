@@ -30,6 +30,7 @@
     PaymentReport,
     SubscriptionPlan,
   } from '$lib/server/saas';
+  import Combobox from '$lib/components/ui/Combobox.svelte';
   import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
 
@@ -373,28 +374,30 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label class="block text-xs font-bold text-text-muted mb-1">Plan a renovar</label>
-                  <select
+                  <Combobox
                     name="plan_id"
                     bind:value={selectedPlanId}
-                    class="w-full px-3 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-xs"
-                  >
-                    {#each plans as p}
-                      <option value={p.id}>{p.name} (${p.price_monthly}/mes)</option>
-                    {/each}
-                  </select>
+                    options={plans.map((p) => ({ value: p.id, label: `${p.name} ($${p.price_monthly}/mes)` }))}
+                    compact={true}
+                    clearable={false}
+                    buttonClass="rounded-xl text-xs"
+                  />
                 </div>
 
                 <div>
                   <label class="block text-xs font-bold text-text-muted mb-1">Modalidad</label>
-                  <select
+                  <Combobox
                     name="billing_cycle"
                     value={billingCycle}
-                    onchange={(e) => onCycleChange((e.currentTarget.value as 'monthly' | 'yearly'))}
-                    class="w-full px-3 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-xs"
-                  >
-                    <option value="monthly">Mensual</option>
-                    <option value="yearly">Anual (12 meses)</option>
-                  </select>
+                    options={[
+                      { value: 'monthly', label: 'Mensual' },
+                      { value: 'yearly', label: 'Anual (12 meses)' },
+                    ]}
+                    onchange={(val) => onCycleChange(val as 'monthly' | 'yearly')}
+                    compact={true}
+                    clearable={false}
+                    buttonClass="rounded-xl text-xs"
+                  />
                 </div>
 
                 <div>
@@ -413,30 +416,31 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label class="block text-xs font-bold text-text-muted mb-1">Método de pago *</label>
-                  <select
+                  <Combobox
                     name="payment_method_id"
                     value={selectedMethodId}
-                    onchange={(e) => onMethodChange(e.currentTarget.value)}
-                    required
-                    class="w-full px-3 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-xs"
-                  >
-                    {#each paymentMethods as m}
-                      <option value={m.id}>{m.label}</option>
-                    {/each}
-                  </select>
+                    options={paymentMethods.map((m) => ({ value: m.id, label: m.label }))}
+                    onchange={(val) => onMethodChange(val)}
+                    compact={true}
+                    clearable={false}
+                    buttonClass="rounded-xl text-xs"
+                  />
                 </div>
 
                 <div>
                   <label class="block text-xs font-bold text-text-muted mb-1">Moneda *</label>
-                  <select
+                  <Combobox
                     name="currency"
                     bind:value={currency}
-                    class="w-full px-3 py-2.5 rounded-xl border border-border-bold bg-surface-soft text-text-base text-xs"
-                  >
-                    <option value="USD">USD</option>
-                    <option value="VES">VES (Bs.)</option>
-                    <option value="USDT">USDT</option>
-                  </select>
+                    options={[
+                      { value: 'USD', label: 'USD' },
+                      { value: 'VES', label: 'VES (Bs.)' },
+                      { value: 'USDT', label: 'USDT' },
+                    ]}
+                    compact={true}
+                    clearable={false}
+                    buttonClass="rounded-xl text-xs"
+                  />
                 </div>
 
                 <div>

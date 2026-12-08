@@ -5,7 +5,6 @@
   import { 
     Building, 
     Plus, 
-    Search, 
     MoreVertical, 
     Pen, 
     Trash2, 
@@ -23,6 +22,7 @@
   } from 'lucide-svelte';
   import type { PageData, ActionData } from './$types';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import SearchBar from '$lib/components/ui/SearchBar.svelte';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -102,13 +102,10 @@
 
   <!-- Search and Stats -->
   <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
-    <div class="lg:col-span-3 h-14 relative">
-      <Search class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" size={20} />
-      <input 
-        type="text" 
-        placeholder="Buscar por nombre o identificador..."
+    <div class="lg:col-span-3 self-center">
+      <SearchBar
         bind:value={searchTerm}
-        class="w-full h-full glass pl-12 pr-4 rounded-2xl border border-border-subtle focus:border-brand-500/50 outline-hidden transition-all text-lg"
+        placeholder="Buscar por nombre o identificador..."
       />
     </div>
     <div class="glass rounded-2xl border border-border-subtle p-4 flex items-center gap-4">

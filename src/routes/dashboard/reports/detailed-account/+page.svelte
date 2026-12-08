@@ -263,21 +263,19 @@
 
         <!-- Status Filter -->
         <div class="w-full xl:w-64">
-            <div class="relative w-full h-12 bg-surface-soft border border-border-subtle rounded-xl flex items-center px-3 group focus-within:border-brand-500/50 transition-all">
-                <Clock size={16} class="text-text-muted mr-2.5 shrink-0" />
-                <select 
-                    bind:value={filterStatus} 
-                    onchange={applyFilters}
-                    class="w-full h-full bg-transparent outline-none text-sm text-text-base font-bold cursor-pointer appearance-none pr-8"
-                >
-                    <option value="all" class="bg-surface-raised text-text-base">Todos los Saldos</option>
-                    <option value="vencidos" class="bg-surface-raised text-text-base">Vencidos (Overdue)</option>
-                    <option value="por_vencer" class="bg-surface-raised text-text-base">Por Vencer (Upcoming)</option>
-                </select>
-                <div class="pointer-events-none absolute right-3 flex items-center text-text-muted">
-                    <Filter size={14} />
-                </div>
-            </div>
+            <Combobox
+                options={[
+                    { value: "all", label: "Todos los Saldos" },
+                    { value: "vencidos", label: "Vencidos (Overdue)" },
+                    { value: "por_vencer", label: "Por Vencer (Upcoming)" }
+                ]}
+                bind:value={filterStatus}
+                placeholder="Estado de saldo..."
+                icon={Clock}
+                clearable={false}
+                class="w-full"
+                onchange={() => applyFilters()}
+            />
         </div>
 
         <!-- Search Bar -->

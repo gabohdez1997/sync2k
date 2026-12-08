@@ -20,13 +20,16 @@
     FileText,
     Check,
     Box,
-    Package
+    Package,
+    Store
   } from "lucide-svelte";
   import type { PageData } from "./$types";
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
 
   let { data }: { data: PageData } = $props();
 
@@ -233,57 +236,36 @@
   <PageHeader title="Consultor de Precios" icon={Search}>
     {#snippet actions()}
       {#if data.branches && data.branches.length > 1}
-        <select
+        <Combobox
+          options={data.branches.map((b: any) => ({ value: b.id, label: b.name }))}
           bind:value={selectedBranchId}
-          onchange={handleBranchChange}
-          aria-label="Sucursal"
-          class="header-select"
-        >
-          {#each data.branches as branch}
-            <option value={branch.id}>{branch.name}</option>
-          {/each}
-        </select>
+          onchange={() => handleBranchChange()}
+          placeholder="Sucursal..."
+          icon={Store}
+          compact={true}
+          clearable={false}
+          class="min-w-[180px]"
+        />
       {/if}
     {/snippet}
   </PageHeader>
 
   <!-- Buscador Principal -->
   <div class="glass p-4 rounded-3xl border border-border-subtle shadow-2xl relative z-10">
-    <div class="flex items-center gap-2 w-full h-14">
-      <form onsubmit={(e) => { e.preventDefault(); handleSearch(); }} class="relative group flex-1 h-full">
-        <input
-          bind:this={searchInputRef}
-          type="text"
-          bind:value={searchQuery}
-          placeholder="Buscar por descripción, código o referencia del artículo..."
-          class="w-full h-full bg-surface-base pl-6 pr-14 rounded-2xl border border-border-subtle focus:border-brand-500/30 outline-none transition-all font-bold text-sm placeholder:font-normal placeholder:text-text-secondary/30"
-        />
-        {#if searchQuery}
-          <button
-            type="button"
-            onclick={clearSearch}
-            class="absolute right-14 top-1/2 -translate-y-1/2 text-text-muted hover:text-brand-500 transition-colors"
-          >
-            <X size={18} />
-          </button>
-        {/if}
-        <button
-          type="submit"
-          disabled={searching}
-          class="absolute right-1 top-1 bottom-1 w-12 flex items-center justify-center bg-surface-soft hover:bg-surface-strong text-brand-400 rounded-xl transition-all border border-border-subtle active:scale-95 disabled:opacity-50 cursor-pointer"
-          title="Buscar"
-        >
-          {#if searching}
-            <Loader2 size={18} class="animate-spin text-brand-500" />
-          {:else}
-            <Search size={18} />
-          {/if}
-        </button>
-      </form>
+    <div class="flex items-center gap-2 w-full">
+      <SearchBar
+        bind:value={searchQuery}
+        bind:inputEl={searchInputRef}
+        isSearching={searching}
+        onsubmit={() => handleSearch()}
+        onclear={clearSearch}
+        placeholder="Buscar por descripción, código o referencia del artículo..."
+        className="flex-1"
+      />
 
       <button
         onclick={toggleScanner}
-        class="h-full px-5 bg-surface-soft hover:bg-surface-strong border border-border-subtle rounded-2xl flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest text-text-muted hover:text-text-base transition-all active:scale-95 cursor-pointer shrink-0"
+        class="h-12 px-5 bg-surface-soft hover:bg-surface-strong border border-border-subtle rounded-2xl flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest text-text-muted hover:text-text-base transition-all active:scale-95 cursor-pointer shrink-0"
         title="Escanear QR"
       >
         <Camera size={16} class="text-brand-400" />

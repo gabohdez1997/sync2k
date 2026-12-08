@@ -32,6 +32,7 @@
   } from "lucide-svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import { notifyError } from "$lib/utils/errorHandler";
 
   let { data } = $props();
@@ -581,37 +582,25 @@
                 class="glass p-5 rounded-3xl border border-white/5 space-y-4"
               >
                 <div class="flex items-center gap-2">
-                  <form
-                    class="relative flex-1 h-14"
-                    onsubmit={(e) => {
-                      e.preventDefault();
-                      runBlindSearch();
+                  <SearchBar
+                    class="flex-1"
+                    bind:value={searchTerm}
+                    oninput={() => {
+                      if (activeRound === 3) r3Filter = searchTerm;
                     }}
-                  >
-                    <input
-                      type="text"
-                      bind:value={searchTerm}
-                      oninput={() => {
-                        if (activeRound === 3) r3Filter = searchTerm;
-                      }}
-                      placeholder={activeRound === 3
-                        ? "Filtrar artículos con diferencia en este sitio..."
-                        : "Escanear QR o buscar por código, descripción, modelo o ref..."}
-                      class="w-full h-full bg-surface-base pl-5 pr-14 rounded-2xl border border-white/10 focus:border-brand-500/40 outline-none font-bold text-sm text-text-base placeholder:font-normal placeholder:text-text-muted/50"
-                    />
-                    <button
-                      type="submit"
-                      disabled={isSearching}
-                      class="absolute right-1.5 top-1.5 bottom-1.5 w-11 flex items-center justify-center bg-surface-soft hover:bg-surface-strong text-brand-400 rounded-xl border border-border-subtle cursor-pointer"
-                      title="Buscar artículo"
-                    >
-                      {#if isSearching}
-                        <Loader2 size={18} class="animate-spin" />
-                      {:else}
-                        <Search size={18} />
-                      {/if}
-                    </button>
-                  </form>
+                    onclear={() => {
+                      if (activeRound === 3) {
+                        r3Filter = "";
+                      } else {
+                        searchResults = [];
+                      }
+                    }}
+                    placeholder={activeRound === 3
+                      ? "Filtrar artículos con diferencia en este sitio..."
+                      : "Escanear QR o buscar por código, descripción, modelo o ref..."}
+                    {isSearching}
+                    onsubmit={() => runBlindSearch()}
+                  />
 
                   <BarcodeScanner
                     onScan={(code) => {

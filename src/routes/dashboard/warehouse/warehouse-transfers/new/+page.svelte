@@ -7,12 +7,12 @@
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import {
     ArrowRightLeft,
     Plus,
     Minus,
-    Search,
     Trash2,
     Store,
     Box,
@@ -23,7 +23,6 @@
     Package,
     Clock,
     Loader2,
-    X,
   } from "lucide-svelte";
 
   let { data, form } = $props();
@@ -578,7 +577,8 @@
                   bind:value={selectedBranchId}
                   placeholder="Seleccionar Sede..."
                   icon={Store}
-                  class="w-full h-14"
+                  clearable={false}
+                  class="w-full"
                   onchange={handleBranchSwitch}
                 />
               {/if}
@@ -589,21 +589,18 @@
               <label for="tras-alm-orig" class="text-xs font-bold uppercase tracking-wider text-text-muted ml-1">
                 Almacén Origen (Salida)
               </label>
-              <div class="relative">
-                <select
-                  id="tras-alm-orig"
-                  bind:value={almOrig}
-                  onchange={() => refreshOriginStocks()}
-                  class="w-full h-14 bg-surface-soft/60 border border-border-subtle rounded-2xl px-5 text-sm font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 appearance-none cursor-pointer pr-10"
-                >
-                  {#each origList as alm}
-                    <option value={alm.co_alma} class="bg-surface-raised text-text-base">
-                      {alm.des_alma || alm.nombre || alm.co_alma} ({alm.co_alma})
-                    </option>
-                  {/each}
-                </select>
-                <ChevronDown size={16} class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              </div>
+              <Combobox
+                id="tras-alm-orig"
+                options={origList.map((alm: any) => ({
+                  value: alm.co_alma,
+                  label: `${alm.des_alma || alm.nombre || alm.co_alma} (${alm.co_alma})`,
+                }))}
+                bind:value={almOrig}
+                icon={Package}
+                clearable={false}
+                class="w-full"
+                onchange={() => refreshOriginStocks()}
+              />
             </div>
 
             <!-- 3. Almacén Tránsito (Fijo) -->
@@ -622,18 +619,18 @@
               <label for="tras-mone" class="text-xs font-bold uppercase tracking-wider text-text-muted ml-1">
                 Moneda del Costo
               </label>
-              <div class="relative">
-                <select
-                  id="tras-mone"
-                  value={coMone}
-                  onchange={(e) => handleCurrencyChange((e.currentTarget as HTMLSelectElement).value)}
-                  class="w-full h-14 bg-surface-soft/60 border border-border-subtle rounded-2xl px-5 text-sm font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 appearance-none cursor-pointer pr-10"
-                >
-                  <option value="USD" class="bg-surface-raised text-text-base">USD ($)</option>
-                  <option value="BS" class="bg-surface-raised text-text-base">BS (Bolívares)</option>
-                </select>
-                <ChevronDown size={16} class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              </div>
+              <Combobox
+                id="tras-mone"
+                options={[
+                  { value: "USD", label: "USD ($)" },
+                  { value: "BS", label: "BS (Bolívares)" },
+                ]}
+                value={coMone}
+                clearable={false}
+                searchable={false}
+                class="w-full"
+                onchange={(val) => handleCurrencyChange(val)}
+              />
             </div>
           </div>
 
@@ -689,28 +686,13 @@
             </div>
 
             <div class="flex items-center gap-2 col-span-2 md:col-span-1">
-              <div class="relative group flex-1 h-14">
-                <input
-                  type="text"
-                  placeholder="Buscar código o descripción..."
-                  bind:value={searchTerm}
-                  onkeydown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleSearch();
-                    }
-                  }}
-                  class="w-full h-full bg-surface-base pl-6 pr-14 rounded-2xl border border-border-subtle focus:border-brand-500/30 outline-none transition-all font-bold text-sm placeholder:font-normal placeholder:text-text-secondary/30"
-                />
-                <button
-                  type="button"
-                  onclick={() => handleSearch()}
-                  class="absolute right-1 top-1 bottom-1 w-12 flex items-center justify-center bg-surface-soft hover:bg-surface-strong text-brand-400 rounded-xl transition-all border border-border-subtle active:scale-95 cursor-pointer"
-                  title="Buscar Artículos"
-                >
-                  <Search size={18} />
-                </button>
-              </div>
+              <SearchBar
+                class="flex-1"
+                bind:value={searchTerm}
+                placeholder="Buscar código o descripción..."
+                isSearching={loadingArticles}
+                onsubmit={() => handleSearch()}
+              />
               <BarcodeScanner
                 onScan={(code) => {
                   searchTerm = code;
@@ -729,7 +711,7 @@
                 placeholder="Líneas (Todas)"
                 allLabel="Líneas (Todas)"
                 onchange={() => handleSearch()}
-                class="w-full h-14"
+                class="w-full"
               />
             </div>
 
@@ -743,7 +725,7 @@
                 placeholder="Categorías (Todas)"
                 allLabel="Categorías (Todas)"
                 onchange={() => handleSearch()}
-                class="w-full h-14"
+                class="w-full"
               />
             </div>
           </div>
@@ -1024,23 +1006,11 @@
           <!-- CARD 2: RENGLONES -->
           <div class="glass rounded-[32px] border border-border-subtle overflow-hidden">
             <div class="p-6 md:p-8 border-b border-border-subtle flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-surface-soft/50">
-              <div class="relative flex-1 max-w-xl">
-                <Search size={16} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                <input
-                  type="text"
+              <div class="flex-1 max-w-xl">
+                <SearchBar
                   bind:value={cartSearchTerm}
                   placeholder={`Buscar artículo en renglones (${selectedItems.length})...`}
-                  class="w-full h-12 pl-11 pr-10 rounded-2xl bg-surface-base border border-border-subtle focus:border-brand-500/50 outline-none text-xs font-bold text-text-base transition-all placeholder:text-text-muted"
                 />
-                {#if cartSearchTerm}
-                  <button
-                    type="button"
-                    onclick={() => (cartSearchTerm = "")}
-                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-base transition-colors cursor-pointer"
-                  >
-                    <X size={14} />
-                  </button>
-                {/if}
               </div>
 
               <button

@@ -7,10 +7,10 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import {
     SlidersHorizontal,
     Plus,
-    Search,
     Store,
     Eye,
     Pen,
@@ -65,8 +65,8 @@
     goto(`/dashboard/warehouse/adjustments?${params.toString()}`);
   }
 
-  function handleSearchSubmit(e: Event) {
-    e.preventDefault();
+  function handleSearchSubmit(e?: Event) {
+    e?.preventDefault();
     applyFilters(1);
   }
 
@@ -241,13 +241,13 @@
   <!-- FILTROS Y CONTROLES -->
   <div class="glass p-6 rounded-3xl border border-white/5 shadow-2xl flex flex-col xl:flex-row gap-4 items-stretch xl:items-center justify-between relative z-20">
     <!-- Tabs Navegación -->
-    <div class="flex flex-wrap items-center bg-surface-soft/60 border border-border-subtle p-1.5 rounded-2xl">
+    <div class="filter-tabs">
       <button
         type="button"
         onclick={() => selectTab("ALL")}
-        class="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {selectedTipo === 'ALL'
-          ? 'bg-brand-500 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+        class="filter-tab {selectedTipo === 'ALL'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <FileText size={15} />
         Todos
@@ -255,9 +255,9 @@
       <button
         type="button"
         onclick={() => selectTab("ENT")}
-        class="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {selectedTipo === 'ENT'
+        class="filter-tab {selectedTipo === 'ENT'
           ? 'bg-emerald-600 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+          : 'filter-tab-inactive'}"
       >
         <ArrowDownCircle size={15} />
         Entradas
@@ -265,9 +265,9 @@
       <button
         type="button"
         onclick={() => selectTab("SAL")}
-        class="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {selectedTipo === 'SAL'
+        class="filter-tab {selectedTipo === 'SAL'
           ? 'bg-red-600 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+          : 'filter-tab-inactive'}"
       >
         <ArrowUpCircle size={15} />
         Salidas
@@ -275,9 +275,9 @@
       <button
         type="button"
         onclick={() => selectTab("MIX")}
-        class="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {selectedTipo === 'MIX'
+        class="filter-tab {selectedTipo === 'MIX'
           ? 'bg-amber-600 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+          : 'filter-tab-inactive'}"
       >
         <ArrowRightLeft size={15} />
         Mixtos
@@ -299,31 +299,26 @@
         </div>
       {/if}
 
-      <select
+      <Combobox
+        options={[
+          { value: "all", label: "Todos (Estado)" },
+          { value: "active", label: "Solo Activos" },
+          { value: "voided", label: "Solo Anulados" },
+        ]}
         bind:value={selectedEstatus}
+        clearable={false}
+        searchable={false}
+        class="w-full sm:w-44"
         onchange={() => applyFilters(1)}
-        class="w-full sm:w-40 h-12 bg-surface-soft/60 border border-border-subtle rounded-2xl px-4 text-xs font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 cursor-pointer"
-      >
-        <option value="all" class="bg-surface-raised text-text-base">Todos (Estado)</option>
-        <option value="active" class="bg-surface-raised text-text-base">Solo Activos</option>
-        <option value="voided" class="bg-surface-raised text-text-base">Solo Anulados</option>
-      </select>
+      />
 
-      <form onsubmit={handleSearchSubmit} class="relative w-full sm:w-72">
-        <input
-          type="text"
+      <div class="w-full sm:w-72">
+        <SearchBar
           bind:value={searchInput}
           placeholder="Buscar Nro., motivo o artículo..."
-          class="w-full h-12 bg-surface-soft/60 border border-border-subtle rounded-2xl pl-10 pr-12 text-xs font-bold text-text-base placeholder:text-text-muted/40 focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+          onsubmit={handleSearchSubmit}
         />
-        <Search size={16} class="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted opacity-50" />
-        <button
-          type="submit"
-          class="absolute right-1.5 top-1.5 bottom-1.5 px-3 rounded-xl bg-surface-soft hover:bg-surface-strong text-brand-400 text-[11px] font-black cursor-pointer"
-        >
-          Ir
-        </button>
-      </form>
+      </div>
     </div>
   </div>
 

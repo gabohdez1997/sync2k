@@ -15,12 +15,14 @@
         Printer,
         Layers,
         Search,
-        X
+        X,
+        Store
     } from "lucide-svelte";
     import { goto } from "$app/navigation";
     import { page } from "$app/stores";
     import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
     import PageHeader from "$lib/components/ui/PageHeader.svelte";
+    import Combobox from "$lib/components/ui/Combobox.svelte";
     import dayjs from "dayjs";
     import "dayjs/locale/es";
 
@@ -705,16 +707,18 @@
                     <label for="filter-branch" class="text-[10px] font-black uppercase tracking-wider text-text-muted ml-1">
                         Sucursal
                     </label>
-                    <select
+                    <Combobox
                         id="filter-branch"
+                        options={data.branches.map((b: any) => ({ value: b.id, label: b.name }))}
                         bind:value={filterBranch}
-                        onchange={applyFilters}
-                        class="w-full bg-surface-base border border-border-subtle rounded-xl px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-brand-500 cursor-pointer"
-                    >
-                        {#each data.branches as b}
-                            <option value={b.id}>{b.name}</option>
-                        {/each}
-                    </select>
+                        onchange={() => applyFilters()}
+                        placeholder="Sucursal..."
+                        icon={Store}
+                        compact={true}
+                        clearable={false}
+                        buttonClass="rounded-xl"
+                        class="w-full"
+                    />
                 </div>
             {/if}
 
@@ -752,16 +756,22 @@
                 <label for="filter-criterio" class="text-[10px] font-black uppercase tracking-wider text-text-muted ml-1">
                     Criterio de Fecha
                 </label>
-                <select
+                <Combobox
                     id="filter-criterio"
+                    options={[
+                        { value: "fe_us_in", label: "Creación (saCobro.fe_us_in)" },
+                        { value: "fe_us_mo", label: "Modificación (saCobro.fe_us_mo)" },
+                        { value: "fecha", label: "Emisión / Cobro (saCobro.fecha)" }
+                    ]}
                     bind:value={filterCriterio}
-                    onchange={applyFilters}
-                    class="w-full bg-surface-base border border-border-subtle rounded-xl px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-brand-500 cursor-pointer"
-                >
-                    <option value="fe_us_in">Creación (saCobro.fe_us_in)</option>
-                    <option value="fe_us_mo">Modificación (saCobro.fe_us_mo)</option>
-                    <option value="fecha">Emisión / Cobro (saCobro.fecha)</option>
-                </select>
+                    onchange={() => applyFilters()}
+                    placeholder="Criterio de fecha..."
+                    icon={Calendar}
+                    compact={true}
+                    clearable={false}
+                    buttonClass="rounded-xl"
+                    class="w-full"
+                />
             </div>
 
             <button
@@ -816,13 +826,13 @@
 
             <div class="flex flex-wrap items-center gap-3">
                 <!-- Vista -->
-                <div class="inline-flex rounded-xl bg-surface-soft p-1 border border-border-subtle">
+                <div class="filter-tabs">
                     <button
                         type="button"
                         onclick={() => setVista("bancos")}
-                        class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer {filterVista === 'bancos'
-                            ? 'bg-brand-600 text-white shadow-sm'
-                            : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+                        class="filter-tab {filterVista === 'bancos'
+                            ? 'filter-tab-active'
+                            : 'filter-tab-inactive'}"
                     >
                         <Landmark size={13} />
                         Cobros en Bancos
@@ -830,9 +840,9 @@
                     <button
                         type="button"
                         onclick={() => setVista("cajeros")}
-                        class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer {filterVista === 'cajeros'
-                            ? 'bg-brand-600 text-white shadow-sm'
-                            : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+                        class="filter-tab {filterVista === 'cajeros'
+                            ? 'filter-tab-active'
+                            : 'filter-tab-inactive'}"
                     >
                         <User size={13} />
                         Por Cajero
@@ -840,22 +850,22 @@
                 </div>
 
                 <!-- Modo -->
-                <div class="inline-flex rounded-xl bg-surface-soft p-1 border border-border-subtle">
+                <div class="filter-tabs">
                     <button
                         type="button"
                         onclick={() => setModo("general")}
-                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer {filterModo === 'general'
-                            ? 'bg-brand-600 text-white shadow-sm'
-                            : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+                        class="filter-tab {filterModo === 'general'
+                            ? 'filter-tab-active'
+                            : 'filter-tab-inactive'}"
                     >
                         General (Totalizado)
                     </button>
                     <button
                         type="button"
                         onclick={() => setModo("detallado")}
-                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer {filterModo === 'detallado'
-                            ? 'bg-brand-600 text-white shadow-sm'
-                            : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+                        class="filter-tab {filterModo === 'detallado'
+                            ? 'filter-tab-active'
+                            : 'filter-tab-inactive'}"
                     >
                         Detallado (Por Instrumento)
                     </button>
@@ -863,31 +873,31 @@
 
                 <!-- Moneda (solo vista Bancos) -->
                 {#if filterVista === "bancos"}
-                    <div class="inline-flex rounded-xl bg-surface-soft p-1 border border-border-subtle">
+                    <div class="filter-tabs">
                         <button
                             type="button"
                             onclick={() => setMoneda("all")}
-                            class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer {filterMoneda === 'all'
-                                ? 'bg-brand-600 text-white shadow-sm'
-                                : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+                            class="filter-tab {filterMoneda === 'all'
+                                ? 'filter-tab-active'
+                                : 'filter-tab-inactive'}"
                         >
                             Todas
                         </button>
                         <button
                             type="button"
                             onclick={() => setMoneda("BS")}
-                            class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer {filterMoneda === 'BS'
-                                ? 'bg-brand-600 text-white shadow-sm'
-                                : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+                            class="filter-tab {filterMoneda === 'BS'
+                                ? 'filter-tab-active'
+                                : 'filter-tab-inactive'}"
                         >
                             Bs
                         </button>
                         <button
                             type="button"
                             onclick={() => setMoneda("USD")}
-                            class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer {filterMoneda === 'USD'
-                                ? 'bg-brand-600 text-white shadow-sm'
-                                : 'text-text-muted hover:text-text-base hover:bg-surface-strong'}"
+                            class="filter-tab {filterMoneda === 'USD'
+                                ? 'filter-tab-active'
+                                : 'filter-tab-inactive'}"
                         >
                             USD / Zelle
                         </button>

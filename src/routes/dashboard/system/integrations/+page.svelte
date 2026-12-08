@@ -51,7 +51,9 @@
     Trash2,
   } from "lucide-svelte";
   import type { PageData, ActionData } from "./$types";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -967,18 +969,16 @@
     class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3"
   >
     <!-- Píldoras de Categoría -->
-    <div
-      class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none"
-    >
+    <div class="filter-tabs">
       {#each categories as cat}
         {@const Icon = cat.icon}
         {@const isSelected = selectedCategory === cat.id}
         <button
           type="button"
           onclick={() => (selectedCategory = cat.id)}
-          class="px-3.5 py-2 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 shrink-0 cursor-pointer border {isSelected
-            ? 'bg-brand-500 text-white border-brand-500 shadow-md shadow-brand-500/20'
-            : 'bg-surface-raised hover:bg-surface-soft text-text-muted hover:text-text-base border-border-subtle'}"
+          class="filter-tab {isSelected
+            ? 'filter-tab-active'
+            : 'filter-tab-inactive'}"
         >
           <Icon size={14} />
           <span>{cat.label}</span>
@@ -987,26 +987,11 @@
     </div>
 
     <!-- Buscador en tiempo real -->
-    <div class="relative w-full lg:w-72">
-      <Search
-        size={14}
-        class="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
-      />
-      <input
-        type="text"
+    <div class="w-full lg:w-72">
+      <SearchBar
         bind:value={searchQuery}
         placeholder="Buscar servicio..."
-        class="w-full bg-surface-raised border border-border-subtle pl-9 pr-8 py-2 rounded-2xl text-xs font-medium text-text-base placeholder:text-text-muted/50 focus:border-brand-500 outline-none transition-all shadow-xs"
       />
-      {#if searchQuery}
-        <button
-          type="button"
-          onclick={() => (searchQuery = "")}
-          class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-base cursor-pointer"
-        >
-          <X size={14} />
-        </button>
-      {/if}
     </div>
   </div>
 
@@ -1388,26 +1373,24 @@
                 >
                   Ambiente
                 </label>
-                <div
-                  class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-surface-soft border border-border-subtle"
-                >
+                <div class="filter-tabs w-full">
                   <button
                     type="button"
                     onclick={() => handleEnvironmentChange("sandbox")}
-                    class="py-2 rounded-xl text-xs font-bold transition-all cursor-pointer {editingItem.environment !==
+                    class="filter-tab flex-1 {editingItem.environment !==
                     'production'
-                      ? 'bg-surface-base text-amber-500 shadow-sm border border-border-subtle font-black'
-                      : 'text-text-muted hover:text-text-base'}"
+                      ? 'filter-tab-active'
+                      : 'filter-tab-inactive'}"
                   >
                     Demo / Sandbox
                   </button>
                   <button
                     type="button"
                     onclick={() => handleEnvironmentChange("production")}
-                    class="py-2 rounded-xl text-xs font-bold transition-all cursor-pointer {editingItem.environment ===
+                    class="filter-tab flex-1 {editingItem.environment ===
                     'production'
-                      ? 'bg-surface-base text-emerald-500 shadow-sm border border-border-subtle font-black'
-                      : 'text-text-muted hover:text-text-base'}"
+                      ? 'filter-tab-active'
+                      : 'filter-tab-inactive'}"
                   >
                     Producción
                   </button>
@@ -1747,24 +1730,34 @@
                     >
                       Estrategia de Código de Cliente (`co_cli`)
                     </label>
-                    <select
+                    <Combobox
                       bind:value={
                         editingItem.options.field_mappings.co_cli_source
                       }
-                      class="w-full bg-surface-soft border border-border-subtle px-4 py-2.5 rounded-xl text-xs font-bold text-text-base focus:border-brand-500 outline-none transition-all cursor-pointer"
-                    >
-                      <option value="cedula_or_id"
-                        >Cédula/RIF si existe (ej. V12345678), o ID WispHub
-                        (WISP-775)</option
-                      >
-                      <option value="cedula_or_user"
-                        >Cédula/RIF si existe, o Nombre de Usuario WispHub</option
-                      >
-                      <option value="id_servicio"
-                        >Siempre ID de Servicio WispHub (WISP-775)</option
-                      >
-                      <option value="usuario">Nombre de Usuario WispHub</option>
-                    </select>
+                      options={[
+                        {
+                          value: "cedula_or_id",
+                          label:
+                            "Cédula/RIF si existe (ej. V12345678), o ID WispHub (WISP-775)",
+                        },
+                        {
+                          value: "cedula_or_user",
+                          label:
+                            "Cédula/RIF si existe, o Nombre de Usuario WispHub",
+                        },
+                        {
+                          value: "id_servicio",
+                          label: "Siempre ID de Servicio WispHub (WISP-775)",
+                        },
+                        {
+                          value: "usuario",
+                          label: "Nombre de Usuario WispHub",
+                        },
+                      ]}
+                      compact={true}
+                      clearable={false}
+                      buttonClass="rounded-xl text-xs"
+                    />
                   </div>
 
                   <!-- Grid de Defaults (Zona, Vendedor, Segmento, Tipo Cliente) -->
@@ -1836,54 +1829,60 @@
                           class="text-[10px] text-text-muted font-bold block mb-1"
                           >Campo 1</span
                         >
-                        <select
+                        <Combobox
                           bind:value={
                             editingItem.options.field_mappings.campo1_source
                           }
-                          class="w-full bg-surface-soft border border-border-subtle px-2.5 py-1.5 rounded-xl text-xs font-bold text-text-base"
-                        >
-                          <option value="id_servicio">ID Servicio</option>
-                          <option value="usuario">Usuario</option>
-                          <option value="ip">IP</option>
-                          <option value="plan">Plan</option>
-                          <option value="none">Vacío</option>
-                        </select>
+                          options={[
+                            { value: "id_servicio", label: "ID Servicio" },
+                            { value: "usuario", label: "Usuario" },
+                            { value: "ip", label: "IP" },
+                            { value: "plan", label: "Plan" },
+                            { value: "none", label: "Vacío" },
+                          ]}
+                          clearable={false}
+                          buttonClass="h-9 rounded-xl text-xs"
+                        />
                       </div>
                       <div>
                         <span
                           class="text-[10px] text-text-muted font-bold block mb-1"
                           >Campo 2</span
                         >
-                        <select
+                        <Combobox
                           bind:value={
                             editingItem.options.field_mappings.campo2_source
                           }
-                          class="w-full bg-surface-soft border border-border-subtle px-2.5 py-1.5 rounded-xl text-xs font-bold text-text-base"
-                        >
-                          <option value="usuario">Usuario</option>
-                          <option value="id_servicio">ID Servicio</option>
-                          <option value="ip">IP</option>
-                          <option value="plan">Plan</option>
-                          <option value="none">Vacío</option>
-                        </select>
+                          options={[
+                            { value: "usuario", label: "Usuario" },
+                            { value: "id_servicio", label: "ID Servicio" },
+                            { value: "ip", label: "IP" },
+                            { value: "plan", label: "Plan" },
+                            { value: "none", label: "Vacío" },
+                          ]}
+                          clearable={false}
+                          buttonClass="h-9 rounded-xl text-xs"
+                        />
                       </div>
                       <div>
                         <span
                           class="text-[10px] text-text-muted font-bold block mb-1"
                           >Campo 3</span
                         >
-                        <select
+                        <Combobox
                           bind:value={
                             editingItem.options.field_mappings.campo3_source
                           }
-                          class="w-full bg-surface-soft border border-border-subtle px-2.5 py-1.5 rounded-xl text-xs font-bold text-text-base"
-                        >
-                          <option value="ip">IP</option>
-                          <option value="id_servicio">ID Servicio</option>
-                          <option value="usuario">Usuario</option>
-                          <option value="plan">Plan</option>
-                          <option value="none">Vacío</option>
-                        </select>
+                          options={[
+                            { value: "ip", label: "IP" },
+                            { value: "id_servicio", label: "ID Servicio" },
+                            { value: "usuario", label: "Usuario" },
+                            { value: "plan", label: "Plan" },
+                            { value: "none", label: "Vacío" },
+                          ]}
+                          clearable={false}
+                          buttonClass="h-9 rounded-xl text-xs"
+                        />
                       </div>
                     </div>
                   </div>
@@ -2424,16 +2423,18 @@
             Sucursal Destino en Profit Plus
           </label>
           {#if data.branches && data.branches.length > 0}
-            <select
+            <Combobox
               bind:value={syncTargetBranch}
-              onchange={() => updateBranchDefaults(syncTargetBranch)}
+              options={data.branches.map((b: any) => ({
+                value: b.id,
+                label: `${b.name} (${b.id})`,
+              }))}
+              onchange={(val) => updateBranchDefaults(val)}
               disabled={isSyncing}
-              class="w-full bg-surface-soft border border-border-subtle px-4 py-3 rounded-2xl text-xs font-bold text-text-base focus:border-brand-500 outline-none transition-all cursor-pointer"
-            >
-              {#each data.branches as b}
-                <option value={b.id}>{b.name} ({b.id})</option>
-              {/each}
-            </select>
+              compact={true}
+              clearable={false}
+              buttonClass="rounded-2xl text-xs"
+            />
 
             {#if syncTargetBranch}
               {@const selectedB = data.branches?.find(
@@ -2642,22 +2643,31 @@
                   >
                     Origen del Código de Cliente (`co_cli`)
                   </label>
-                  <select
+                  <Combobox
                     bind:value={coCliSource}
-                    class="w-full bg-surface-base border border-border-subtle px-3 py-2 rounded-xl text-xs font-bold text-text-base focus:border-indigo-500 outline-none transition-all cursor-pointer"
-                  >
-                    <option value="cedula_or_id"
-                      >Cédula/RIF si existe (ej. V12345678), o ID WispHub
-                      (WISP-775)</option
-                    >
-                    <option value="cedula_or_user"
-                      >Cédula/RIF si existe, o Nombre de Usuario WispHub</option
-                    >
-                    <option value="id_servicio"
-                      >Siempre ID de Servicio WispHub (WISP-775)</option
-                    >
-                    <option value="usuario">Nombre de Usuario WispHub</option>
-                  </select>
+                    options={[
+                      {
+                        value: "cedula_or_id",
+                        label:
+                          "Cédula/RIF si existe (ej. V12345678), o ID WispHub (WISP-775)",
+                      },
+                      {
+                        value: "cedula_or_user",
+                        label:
+                          "Cédula/RIF si existe, o Nombre de Usuario WispHub",
+                      },
+                      {
+                        value: "id_servicio",
+                        label: "Siempre ID de Servicio WispHub (WISP-775)",
+                      },
+                      {
+                        value: "usuario",
+                        label: "Nombre de Usuario WispHub",
+                      },
+                    ]}
+                    clearable={false}
+                    buttonClass="h-9 rounded-xl text-xs"
+                  />
                 </div>
 
                 <!-- Grid de Valores Por Defecto -->
@@ -2729,50 +2739,54 @@
                         class="text-[10px] text-text-muted font-bold block mb-1"
                         >Campo 1 (Libre)</span
                       >
-                      <select
+                      <Combobox
                         bind:value={campo1Source}
-                        class="w-full bg-surface-base border border-border-subtle px-2.5 py-1.5 rounded-xl text-xs font-bold text-text-base"
-                      >
-                        <option value="id_servicio"
-                          >ID Servicio (WispHub)</option
-                        >
-                        <option value="usuario">Usuario WispHub</option>
-                        <option value="ip">Dirección IP</option>
-                        <option value="plan">Plan de Internet</option>
-                        <option value="none">No mapear (Vacío)</option>
-                      </select>
+                        options={[
+                          { value: "id_servicio", label: "ID Servicio (WispHub)" },
+                          { value: "usuario", label: "Usuario WispHub" },
+                          { value: "ip", label: "Dirección IP" },
+                          { value: "plan", label: "Plan de Internet" },
+                          { value: "none", label: "No mapear (Vacío)" },
+                        ]}
+                        clearable={false}
+                        buttonClass="h-9 rounded-xl text-xs"
+                      />
                     </div>
                     <div>
                       <span
                         class="text-[10px] text-text-muted font-bold block mb-1"
                         >Campo 2 (Libre)</span
                       >
-                      <select
+                      <Combobox
                         bind:value={campo2Source}
-                        class="w-full bg-surface-base border border-border-subtle px-2.5 py-1.5 rounded-xl text-xs font-bold text-text-base"
-                      >
-                        <option value="usuario">Usuario WispHub</option>
-                        <option value="id_servicio">ID Servicio</option>
-                        <option value="ip">Dirección IP</option>
-                        <option value="plan">Plan de Internet</option>
-                        <option value="none">No mapear (Vacío)</option>
-                      </select>
+                        options={[
+                          { value: "usuario", label: "Usuario WispHub" },
+                          { value: "id_servicio", label: "ID Servicio" },
+                          { value: "ip", label: "Dirección IP" },
+                          { value: "plan", label: "Plan de Internet" },
+                          { value: "none", label: "No mapear (Vacío)" },
+                        ]}
+                        clearable={false}
+                        buttonClass="h-9 rounded-xl text-xs"
+                      />
                     </div>
                     <div>
                       <span
                         class="text-[10px] text-text-muted font-bold block mb-1"
                         >Campo 3 (Libre)</span
                       >
-                      <select
+                      <Combobox
                         bind:value={campo3Source}
-                        class="w-full bg-surface-base border border-border-subtle px-2.5 py-1.5 rounded-xl text-xs font-bold text-text-base"
-                      >
-                        <option value="ip">Dirección IP</option>
-                        <option value="id_servicio">ID Servicio</option>
-                        <option value="usuario">Usuario WispHub</option>
-                        <option value="plan">Plan de Internet</option>
-                        <option value="none">No mapear (Vacío)</option>
-                      </select>
+                        options={[
+                          { value: "ip", label: "Dirección IP" },
+                          { value: "id_servicio", label: "ID Servicio" },
+                          { value: "usuario", label: "Usuario WispHub" },
+                          { value: "plan", label: "Plan de Internet" },
+                          { value: "none", label: "No mapear (Vacío)" },
+                        ]}
+                        clearable={false}
+                        buttonClass="h-9 rounded-xl text-xs"
+                      />
                     </div>
                   </div>
                 </div>
@@ -3021,14 +3035,15 @@
             >
               Sucursal Profit Destino
             </label>
-            <select
+            <Combobox
               bind:value={hkaTargetBranch}
-              class="w-full bg-surface-base border border-border-subtle rounded-xl px-3 py-2 text-xs font-semibold text-text-base outline-none focus:border-brand-500"
-            >
-              {#each data.branches || [] as b}
-                <option value={b.id}>{b.name}</option>
-              {/each}
-            </select>
+              options={(data.branches || []).map((b: any) => ({
+                value: b.id,
+                label: b.name,
+              }))}
+              clearable={false}
+              buttonClass="h-9 rounded-xl text-xs"
+            />
           </div>
 
           <div>
@@ -3038,15 +3053,18 @@
               Tipo Documento / Serie
             </label>
             <div class="flex gap-1.5">
-              <select
+              <Combobox
                 bind:value={hkaTipoDoc}
-                class="flex-1 bg-surface-base border border-border-subtle rounded-xl px-2.5 py-2 text-xs font-semibold text-text-base outline-none focus:border-brand-500"
-              >
-                <option value="ALL">Todos (01/02/03)</option>
-                <option value="01">01 - Factura</option>
-                <option value="02">02 - Nota Crédito</option>
-                <option value="03">03 - Nota Débito</option>
-              </select>
+                options={[
+                  { value: "ALL", label: "Todos (01/02/03)" },
+                  { value: "01", label: "01 - Factura" },
+                  { value: "02", label: "02 - Nota Crédito" },
+                  { value: "03", label: "03 - Nota Débito" },
+                ]}
+                clearable={false}
+                buttonClass="h-9 rounded-xl text-xs"
+                class="flex-1 min-w-0"
+              />
               <input
                 type="text"
                 bind:value={hkaSerie}
@@ -3106,13 +3124,15 @@
             >
               Moneda Cabecera Profit
             </label>
-            <select
+            <Combobox
               bind:value={hkaMonedaProfit}
-              class="w-full bg-surface-base border border-border-subtle rounded-xl px-3 py-2 text-xs font-semibold text-text-base outline-none focus:border-brand-500"
-            >
-              <option value="BS">BS (Tasa 1.00 - Nativo HKA VES)</option>
-              <option value="USD">USD (Tasa BCV histórica saTasa)</option>
-            </select>
+              options={[
+                { value: "BS", label: "BS (Tasa 1.00 - Nativo HKA VES)" },
+                { value: "USD", label: "USD (Tasa BCV histórica saTasa)" },
+              ]}
+              clearable={false}
+              buttonClass="h-9 rounded-xl text-xs"
+            />
           </div>
 
           <div>
@@ -3121,13 +3141,15 @@
             >
               Moneda Precio 01 (saArtPrecio)
             </label>
-            <select
+            <Combobox
               bind:value={hkaMonedaPrecioArt}
-              class="w-full bg-surface-base border border-border-subtle rounded-xl px-3 py-2 text-xs font-semibold text-text-base outline-none focus:border-brand-500"
-            >
-              <option value="USD">USD (Otra Moneda prec_om=1 / BCV)</option>
-              <option value="BS">BS (Moneda Base prec_om=0)</option>
-            </select>
+              options={[
+                { value: "USD", label: "USD (Otra Moneda prec_om=1 / BCV)" },
+                { value: "BS", label: "BS (Moneda Base prec_om=0)" },
+              ]}
+              clearable={false}
+              buttonClass="h-9 rounded-xl text-xs"
+            />
           </div>
 
           <div>
@@ -3136,15 +3158,18 @@
             >
               Saldo CxC Inicial
             </label>
-            <select
+            <Combobox
               bind:value={hkaSaldoMode}
-              class="w-full bg-surface-base border border-border-subtle rounded-xl px-3 py-2 text-xs font-semibold text-text-base outline-none focus:border-brand-500"
-            >
-              <option value="pendiente"
-                >Pendiente (= Total Neto, cruzar cobro)</option
-              >
-              <option value="cero">Saldo 0.00 (Sin saldo pendiente)</option>
-            </select>
+              options={[
+                {
+                  value: "pendiente",
+                  label: "Pendiente (= Total Neto, cruzar cobro)",
+                },
+                { value: "cero", label: "Saldo 0.00 (Sin saldo pendiente)" },
+              ]}
+              clearable={false}
+              buttonClass="h-9 rounded-xl text-xs"
+            />
           </div>
 
           <div class="flex flex-col justify-center gap-1.5 pt-2">
@@ -3724,77 +3749,73 @@
 
       <!-- Barra de Pestañas -->
       <div
-        class="px-5 pt-3 border-b border-border-subtle bg-surface-soft/40 flex items-center gap-1.5 overflow-x-auto scrollbar-none"
+        class="px-5 py-3 border-b border-border-subtle bg-surface-soft/40 overflow-x-auto scrollbar-none"
       >
-        <button
-          type="button"
-          onclick={() => (bcActiveTab = "validar_pago")}
-          class="px-3.5 py-2.5 rounded-t-2xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer border-b-2 transition-all {bcActiveTab ===
-          'validar_pago'
-            ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-surface-base'
-            : 'border-transparent text-text-muted hover:text-text-base'}"
-        >
-          <ShieldCheck size={14} />
-          <span>1. Validar Pagos</span>
-        </button>
-        <button
-          type="button"
-          onclick={() => (bcActiveTab = "movimientos_extracto")}
-          class="px-3.5 py-2.5 rounded-t-2xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer border-b-2 transition-all {bcActiveTab ===
-          'movimientos_extracto'
-            ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-surface-base'
-            : 'border-transparent text-text-muted hover:text-text-base'}"
-        >
-          <Activity size={14} />
-          <span>2. Movimientos y Extracto</span>
-        </button>
-        <button
-          type="button"
-          onclick={() => (bcActiveTab = "pago_movil")}
-          class="px-3.5 py-2.5 rounded-t-2xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer border-b-2 transition-all {bcActiveTab ===
-          'pago_movil'
-            ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-surface-base'
-            : 'border-transparent text-text-muted hover:text-text-base'}"
-        >
-          <Smartphone size={14} />
-          <span>3. Pago Móvil C2P / B2P</span>
-        </button>
-        <button
-          type="button"
-          onclick={() => (bcActiveTab = "transferencias")}
-          class="px-3.5 py-2.5 rounded-t-2xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer border-b-2 transition-all {bcActiveTab ===
-          'transferencias'
-            ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-surface-base'
-            : 'border-transparent text-text-muted hover:text-text-base'}"
-        >
-          <ArrowRightLeft size={14} />
-          <span>4. Transferencias CRIN</span>
-        </button>
-        <button
-          type="button"
-          onclick={() => (bcActiveTab = "cobranza_digital")}
-          class="px-3.5 py-2.5 rounded-t-2xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer border-b-2 transition-all {bcActiveTab ===
-          'cobranza_digital'
-            ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-surface-base'
-            : 'border-transparent text-text-muted hover:text-text-base'}"
-        >
-          <KeyRound size={14} />
-          <span>5. Cobranza Digital DBIN</span>
-        </button>
-        <button
-          type="button"
-          onclick={() => {
-            bcActiveTab = "tasas_webhook";
-            callBancaribeApi("notificaciones_list", {}, { silent: true });
-          }}
-          class="px-3.5 py-2.5 rounded-t-2xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer border-b-2 transition-all {bcActiveTab ===
-          'tasas_webhook'
-            ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-surface-base'
-            : 'border-transparent text-text-muted hover:text-text-base'}"
-        >
-          <Coins size={14} />
-          <span>6. Tasas BCV & Webhook</span>
-        </button>
+        <div class="filter-tabs">
+          <button
+            type="button"
+            onclick={() => (bcActiveTab = "validar_pago")}
+            class="filter-tab {bcActiveTab === 'validar_pago'
+              ? 'filter-tab-active'
+              : 'filter-tab-inactive'}"
+          >
+            <ShieldCheck size={14} />
+            <span>1. Validar Pagos</span>
+          </button>
+          <button
+            type="button"
+            onclick={() => (bcActiveTab = "movimientos_extracto")}
+            class="filter-tab {bcActiveTab === 'movimientos_extracto'
+              ? 'filter-tab-active'
+              : 'filter-tab-inactive'}"
+          >
+            <Activity size={14} />
+            <span>2. Movimientos y Extracto</span>
+          </button>
+          <button
+            type="button"
+            onclick={() => (bcActiveTab = "pago_movil")}
+            class="filter-tab {bcActiveTab === 'pago_movil'
+              ? 'filter-tab-active'
+              : 'filter-tab-inactive'}"
+          >
+            <Smartphone size={14} />
+            <span>3. Pago Móvil C2P / B2P</span>
+          </button>
+          <button
+            type="button"
+            onclick={() => (bcActiveTab = "transferencias")}
+            class="filter-tab {bcActiveTab === 'transferencias'
+              ? 'filter-tab-active'
+              : 'filter-tab-inactive'}"
+          >
+            <ArrowRightLeft size={14} />
+            <span>4. Transferencias CRIN</span>
+          </button>
+          <button
+            type="button"
+            onclick={() => (bcActiveTab = "cobranza_digital")}
+            class="filter-tab {bcActiveTab === 'cobranza_digital'
+              ? 'filter-tab-active'
+              : 'filter-tab-inactive'}"
+          >
+            <KeyRound size={14} />
+            <span>5. Cobranza Digital DBIN</span>
+          </button>
+          <button
+            type="button"
+            onclick={() => {
+              bcActiveTab = "tasas_webhook";
+              callBancaribeApi("notificaciones_list", {}, { silent: true });
+            }}
+            class="filter-tab {bcActiveTab === 'tasas_webhook'
+              ? 'filter-tab-active'
+              : 'filter-tab-inactive'}"
+          >
+            <Coins size={14} />
+            <span>6. Tasas BCV & Webhook</span>
+          </button>
+        </div>
       </div>
 
       <!-- Cuerpo Scrollable -->
@@ -3822,15 +3843,14 @@
                 </span>
               </div>
 
-              <div class="grid grid-cols-3 gap-2">
+              <div class="filter-tabs w-full">
                 {#each ["PM", "TRF", "DEPO"] as trxType}
                   <button
                     type="button"
                     onclick={() => (bcOpTipo = trxType as any)}
-                    class="py-2 rounded-xl text-xs font-black border cursor-pointer transition-all {bcOpTipo ===
-                    trxType
-                      ? 'bg-emerald-500 text-white border-emerald-500'
-                      : 'bg-surface-soft text-text-muted border-border-subtle hover:text-text-base'}"
+                    class="filter-tab flex-1 {bcOpTipo === trxType
+                      ? 'filter-tab-active'
+                      : 'filter-tab-inactive'}"
                   >
                     {trxType === "PM"
                       ? "PM (Pago Móvil)"
@@ -3939,26 +3959,30 @@
                         class="text-[10px] font-black uppercase text-text-muted"
                         >Sentido (IO)</label
                       >
-                      <select
+                      <Combobox
                         bind:value={bcOpIO}
-                        class="w-full bg-surface-base border border-border-subtle px-2.5 py-2 rounded-xl text-xs font-bold text-text-base"
-                      >
-                        <option value="I">I - Entrante (Crédito)</option>
-                        <option value="O">O - Saliente (Débito)</option>
-                      </select>
+                        options={[
+                          { value: "I", label: "I - Entrante (Crédito)" },
+                          { value: "O", label: "O - Saliente (Débito)" },
+                        ]}
+                        clearable={false}
+                        buttonClass="h-9 rounded-xl text-xs"
+                      />
                     </div>
                     <div class="space-y-1">
                       <label
                         class="text-[10px] font-black uppercase text-text-muted"
                         >Interbancario (BCV)</label
                       >
-                      <select
+                      <Combobox
                         bind:value={bcOpBCV}
-                        class="w-full bg-surface-base border border-border-subtle px-2.5 py-2 rounded-xl text-xs font-bold text-text-base"
-                      >
-                        <option value="S">S - Otro Banco</option>
-                        <option value="N">N - Mismo Banco (0114)</option>
-                      </select>
+                        options={[
+                          { value: "S", label: "S - Otro Banco" },
+                          { value: "N", label: "N - Mismo Banco (0114)" },
+                        ]}
+                        clearable={false}
+                        buttonClass="h-9 rounded-xl text-xs"
+                      />
                     </div>
                   {/if}
                 </div>
@@ -4498,13 +4522,16 @@
                     Débito al cliente usando su clave dinámica OTP.
                   </p>
                 </div>
-                <select
+                <Combobox
                   bind:value={bcC2pEndpointMode}
-                  class="bg-surface-soft border border-border-subtle px-2.5 py-1 rounded-xl text-[11px] font-bold text-text-base"
-                >
-                  <option value="c2p">C2P Estándar</option>
-                  <option value="s7b">Suiche 7B (S7b)</option>
-                </select>
+                  options={[
+                    { value: "c2p", label: "C2P Estándar" },
+                    { value: "s7b", label: "Suiche 7B (S7b)" },
+                  ]}
+                  clearable={false}
+                  buttonClass="h-8 rounded-xl text-[11px]"
+                  class="min-w-[155px]"
+                />
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -4513,16 +4540,15 @@
                     class="text-[10px] font-black uppercase text-text-muted"
                     >Banco Pagador *</label
                   >
-                  <select
+                  <Combobox
                     bind:value={bcC2pBancoPagador}
-                    class="w-full bg-surface-base border border-border-subtle px-3 py-2 rounded-xl text-xs font-bold text-text-base"
-                  >
-                    {#each bcBanksList as bank}
-                      <option value={bank.codigo}
-                        >{bank.codigo} - {bank.descripcion}</option
-                      >
-                    {/each}
-                  </select>
+                    options={(bcBanksList || []).map((bank: any) => ({
+                      value: bank.codigo,
+                      label: `${bank.codigo} - ${bank.descripcion}`,
+                    }))}
+                    clearable={false}
+                    buttonClass="h-9 rounded-xl text-xs"
+                  />
                 </div>
                 <div class="space-y-1">
                   <label
@@ -4578,13 +4604,15 @@
                     class="text-[10px] font-black uppercase text-text-muted"
                     >Tipo Operación</label
                   >
-                  <select
+                  <Combobox
                     bind:value={bcC2pAnulacion}
-                    class="w-full bg-surface-base border border-border-subtle px-3 py-2 rounded-xl text-xs font-bold text-text-base"
-                  >
-                    <option value="N">Cobro Normal (N)</option>
-                    <option value="S">Anulación (S)</option>
-                  </select>
+                    options={[
+                      { value: "N", label: "Cobro Normal (N)" },
+                      { value: "S", label: "Anulación (S)" },
+                    ]}
+                    clearable={false}
+                    buttonClass="h-9 rounded-xl text-xs"
+                  />
                 </div>
                 <div class="space-y-1">
                   <label
@@ -4657,16 +4685,15 @@
                     class="text-[10px] font-black uppercase text-text-muted"
                     >Banco Destino Persona *</label
                   >
-                  <select
+                  <Combobox
                     bind:value={bcB2pBancoDestino}
-                    class="w-full bg-surface-base border border-border-subtle px-3 py-2 rounded-xl text-xs font-bold text-text-base"
-                  >
-                    {#each bcBanksList as bank}
-                      <option value={bank.codigo}
-                        >{bank.codigo} - {bank.descripcion}</option
-                      >
-                    {/each}
-                  </select>
+                    options={(bcBanksList || []).map((bank: any) => ({
+                      value: bank.codigo,
+                      label: `${bank.codigo} - ${bank.descripcion}`,
+                    }))}
+                    clearable={false}
+                    buttonClass="h-9 rounded-xl text-xs"
+                  />
                 </div>
                 <div class="space-y-1">
                   <label
@@ -4776,29 +4803,30 @@
                     class="text-[10px] font-black uppercase text-text-muted"
                     >Banco Destino *</label
                   >
-                  <select
+                  <Combobox
                     bind:value={bcTrfBancoDestino}
-                    class="w-full bg-surface-base border border-border-subtle px-3 py-2 rounded-xl text-xs font-bold text-text-base"
-                  >
-                    {#each bcBanksList as bank}
-                      <option value={bank.codigo}
-                        >{bank.codigo} - {bank.descripcion}</option
-                      >
-                    {/each}
-                  </select>
+                    options={(bcBanksList || []).map((bank: any) => ({
+                      value: bank.codigo,
+                      label: `${bank.codigo} - ${bank.descripcion}`,
+                    }))}
+                    clearable={false}
+                    buttonClass="h-9 rounded-xl text-xs"
+                  />
                 </div>
                 <div class="space-y-1">
                   <label
                     class="text-[10px] font-black uppercase text-text-muted"
                     >Modalidad Destino</label
                   >
-                  <select
+                  <Combobox
                     bind:value={bcTrfTipoCtaCele}
-                    class="w-full bg-surface-base border border-border-subtle px-3 py-2 rounded-xl text-xs font-bold text-text-base"
-                  >
-                    <option value="CNTA">CNTA - Cuenta (20 dígitos)</option>
-                    <option value="CELE">CELE - Celular (Pago Móvil)</option>
-                  </select>
+                    options={[
+                      { value: "CNTA", label: "CNTA - Cuenta (20 dígitos)" },
+                      { value: "CELE", label: "CELE - Celular (Pago Móvil)" },
+                    ]}
+                    clearable={false}
+                    buttonClass="h-9 rounded-xl text-xs"
+                  />
                 </div>
                 <div class="space-y-1 sm:col-span-2">
                   <label
@@ -4919,13 +4947,15 @@
                     class="text-[10px] font-black uppercase text-text-muted"
                     >Tipo Servicio</label
                   >
-                  <select
+                  <Combobox
                     bind:value={bcTrfConsTipo}
-                    class="w-full bg-surface-base border border-border-subtle px-3 py-2 rounded-xl text-xs font-bold text-text-base"
-                  >
-                    <option value="CRIN">CRIN (Otros Bancos)</option>
-                    <option value="TER">TER (Terceros Bancaribe)</option>
-                  </select>
+                    options={[
+                      { value: "CRIN", label: "CRIN (Otros Bancos)" },
+                      { value: "TER", label: "TER (Terceros Bancaribe)" },
+                    ]}
+                    clearable={false}
+                    buttonClass="h-9 rounded-xl text-xs"
+                  />
                 </div>
                 <div class="space-y-1">
                   <label
@@ -5001,28 +5031,29 @@
                 <label class="text-[10px] font-black uppercase text-text-muted"
                   >Banco Deudor *</label
                 >
-                <select
+                <Combobox
                   bind:value={bcDbinBanco}
-                  class="w-full bg-surface-base border border-border-subtle px-3 py-2 rounded-xl text-xs font-bold text-text-base"
-                >
-                  {#each bcBanksList as bank}
-                    <option value={String(Number(bank.codigo))}
-                      >{bank.codigo} - {bank.descripcion}</option
-                    >
-                  {/each}
-                </select>
+                  options={(bcBanksList || []).map((bank: any) => ({
+                    value: String(Number(bank.codigo)),
+                    label: `${bank.codigo} - ${bank.descripcion}`,
+                  }))}
+                  clearable={false}
+                  buttonClass="h-9 rounded-xl text-xs"
+                />
               </div>
               <div class="space-y-1">
                 <label class="text-[10px] font-black uppercase text-text-muted"
                   >Tipo Producto Deudor</label
                 >
-                <select
+                <Combobox
                   bind:value={bcDbinTipoProducto}
-                  class="w-full bg-surface-base border border-border-subtle px-3 py-2 rounded-xl text-xs font-bold text-text-base"
-                >
-                  <option value="CNTA">CNTA (Cuenta Bancaria)</option>
-                  <option value="CELE">CELE (Teléfono Celular)</option>
-                </select>
+                  options={[
+                    { value: "CNTA", label: "CNTA (Cuenta Bancaria)" },
+                    { value: "CELE", label: "CELE (Teléfono Celular)" },
+                  ]}
+                  clearable={false}
+                  buttonClass="h-9 rounded-xl text-xs"
+                />
               </div>
               <div class="space-y-1">
                 <label class="text-[10px] font-black uppercase text-text-muted"
@@ -5237,20 +5268,30 @@
                     class="text-[10px] font-black uppercase text-text-muted"
                     >Tipo de Tasa</label
                   >
-                  <select
+                  <Combobox
                     bind:value={bcTasaId}
-                    class="w-full bg-surface-base border border-border-subtle px-3 py-2 rounded-xl text-xs font-bold text-text-base"
-                  >
-                    <option value="">Todas las tasas</option>
-                    <option value="TAVENTDOLAR"
-                      >TAVENTDOLAR (Venta Dólar)</option
-                    >
-                    <option value="TACOMPDOLAR"
-                      >TACOMPDOLAR (Compra Dólar)</option
-                    >
-                    <option value="TAVENTEURO">TAVENTEURO (Venta Euro)</option>
-                    <option value="TACOMPEURO">TACOMPEURO (Compra Euro)</option>
-                  </select>
+                    options={[
+                      {
+                        value: "TAVENTDOLAR",
+                        label: "TAVENTDOLAR (Venta Dólar)",
+                      },
+                      {
+                        value: "TACOMPDOLAR",
+                        label: "TACOMPDOLAR (Compra Dólar)",
+                      },
+                      {
+                        value: "TAVENTEURO",
+                        label: "TAVENTEURO (Venta Euro)",
+                      },
+                      {
+                        value: "TACOMPEURO",
+                        label: "TACOMPEURO (Compra Euro)",
+                      },
+                    ]}
+                    allLabel="Todas las tasas"
+                    placeholder="Todas las tasas"
+                    buttonClass="h-9 rounded-xl text-xs"
+                  />
                 </div>
                 <div class="grid grid-cols-2 gap-2.5">
                   <div class="space-y-1">

@@ -29,6 +29,8 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/stores";
   import dayjs from "dayjs";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
 
   let { data } = $props();
 
@@ -928,17 +930,17 @@
     >
       {#snippet actions()}
         {#if data.branches && data.branches.length > 1}
-          <select
+          <Combobox
+            options={data.branches.map((b: any) => ({ value: b.id, label: b.name }))}
             bind:value={filterSede}
             onchange={handleBranchChange}
             disabled={isEditing}
-            class="header-select disabled:opacity-60 disabled:cursor-not-allowed"
-            aria-label="Sucursal"
-          >
-            {#each data.branches as b}
-              <option value={b.id}>{b.name}</option>
-            {/each}
-          </select>
+            compact={true}
+            clearable={false}
+            searchable={false}
+            icon={Store}
+            class="min-w-[180px]"
+          />
         {/if}
 
         <button
@@ -1041,22 +1043,27 @@
                   Tipo Mov.: {tipoMovLabel}
                 </span>
               </div>
-              <select
+              <Combobox
                 id="tipo_doc"
+                options={[
+                  { value: "FACT", label: "FACT - FACTURA" },
+                  { value: "N/CR", label: "N/CR - NOTA DE CREDITO" },
+                  { value: "N/DB", label: "N/DB - NOTA DE DEBITO" },
+                  ...(data.docTypes || [])
+                    .filter((td: any) => !['FACT', 'N/CR', 'N/DB'].includes(td.co_tipo_doc?.trim()))
+                    .map((td: any) => ({
+                      value: td.co_tipo_doc?.trim() ?? "",
+                      label: `${td.co_tipo_doc?.trim()} - ${td.descrip?.trim()}`
+                    }))
+                ]}
                 bind:value={docMetadata.co_tipo_doc}
                 onchange={handleTipoDocChange}
                 disabled={isEditing}
-                class="w-full h-11 px-3 bg-surface-soft border border-border-subtle rounded-xl text-sm font-semibold focus:border-brand-500 outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                <option value="FACT">FACT - FACTURA</option>
-                <option value="N/CR">N/CR - NOTA DE CREDITO</option>
-                <option value="N/DB">N/DB - NOTA DE DEBITO</option>
-                {#each data.docTypes as td}
-                  {#if !['FACT', 'N/CR', 'N/DB'].includes(td.co_tipo_doc?.trim())}
-                    <option value={td.co_tipo_doc?.trim()}>{td.co_tipo_doc?.trim()} - {td.descrip?.trim()}</option>
-                  {/if}
-                {/each}
-              </select>
+                buttonClass="h-11 rounded-xl text-sm"
+                compact={true}
+                clearable={false}
+                class="w-full"
+              />
             </div>
 
             <!-- N° documento proveedor -->
@@ -1151,38 +1158,47 @@
             <!-- Condición de Pago -->
             <div>
               <label for="co_cond" class="text-xs font-bold text-text-muted block mb-1.5">Condición de Pago</label>
-              <select
+              <Combobox
                 id="co_cond"
+                options={(data.paymentConditions || []).map((cond: any) => ({
+                  value: cond.co_cond?.trim() ?? "",
+                  label: cond.cond_des?.trim() || cond.co_cond?.trim()
+                }))}
                 bind:value={docMetadata.co_cond}
                 onchange={updateDueDateFromCondition}
-                class="w-full h-11 px-3 bg-surface-soft border border-border-subtle rounded-xl text-sm font-semibold focus:border-brand-500 outline-none cursor-pointer"
-              >
-                {#each data.paymentConditions as cond}
-                  <option value={cond.co_cond?.trim()}>{cond.cond_des?.trim() || cond.co_cond?.trim()}</option>
-                {/each}
-              </select>
+                buttonClass="h-11 rounded-xl text-sm"
+                compact={true}
+                clearable={false}
+                class="w-full"
+              />
             </div>
 
             <!-- Documento asociado -->
             <div>
               <label for="doc_orig" class="text-xs font-bold text-text-muted block mb-1.5">Documento asociado</label>
-              <select
+              <Combobox
                 id="doc_orig"
+                options={[
+                  { value: "FACT", label: "FACT - FACTURA" },
+                  { value: "N/CR", label: "N/CR - NOTA DE CREDITO" },
+                  { value: "N/DB", label: "N/DB - NOTA DE DEBITO" },
+                  { value: "GIRO", label: "GIRO - GIRO" },
+                  { value: "CHEQ", label: "CHEQ - CHEQUE" },
+                  ...(data.docTypes || [])
+                    .filter((td: any) => !['FACT', 'N/CR', 'N/DB', 'GIRO', 'CHEQ'].includes(td.co_tipo_doc?.trim()))
+                    .map((td: any) => ({
+                      value: td.co_tipo_doc?.trim() ?? "",
+                      label: `${td.co_tipo_doc?.trim()} - ${td.descrip?.trim()}`
+                    }))
+                ]}
                 bind:value={docMetadata.doc_orig}
-                class="w-full h-11 px-3 bg-surface-soft border border-border-subtle rounded-xl text-sm font-medium focus:border-brand-500 outline-none cursor-pointer"
-              >
-                <option value="">(Ninguno)</option>
-                <option value="FACT">FACT - FACTURA</option>
-                <option value="N/CR">N/CR - NOTA DE CREDITO</option>
-                <option value="N/DB">N/DB - NOTA DE DEBITO</option>
-                <option value="GIRO">GIRO - GIRO</option>
-                <option value="CHEQ">CHEQ - CHEQUE</option>
-                {#each data.docTypes as td}
-                  {#if !['FACT', 'N/CR', 'N/DB', 'GIRO', 'CHEQ'].includes(td.co_tipo_doc?.trim())}
-                    <option value={td.co_tipo_doc?.trim()}>{td.co_tipo_doc?.trim()} - {td.descrip?.trim()}</option>
-                  {/if}
-                {/each}
-              </select>
+                placeholder="(Ninguno)"
+                allLabel="(Ninguno)"
+                clearable={true}
+                buttonClass="h-11 rounded-xl text-sm"
+                compact={true}
+                class="w-full"
+              />
             </div>
 
             <!-- N° registro -->
@@ -1201,16 +1217,20 @@
             <!-- Cuenta de Costo/Gasto -->
             <div>
               <label for="co_cta" class="text-xs font-bold text-text-muted block mb-1.5">Cuenta de Gasto/Costo</label>
-              <select
+              <Combobox
                 id="co_cta"
+                options={(data.expenseAccounts || []).map((cta: any) => ({
+                  value: cta.co_cta_ingr_egr?.trim() ?? "",
+                  label: `${cta.descrip?.trim()} (${cta.co_cta_ingr_egr?.trim()})`
+                }))}
                 bind:value={docMetadata.co_cta_ingr_egr}
-                class="w-full h-11 px-3 bg-surface-soft border border-border-subtle rounded-xl text-sm font-medium focus:border-brand-500 outline-none cursor-pointer"
-              >
-                <option value="">(Opcional / Por Defecto)</option>
-                {#each data.expenseAccounts as cta}
-                  <option value={cta.co_cta_ingr_egr?.trim()}>{cta.descrip?.trim()} ({cta.co_cta_ingr_egr?.trim()})</option>
-                {/each}
-              </select>
+                placeholder="(Opcional / Por Defecto)"
+                allLabel="(Opcional / Por Defecto)"
+                clearable={true}
+                buttonClass="h-11 rounded-xl text-sm"
+                compact={true}
+                class="w-full"
+              />
             </div>
 
             <!-- Descripción (ancho de 2 columnas en pantallas medianas y grandes) -->
@@ -1327,33 +1347,39 @@
                       No hay cuentas bancarias activas en esta sucursal.
                     </div>
                   {:else}
-                    <select
+                    <Combobox
                       id="mov_banco_cod_cta"
+                      options={(data.bankAccounts || []).map((b: any) => ({
+                        value: b.cod_cta?.trim() ?? "",
+                        label: `${b.des_ban?.trim()} - ${b.num_cta?.trim() || b.cod_cta?.trim()} (${b.co_mone?.trim()})`
+                      }))}
                       bind:value={movBancoCodCta}
-                      class="w-full h-11 px-3 bg-surface-soft border border-border-subtle rounded-xl text-sm font-semibold focus:border-emerald-500 outline-none cursor-pointer"
-                    >
-                      <option value="">Seleccione cuenta bancaria...</option>
-                      {#each data.bankAccounts || [] as b}
-                        <option value={b.cod_cta?.trim()}>
-                          {b.des_ban?.trim()} - {b.num_cta?.trim() || b.cod_cta?.trim()} ({b.co_mone?.trim()})
-                        </option>
-                      {/each}
-                    </select>
+                      placeholder="Seleccione cuenta bancaria..."
+                      clearable={false}
+                      buttonClass="h-11 rounded-xl text-sm"
+                      compact={true}
+                      class="w-full"
+                    />
                   {/if}
                 </div>
 
                 <!-- Tipo de Operación -->
                 <div>
                   <label for="mov_banco_tipo_op" class="text-xs font-bold text-text-muted block mb-1.5">Tipo de Operación *</label>
-                  <select
+                  <Combobox
                     id="mov_banco_tipo_op"
+                    options={[
+                      { value: "TR", label: "TR - Transferencia" },
+                      { value: "CH", label: "CH - Cheque" },
+                      { value: "ND", label: "ND - Nota de Débito" }
+                    ]}
                     bind:value={movBancoTipoOp}
-                    class="w-full h-11 px-3 bg-surface-soft border border-border-subtle rounded-xl text-sm font-semibold focus:border-emerald-500 outline-none cursor-pointer"
-                  >
-                    <option value="TR">TR - Transferencia</option>
-                    <option value="CH">CH - Cheque</option>
-                    <option value="ND">ND - Nota de Débito</option>
-                  </select>
+                    clearable={false}
+                    searchable={false}
+                    buttonClass="h-11 rounded-xl text-sm"
+                    compact={true}
+                    class="w-full"
+                  />
                 </div>
 
                 <!-- N° Referencia / Comprobante -->
@@ -1383,16 +1409,19 @@
                 <!-- Cuenta de Ingreso/Egreso -->
                 <div>
                   <label for="mov_banco_cta_ie" class="text-xs font-bold text-text-muted block mb-1.5">Cuenta de Ingreso/Egreso *</label>
-                  <select
+                  <Combobox
                     id="mov_banco_cta_ie"
+                    options={(data.expenseAccounts || []).map((cta: any) => ({
+                      value: cta.co_cta_ingr_egr?.trim() ?? "",
+                      label: `${cta.descrip?.trim()} (${cta.co_cta_ingr_egr?.trim()})`
+                    }))}
                     bind:value={movBancoCtaIngrEgr}
-                    class="w-full h-11 px-3 bg-surface-soft border border-border-subtle rounded-xl text-sm font-medium focus:border-emerald-500 outline-none cursor-pointer"
-                  >
-                    <option value="">Seleccione cuenta de ingreso/egreso...</option>
-                    {#each data.expenseAccounts || [] as cta}
-                      <option value={cta.co_cta_ingr_egr?.trim()}>{cta.descrip?.trim()} ({cta.co_cta_ingr_egr?.trim()})</option>
-                    {/each}
-                  </select>
+                    placeholder="Seleccione cuenta de ingreso/egreso..."
+                    clearable={false}
+                    buttonClass="h-11 rounded-xl text-sm"
+                    compact={true}
+                    class="w-full"
+                  />
                 </div>
 
                 <!-- Resumen del Egreso Bancario -->
@@ -1597,15 +1626,23 @@
                   Impuesto I.V.A.
                 </label>
                 <div class="flex items-center gap-1">
-                  <select
-                    bind:value={alicuotaIva}
-                    onchange={() => (customIvaOverride = null)}
-                    class="h-6 px-1 bg-surface-soft border border-border-subtle rounded text-[11px] font-bold cursor-pointer"
-                  >
-                    <option value={16}>16% (General)</option>
-                    <option value={8}>8% (Reducida)</option>
-                    <option value={0}>0% (Exento)</option>
-                  </select>
+                  <Combobox
+                    options={[
+                      { value: "16", label: "16% (General)" },
+                      { value: "8", label: "8% (Reducida)" },
+                      { value: "0", label: "0% (Exento)" }
+                    ]}
+                    value={String(alicuotaIva)}
+                    onchange={(v) => {
+                      alicuotaIva = Number(v);
+                      customIvaOverride = null;
+                    }}
+                    buttonClass="h-8 rounded-lg text-xs"
+                    compact={true}
+                    clearable={false}
+                    searchable={false}
+                    class="w-[145px]"
+                  />
                 </div>
               </div>
               <div class="relative">
@@ -1991,19 +2028,19 @@
       </div>
 
       <!-- Search Input -->
-      <div class="relative">
-        <Search size={16} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-        <input
-          type="text"
+      <div class="flex items-center gap-2">
+        <SearchBar
           bind:value={supplierSearchQuery}
-          onkeydown={(e) => e.key === "Enter" && searchSuppliers()}
+          isSearching={isSearchingSuppliers}
+          onsubmit={searchSuppliers}
           placeholder="Buscar por RIF, Razón Social o Código..."
-          class="w-full h-12 pl-10 pr-24 bg-surface-soft border border-border-subtle rounded-xl text-sm focus:border-brand-500 outline-none"
+          className="flex-1"
         />
         <button
+          type="button"
           onclick={searchSuppliers}
           disabled={isSearchingSuppliers}
-          class="absolute right-2 top-1/2 -translate-y-1/2 px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-400 text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+          class="h-12 px-5 rounded-2xl bg-brand-500 hover:bg-brand-400 text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50 shrink-0 flex items-center justify-center"
         >
           {#if isSearchingSuppliers}
             <Loader2 size={14} class="animate-spin" />

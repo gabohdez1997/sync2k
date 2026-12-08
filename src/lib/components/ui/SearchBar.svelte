@@ -1,37 +1,112 @@
 <script lang="ts">
-  import { Search } from "lucide-svelte";
+  import type { HTMLInputAttributes } from "svelte/elements";
+  import { Search, X, Loader2 } from "lucide-svelte";
 
-  let { 
-    value = $bindable(''), 
-    placeholder = "Buscar...", 
-    isSearching = false, 
+  interface Props {
+    value?: string;
+    placeholder?: string;
+    isSearching?: boolean;
+    onsubmit?: (e?: Event) => void;
+    oninput?: (e: Event) => void;
+    onchange?: (e: Event) => void;
+    onkeydown?: (e: KeyboardEvent) => void;
+    onclear?: () => void;
+    clearable?: boolean;
+    compact?: boolean;
+    disabled?: boolean;
+    id?: string;
+    name?: string;
+    autocomplete?: HTMLInputAttributes["autocomplete"];
+    inputEl?: HTMLInputElement | null;
+    className?: string;
+    class?: string;
+  }
+
+  let {
+    value = $bindable(""),
+    placeholder = "Buscar...",
+    isSearching = false,
     onsubmit,
-    className = ""
-  } = $props();
+    oninput,
+    onchange,
+    onkeydown,
+    onclear,
+    clearable = true,
+    compact = false,
+    disabled = false,
+    id,
+    name,
+    autocomplete = "off",
+    inputEl = $bindable<HTMLInputElement | null>(null),
+    className = "",
+    class: extraClass = "",
+  }: Props = $props();
 
-  function handleSubmit(e: Event) {
-    e.preventDefault();
-    if (onsubmit) onsubmit(e);
+  const hasCustomHeight = $derived(/\bh-/.test(`${className} ${extraClass}`));
+
+  function handleKeydown(e: KeyboardEvent) {
+    onkeydown?.(e);
+    if (!e.defaultPrevented && e.key === "Enter" && onsubmit) {
+      e.preventDefault();
+      onsubmit(e);
+    }
+  }
+
+  function handleClear(e: MouseEvent) {
+    value = "";
+    if (onclear) {
+      onclear();
+    } else {
+      onsubmit?.(e);
+    }
+    inputEl?.focus();
   }
 </script>
 
-<form onsubmit={handleSubmit} class="relative group h-14 {className}">
-  <input
-    type="text"
-    {placeholder}
-    bind:value
-    class="w-full h-full bg-surface-soft pl-6 pr-16 rounded-2xl border border-border-subtle focus:border-brand-500/50 outline-none transition-all font-bold text-lg text-text-base placeholder:font-normal placeholder:text-text-muted"
-  />
-  <button
-    type="submit"
-    disabled={isSearching}
-    class="absolute right-2 top-2 bottom-2 w-10 flex items-center justify-center bg-surface-strong hover:opacity-80 text-brand-500 rounded-xl text-sm font-bold transition-all active:scale-95 disabled:opacity-50 border border-border-subtle"
-    title="Buscar"
+<div
+  class="relative w-full {hasCustomHeight
+    ? ''
+    : compact
+      ? 'h-10'
+      : 'h-12'} {className} {extraClass}"
+>
+  <span
+    class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none flex items-center"
   >
     {#if isSearching}
-      <span class="animate-pulse">...</span>
+      <Loader2
+        size={compact ? 15 : 17}
+        class="animate-spin text-brand-500"
+      />
     {:else}
-      <Search size={20} />
+      <Search size={compact ? 16 : 18} class="text-text-muted" />
     {/if}
-  </button>
-</form>
+  </span>
+
+  <input
+    bind:this={inputEl}
+    {id}
+    {name}
+    type="text"
+    enterkeyhint="search"
+    {placeholder}
+    {disabled}
+    {autocomplete}
+    bind:value
+    {oninput}
+    {onchange}
+    onkeydown={handleKeydown}
+    class="search-input h-full {compact ? 'pl-9 pr-8' : 'pl-10 pr-9'}"
+  />
+
+  {#if clearable && value && !disabled}
+    <button
+      type="button"
+      onclick={handleClear}
+      aria-label="Limpiar búsqueda"
+      class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-base transition-colors cursor-pointer"
+    >
+      <X size={14} />
+    </button>
+  {/if}
+</div>

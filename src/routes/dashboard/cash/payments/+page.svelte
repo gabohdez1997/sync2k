@@ -6,7 +6,6 @@
   import { goto } from "$app/navigation";
   import {
     Wallet,
-    Search,
     Plus,
     Calendar,
     X,
@@ -33,6 +32,8 @@
   import ImportItemCard from "$lib/components/ui/ImportItemCard.svelte";
   import AuthorizeEditModal from "$lib/components/ui/AuthorizeEditModal.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
   import {
     isPersonaNaturalClient,
     isContribuyenteEspecialClient,
@@ -1596,9 +1597,8 @@
     }
   }
 
-  function handleBranchChange(e: Event) {
-    const target = e.target as HTMLSelectElement;
-    selectedBranch = target.value;
+  function handleBranchChange(newBranch: string) {
+    selectedBranch = newBranch;
     clearClient();
     loadExchangeRate();
     const qParams = new URLSearchParams($page.url.searchParams);
@@ -3104,16 +3104,15 @@
   <PageHeader title="Cobros" icon={Wallet}>
     {#snippet actions()}
       {#if data.branches && data.branches.length > 1}
-        <select
+        <Combobox
+          options={data.branches.map((b: any) => ({ value: b.id, label: b.name }))}
           value={selectedBranch}
           onchange={handleBranchChange}
-          aria-label="Sucursal"
-          class="header-select"
-        >
-          {#each data.branches as b}
-            <option value={b.id}>{b.name}</option>
-          {/each}
-        </select>
+          compact={true}
+          clearable={false}
+          icon={Store}
+          class="min-w-[180px]"
+        />
       {/if}
 
       <button
@@ -3982,19 +3981,24 @@
                                       class="text-[9px] text-text-muted font-bold block mb-1"
                                       >PORC. RETENCIÓN (%)</span
                                     >
-                                    <select
-                                      bind:value={input.porc_ret_iva}
-                                      onchange={() => {
+                                    <Combobox
+                                      options={[
+                                        { value: 75, label: "75% (General)" },
+                                        { value: 100, label: "100% (Total)" },
+                                      ]}
+                                      value={String(input.porc_ret_iva)}
+                                      clearable={false}
+                                      searchable={false}
+                                      buttonClass="h-9 rounded-xl text-xs"
+                                      class="w-full"
+                                      onchange={(v) => {
+                                        input.porc_ret_iva = Number(v);
                                         recalculateDocAmounts(
                                           doc.nro_doc.trim(),
                                           doc,
                                         );
                                       }}
-                                      class="w-full bg-surface-soft border border-border-subtle px-2 py-1.5 rounded-lg text-xs"
-                                    >
-                                      <option value={75}>75% (General)</option>
-                                      <option value={100}>100% (Total)</option>
-                                    </select>
+                                    />
                                   </div>
                                   <div>
                                     <span
@@ -4362,20 +4366,25 @@
                                     class="text-[9px] text-text-muted font-bold block mb-1"
                                     >PORC. RETENCIÓN (%)</span
                                   >
-                                  <select
-                                    bind:value={input.porc_ret_iva}
-                                    onchange={() => {
+                                  <Combobox
+                                    options={[
+                                      { value: 75, label: "75% (General)" },
+                                      { value: 100, label: "100% (Total)" },
+                                    ]}
+                                    value={String(input.porc_ret_iva)}
+                                    clearable={false}
+                                    searchable={false}
+                                    buttonClass="h-9 rounded-xl text-xs"
+                                    class="w-full"
+                                    onchange={(v) => {
+                                      input.porc_ret_iva = Number(v);
                                       input.manual_override_iva = false;
                                       recalculateDocAmounts(
                                         doc.nro_doc.trim(),
                                         doc,
                                       );
                                     }}
-                                    class="w-full bg-surface-soft border border-border-subtle px-2 py-1.5 rounded-lg text-xs"
-                                  >
-                                    <option value={75}>75% (General)</option>
-                                    <option value={100}>100% (Total)</option>
-                                  </select>
+                                  />
                                 </div>
                                 <div>
                                   <div
@@ -4521,12 +4530,23 @@
                                         class="text-[9px] text-text-muted font-bold block mb-1"
                                         >CONCEPTO #{lineIdx + 1}</span
                                       >
-                                      <select
+                                      <Combobox
+                                        options={getConceptosForClient().map((c: any) => {
+                                          const cVals = resolveConceptValues(
+                                            c,
+                                            c.co_islr.trim(),
+                                            getEffectiveClientTab(),
+                                          );
+                                          return {
+                                            value: c.co_islr.trim(),
+                                            label: `${c.co_islr.trim()} - ${c.islr_des.trim()} (${cVals.porcRet}%${cVals.sustraen > 0 ? ` - Sustr: Bs. ${cVals.sustraen}` : ""})`,
+                                          };
+                                        })}
                                         value={line.co_islr}
-                                        onchange={(e) => {
-                                          const selectedCode = (
-                                            e.currentTarget as HTMLSelectElement
-                                          ).value;
+                                        clearable={false}
+                                        buttonClass="h-9 rounded-xl text-xs"
+                                        class="w-full"
+                                        onchange={(selectedCode) => {
                                           handleLineConceptChange(
                                             doc.nro_doc.trim(),
                                             doc,
@@ -4534,22 +4554,7 @@
                                             selectedCode,
                                           );
                                         }}
-                                        class="w-full bg-surface-base border border-border-subtle px-2 py-1.5 rounded-lg text-xs"
-                                      >
-                                        {#each getConceptosForClient() as c}
-                                          {@const cVals = resolveConceptValues(
-                                            c,
-                                            c.co_islr.trim(),
-                                            getEffectiveClientTab(),
-                                          )}
-                                          <option value={c.co_islr.trim()}>
-                                            {c.co_islr.trim()} - {c.islr_des.trim()}
-                                            ({cVals.porcRet}%{cVals.sustraen > 0
-                                              ? ` - Sustr: Bs. ${cVals.sustraen}`
-                                              : ""})
-                                          </option>
-                                        {/each}
-                                      </select>
+                                      />
                                     </div>
                                     <div class="sm:col-span-3">
                                       <div
@@ -5250,17 +5255,20 @@
                         class="text-[9px] text-text-muted font-bold block mb-1 uppercase"
                         >Forma de Pago</span
                       >
-                      <select
+                      <Combobox
+                        options={[
+                          { value: "EF", label: "Efectivo" },
+                          { value: "TJ", label: "Tarjeta de Débito/Crédito" },
+                          { value: "TE", label: "Transferencia Bancaria" },
+                          { value: "DP", label: "Depósito Bancario" },
+                          { value: "CH", label: "Cheque" },
+                        ]}
                         bind:value={fp.forma_pag}
+                        clearable={false}
+                        searchable={false}
+                        class="w-full"
                         onchange={() => handleFormaPagChange(index)}
-                        class="w-full h-12 px-4 bg-surface-soft border border-border-subtle rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-xs cursor-pointer text-text-base"
-                      >
-                        <option value="EF">Efectivo</option>
-                        <option value="TJ">Tarjeta de Débito/Crédito</option>
-                        <option value="TE">Transferencia Bancaria</option>
-                        <option value="DP">Depósito Bancario</option>
-                        <option value="CH">Cheque</option>
-                      </select>
+                      />
                     </div>
 
                     <!-- Caja (Para EF o TJ) -->
@@ -5270,17 +5278,16 @@
                           class="text-[9px] text-text-muted font-bold block mb-1 uppercase"
                           >Caja Destino</span
                         >
-                        <select
+                        <Combobox
+                          options={data.cajas.map((c: any) => ({
+                            value: c.cod_caja,
+                            label: `${c.descrip} (${c.co_mone})`,
+                          }))}
                           bind:value={fp.cod_caja}
+                          clearable={false}
+                          class="w-full"
                           onchange={() => handleCajaCtaChange(index)}
-                          class="w-full h-12 px-4 bg-surface-soft border border-border-subtle rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-xs cursor-pointer text-text-base"
-                        >
-                          {#each data.cajas as c}
-                            <option value={c.cod_caja}
-                              >{c.descrip} ({c.co_mone})</option
-                            >
-                          {/each}
-                        </select>
+                        />
                       </div>
                     {/if}
 
@@ -5292,31 +5299,31 @@
                             class="text-[9px] text-text-muted font-bold block mb-1 uppercase"
                             >Cuenta Destino</span
                           >
-                          <select
+                          <Combobox
+                            options={data.cuentasBancarias.map((cb: any) => ({
+                              value: cb.cod_cta,
+                              label: `${cb.cod_cta.trim()} - ${cb.descrip} (${cb.co_mone})`,
+                            }))}
                             bind:value={fp.cod_cta}
+                            clearable={false}
+                            class="w-full"
                             onchange={() => handleCajaCtaChange(index)}
-                            class="w-full h-12 px-2 bg-surface-soft border border-border-subtle rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-[10px] cursor-pointer text-text-base"
-                          >
-                            {#each data.cuentasBancarias as cb}
-                              <option value={cb.cod_cta}
-                                >{cb.cod_cta.trim()} - {cb.descrip} ({cb.co_mone})</option
-                              >
-                            {/each}
-                          </select>
+                          />
                         </div>
                         <div>
                           <span
                             class="text-[9px] text-text-muted font-bold block mb-1 uppercase"
                             >Banco Emisor</span
                           >
-                          <select
+                          <Combobox
+                            options={data.bancos.map((b: any) => ({
+                              value: b.co_ban,
+                              label: b.ban_des,
+                            }))}
                             bind:value={fp.co_ban}
-                            class="w-full h-12 px-2 bg-surface-soft border border-border-subtle rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-[10px] cursor-pointer text-text-base"
-                          >
-                            {#each data.bancos as b}
-                              <option value={b.co_ban}>{b.ban_des}</option>
-                            {/each}
-                          </select>
+                            clearable={false}
+                            class="w-full"
+                          />
                         </div>
                       </div>
                     {/if}
@@ -5328,14 +5335,15 @@
                           class="text-[9px] text-text-muted font-bold block mb-1 uppercase"
                           >Tipo Tarjeta</span
                         >
-                        <select
+                        <Combobox
+                          options={data.tarjetasCredito.map((t: any) => ({
+                            value: t.co_tar,
+                            label: t.tar_des,
+                          }))}
                           bind:value={fp.co_tar}
-                          class="w-full h-12 px-4 bg-surface-soft border border-border-subtle rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all font-medium text-xs cursor-pointer text-text-base"
-                        >
-                          {#each data.tarjetasCredito as t}
-                            <option value={t.co_tar}>{t.tar_des}</option>
-                          {/each}
-                        </select>
+                          clearable={false}
+                          class="w-full"
+                        />
                       </div>
                     {/if}
 
@@ -5495,25 +5503,13 @@
       <!-- Contenido Modal -->
       <div class="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
         <!-- Buscador -->
-        <div class="relative">
-          <Search
-            size={18}
-            class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted"
-          />
-          <input
-            type="text"
-            placeholder="Buscar por nro. factura, cédula/RIF o nombre de cliente..."
-            bind:value={searchQuery}
-            oninput={searchPendingInvoices}
-            class="w-full bg-surface-soft border border-border-subtle pl-12 pr-4 py-3.5 rounded-2xl text-sm text-text-base placeholder-text-muted/50 focus:border-brand-500/50 focus:ring-0 focus:outline-hidden transition-all"
-          />
-          {#if searchingInvoices}
-            <RefreshCw
-              size={16}
-              class="animate-spin absolute right-4 top-1/2 -translate-y-1/2 text-brand-500"
-            />
-          {/if}
-        </div>
+        <SearchBar
+          bind:value={searchQuery}
+          isSearching={searchingInvoices}
+          oninput={searchPendingInvoices}
+          onsubmit={searchPendingInvoices}
+          placeholder="Buscar por nro. factura, cédula/RIF o nombre de cliente..."
+        />
 
         <!-- Resultados -->
         <div class="space-y-3">

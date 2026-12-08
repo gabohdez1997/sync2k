@@ -24,6 +24,8 @@
   import dayjs from "dayjs";
   import ImportItemCard from "$lib/components/ui/ImportItemCard.svelte";
   import PriceChangeConfirmModal from "$lib/components/ui/PriceChangeConfirmModal.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
 
   let { data } = $props();
 
@@ -699,16 +701,16 @@
     <PageHeader title="Factura de Compra" icon={Receipt}>
       {#snippet actions()}
         {#if data.branches && data.branches.length > 1}
-          <select
+          <Combobox
+            options={data.branches.map((b: any) => ({ value: b.id, label: b.name }))}
             bind:value={filterSede}
             onchange={handleBranchChange}
-            class="header-select"
-            aria-label="Sucursal"
-          >
-            {#each data.branches as b}
-              <option value={b.id}>{b.name}</option>
-            {/each}
-          </select>
+            compact={true}
+            clearable={false}
+            searchable={false}
+            icon={Store}
+            class="min-w-[180px]"
+          />
         {/if}
 
         <button
@@ -1033,16 +1035,22 @@
 
                       <!-- Tipo IVA Renglón -->
                       <td class="px-3 py-4 text-center">
-                        <select
-                          bind:value={line.porc_imp}
-                          onchange={() => {
-                            line.tipo_imp = Number(line.porc_imp) === 0 ? "6" : "1";
+                        <Combobox
+                          options={[
+                            { value: "16", label: "16% (Gen)" },
+                            { value: "0", label: "0% (Exento)" }
+                          ]}
+                          value={String(line.porc_imp)}
+                          onchange={(v) => {
+                            line.porc_imp = Number(v);
+                            line.tipo_imp = Number(v) === 0 ? "6" : "1";
                           }}
-                          class="h-8 px-2 bg-surface-soft border border-border-subtle rounded-lg text-xs font-bold text-text-base focus:border-brand-500 outline-none cursor-pointer"
-                        >
-                          <option value={16}>16% (Gen)</option>
-                          <option value={0}>0% (Exento)</option>
-                        </select>
+                          buttonClass="h-8 rounded-lg text-xs"
+                          compact={true}
+                          clearable={false}
+                          searchable={false}
+                          class="w-[125px] mx-auto"
+                        />
                       </td>
 
                       <td class="px-4 py-4 text-right font-black text-brand-500 font-mono">
@@ -1144,9 +1152,14 @@
             <div class="flex justify-between items-center text-base font-bold text-text-muted">
               <div class="flex items-center gap-3">
                 <span>I.V.A</span>
-                <select
-                  bind:value={taxRateOption}
-                  onchange={() => {
+                <Combobox
+                  options={[
+                    { value: "16", label: "Cargar 16%" },
+                    { value: "0", label: "Exento 0%" }
+                  ]}
+                  value={String(taxRateOption)}
+                  onchange={(v) => {
+                    taxRateOption = Number(v);
                     if (taxRateOption === 0) {
                       invoiceLines.forEach((l) => {
                         l.porc_imp = 0;
@@ -1159,11 +1172,12 @@
                       });
                     }
                   }}
-                  class="bg-surface-strong border border-border-bold text-[10px] font-black text-brand-400 cursor-pointer outline-none hover:bg-surface-soft rounded-lg px-2.5 py-1 transition-all shadow-sm"
-                >
-                  <option value={16} class="bg-surface-base font-sans text-xs">Cargar 16%</option>
-                  <option value={0} class="bg-surface-base font-sans text-xs">Exento 0%</option>
-                </select>
+                  buttonClass="h-8 rounded-lg text-xs"
+                  compact={true}
+                  clearable={false}
+                  searchable={false}
+                  class="w-[140px]"
+                />
               </div>
               <span class="font-mono text-brand-400">
                 {showUSD ? "$" : "Bs."} {(showUSD ? invoiceTotals.totalTaxUSD : invoiceTotals.totalTaxBS).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -1271,19 +1285,13 @@
       <!-- Contenido Modal -->
       <div class="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar min-h-[300px] custom-scrollbar">
         <!-- Buscador -->
-        <div class="relative">
-          <Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input 
-            type="text" 
-            placeholder="Buscar por nro. recepción, RIF o nombre de proveedor..." 
-            bind:value={importSearchQuery}
-            oninput={searchPendingReceptions}
-            class="w-full bg-surface-soft border border-border-subtle pl-12 pr-4 py-3.5 rounded-2xl text-sm text-text-base placeholder-text-muted/50 focus:border-brand-500/50 focus:ring-0 focus:outline-hidden transition-all font-medium"
-          />
-          {#if isSearchingReceptions}
-            <RefreshCw size={16} class="animate-spin absolute right-4 top-1/2 -translate-y-1/2 text-brand-500" />
-          {/if}
-        </div>
+        <SearchBar
+          bind:value={importSearchQuery}
+          isSearching={isSearchingReceptions}
+          oninput={searchPendingReceptions}
+          onsubmit={searchPendingReceptions}
+          placeholder="Buscar por nro. recepción, RIF o nombre de proveedor..."
+        />
 
         <!-- Resultados -->
         <div class="space-y-3">

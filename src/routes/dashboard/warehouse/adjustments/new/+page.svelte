@@ -7,12 +7,12 @@
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
   import {
     SlidersHorizontal,
     Plus,
     Minus,
-    Search,
     Trash2,
     Store,
     Box,
@@ -23,7 +23,6 @@
     Package,
     Clock,
     Loader2,
-    X,
     ArrowDownCircle,
     ArrowUpCircle,
   } from "lucide-svelte";
@@ -618,7 +617,8 @@
                   bind:value={selectedBranchId}
                   placeholder="Seleccionar Sede..."
                   icon={Store}
-                  class="w-full h-14"
+                  clearable={false}
+                  class="w-full"
                   onchange={handleBranchSwitch}
                 />
               {/if}
@@ -629,20 +629,17 @@
               <label for="adj-default-warehouse" class="text-xs font-bold uppercase tracking-wider text-text-muted ml-1">
                 Almacén Base
               </label>
-              <div class="relative">
-                <select
-                  id="adj-default-warehouse"
-                  bind:value={defaultWarehouse}
-                  class="w-full h-14 bg-white/5 border border-white/5 rounded-2xl px-5 text-sm font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 appearance-none cursor-pointer pr-10"
-                >
-                  {#each data.warehouses || [] as alm}
-                    <option value={alm.co_alma} class="bg-surface-dark text-white">
-                      {alm.des_alma || alm.nombre || alm.co_alma} ({alm.co_alma})
-                    </option>
-                  {/each}
-                </select>
-                <ChevronDown size={16} class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              </div>
+              <Combobox
+                id="adj-default-warehouse"
+                options={(data.warehouses || []).map((alm: any) => ({
+                  value: alm.co_alma,
+                  label: `${alm.des_alma || alm.nombre || alm.co_alma} (${alm.co_alma})`,
+                }))}
+                bind:value={defaultWarehouse}
+                icon={Package}
+                clearable={false}
+                class="w-full"
+              />
             </div>
 
             <!-- 3. Tipo por defecto -->
@@ -650,20 +647,18 @@
               <label for="adj-default-tipo" class="text-xs font-bold uppercase tracking-wider text-text-muted ml-1">
                 Tipo de Ajuste
               </label>
-              <div class="relative">
-                <select
-                  id="adj-default-tipo"
-                  bind:value={defaultCoTipo}
-                  class="w-full h-14 bg-white/5 border border-white/5 rounded-2xl px-5 text-sm font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 appearance-none cursor-pointer pr-10"
-                >
-                  {#each data.tiposAjuste || [] as t}
-                    <option value={t.co_tipo} class="bg-surface-dark text-white">
-                      {t.des_tipo} ({t.co_tipo})
-                    </option>
-                  {/each}
-                </select>
-                <ChevronDown size={16} class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              </div>
+              <Combobox
+                id="adj-default-tipo"
+                options={(data.tiposAjuste || []).map((t: any) => ({
+                  value: t.co_tipo,
+                  label: `${t.des_tipo} (${t.co_tipo})`,
+                }))}
+                bind:value={defaultCoTipo}
+                icon={SlidersHorizontal}
+                clearable={false}
+                searchable={false}
+                class="w-full"
+              />
             </div>
 
             <!-- 4. Moneda -->
@@ -671,17 +666,17 @@
               <label for="adj-mone" class="text-xs font-bold uppercase tracking-wider text-text-muted ml-1">
                 Moneda del Costo
               </label>
-              <div class="relative">
-                <select
-                  id="adj-mone"
-                  bind:value={coMone}
-                  class="w-full h-14 bg-white/5 border border-white/5 rounded-2xl px-5 text-sm font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 appearance-none cursor-pointer pr-10"
-                >
-                  <option value="USD" class="bg-surface-dark text-white">USD ($)</option>
-                  <option value="BS" class="bg-surface-dark text-white">BS (Bolívares)</option>
-                </select>
-                <ChevronDown size={16} class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              </div>
+              <Combobox
+                id="adj-mone"
+                options={[
+                  { value: "USD", label: "USD ($)" },
+                  { value: "BS", label: "BS (Bolívares)" },
+                ]}
+                bind:value={coMone}
+                clearable={false}
+                searchable={false}
+                class="w-full"
+              />
             </div>
           </div>
 
@@ -737,28 +732,13 @@
             </div>
 
             <div class="flex items-center gap-2 col-span-2 md:col-span-1">
-              <div class="relative group flex-1 h-14">
-                <input
-                  type="text"
-                  placeholder="Buscar código o descripción..."
-                  bind:value={searchTerm}
-                  onkeydown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleSearch();
-                    }
-                  }}
-                  class="w-full h-full bg-surface-base pl-6 pr-14 rounded-2xl border border-border-subtle focus:border-brand-500/30 outline-none transition-all font-bold text-sm placeholder:font-normal placeholder:text-text-secondary/30"
-                />
-                <button
-                  type="button"
-                  onclick={() => handleSearch()}
-                  class="absolute right-1 top-1 bottom-1 w-12 flex items-center justify-center bg-surface-soft hover:bg-surface-strong text-brand-400 rounded-xl transition-all border border-border-subtle active:scale-95 cursor-pointer"
-                  title="Buscar Artículos"
-                >
-                  <Search size={18} />
-                </button>
-              </div>
+              <SearchBar
+                class="flex-1"
+                bind:value={searchTerm}
+                placeholder="Buscar código o descripción..."
+                isSearching={loadingArticles}
+                onsubmit={() => handleSearch()}
+              />
               <BarcodeScanner
                 onScan={(code) => {
                   searchTerm = code;
@@ -777,7 +757,7 @@
                 placeholder="Líneas (Todas)"
                 allLabel="Líneas (Todas)"
                 onchange={() => handleSearch()}
-                class="w-full h-14"
+                class="w-full"
               />
             </div>
 
@@ -791,7 +771,7 @@
                 placeholder="Categorías (Todas)"
                 allLabel="Categorías (Todas)"
                 onchange={() => handleSearch()}
-                class="w-full h-14"
+                class="w-full"
               />
             </div>
           </div>
@@ -871,17 +851,20 @@
                           Sin almacén permitido
                         </div>
                       {:else}
-                        <select
+                        <Combobox
+                          options={validDispo.map((alm: any) => ({
+                            value: alm.co_alma,
+                            label: `${alm.des_alma || alm.co_alma} (${getEffectiveStockForSalida(alm.stock, code, alm.co_alma)})`,
+                          }))}
                           bind:value={selectedWarehouses[code]}
-                          class="w-full h-11 bg-surface-soft hover:bg-surface-strong rounded-xl px-4 text-xs font-black outline-none border border-border-subtle appearance-none transition-all cursor-pointer text-text-muted hover:text-text-base"
-                        >
-                          {#each validDispo as alm}
-                            <option value={alm.co_alma} class="bg-surface-dark text-white text-sm">
-                              {alm.des_alma || alm.co_alma} ({getEffectiveStockForSalida(alm.stock, code, alm.co_alma)})
-                            </option>
-                          {/each}
-                        </select>
-                        <ChevronDown size={14} class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted opacity-50 pointer-events-none" />
+                          placeholder="Almacén..."
+                          icon={Package}
+                          compact={true}
+                          clearable={false}
+                          searchable={validDispo.length > 5}
+                          buttonClass="rounded-xl text-xs"
+                          class="w-full"
+                        />
                       {/if}
                     </div>
                   </div>
@@ -1112,23 +1095,11 @@
           <!-- CARD 2: RENGLONES -->
           <div class="glass rounded-[32px] border border-border-subtle overflow-hidden">
             <div class="p-6 md:p-8 border-b border-border-subtle flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-surface-soft/50">
-              <div class="relative flex-1 max-w-xl">
-                <Search size={16} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                <input
-                  type="text"
+              <div class="flex-1 max-w-xl">
+                <SearchBar
                   bind:value={cartSearchTerm}
                   placeholder={`Buscar artículo en renglones (${selectedItems.length})...`}
-                  class="w-full h-12 pl-11 pr-10 rounded-2xl bg-surface-base border border-border-subtle focus:border-brand-500/50 outline-none text-xs font-bold text-text-base transition-all placeholder:text-text-muted"
                 />
-                {#if cartSearchTerm}
-                  <button
-                    type="button"
-                    onclick={() => (cartSearchTerm = "")}
-                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-white transition-colors cursor-pointer"
-                  >
-                    <X size={14} />
-                  </button>
-                {/if}
               </div>
 
               <button
@@ -1207,35 +1178,39 @@
                       </div>
 
                       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div class="relative">
+                        <div>
                           <span class="text-[9px] font-black uppercase tracking-wider text-text-muted block mb-1">Tipo</span>
-                          <select
+                          <Combobox
+                            options={(data.tiposAjuste || []).map((t: any) => ({
+                              value: t.co_tipo,
+                              label: `${t.des_tipo} (${t.co_tipo})`,
+                            }))}
                             bind:value={item.co_tipo}
-                            class="w-full h-11 bg-surface-soft rounded-xl px-4 text-sm font-black outline-none border border-border-subtle appearance-none cursor-pointer pr-8 {isSal ? 'text-red-400' : 'text-emerald-400'}"
-                          >
-                            {#each data.tiposAjuste || [] as t}
-                              <option value={t.co_tipo} class="bg-surface-dark text-white">
-                                {t.des_tipo} ({t.co_tipo})
-                              </option>
-                            {/each}
-                          </select>
-                          <ChevronDown size={14} class="absolute right-3 bottom-3 text-text-muted opacity-50 pointer-events-none" />
+                            compact={true}
+                            clearable={false}
+                            searchable={false}
+                            buttonClass="h-11 rounded-xl text-xs {isSal ? '!text-red-400' : '!text-emerald-400'}"
+                            class="w-full"
+                          />
                         </div>
 
-                        <div class="relative">
+                        <div>
                           <span class="text-[9px] font-black uppercase tracking-wider text-text-muted block mb-1">Almacén</span>
-                          <select
+                          <Combobox
+                            options={(data.warehouses || []).map((alm: any) => {
+                              const wStock = getEffectiveStockForSalida(getLineRawStock(item.disponibilidad || [], alm.co_alma), item.co_art, alm.co_alma);
+                              return {
+                                value: alm.co_alma,
+                                label: `${alm.des_alma || alm.nombre || alm.co_alma} (${isServiceItem(item) ? "∞" : wStock})`,
+                              };
+                            })}
                             bind:value={item.co_alma}
-                            class="w-full h-11 bg-surface-soft rounded-xl px-4 text-sm font-black outline-none border border-border-subtle appearance-none cursor-pointer text-text-base pr-8"
-                          >
-                            {#each data.warehouses || [] as alm}
-                              {@const wStock = getEffectiveStockForSalida(getLineRawStock(item.disponibilidad || [], alm.co_alma), item.co_art, alm.co_alma)}
-                              <option value={alm.co_alma} class="bg-surface-dark text-white">
-                                {alm.des_alma || alm.nombre || alm.co_alma} ({isServiceItem(item) ? "∞" : wStock})
-                              </option>
-                            {/each}
-                          </select>
-                          <ChevronDown size={14} class="absolute right-3 bottom-3 text-text-muted opacity-50 pointer-events-none" />
+                            icon={Package}
+                            compact={true}
+                            clearable={false}
+                            buttonClass="h-11 rounded-xl text-xs"
+                            class="w-full"
+                          />
                         </div>
 
                         <div>

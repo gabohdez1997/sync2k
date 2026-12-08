@@ -40,8 +40,10 @@
   import dayjs from "dayjs";
   import "dayjs/locale/es";
   import ImportItemCard from "$lib/components/ui/ImportItemCard.svelte";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
 
   dayjs.locale("es");
 
@@ -723,16 +725,17 @@
     <PageHeader title="Notas de Recepción" icon={Inbox}>
       {#snippet actions()}
         {#if data.branches && data.branches.length > 1}
-          <select
+          <Combobox
+            options={data.branches.map((b: any) => ({ value: b.id, label: b.name }))}
             bind:value={filterSede}
-            onchange={handleBranchChange}
-            aria-label="Sucursal"
-            class="header-select"
-          >
-            {#each data.branches as b}
-              <option value={b.id}>{b.name}</option>
-            {/each}
-          </select>
+            placeholder="Sucursal..."
+            icon={Store}
+            compact={true}
+            clearable={false}
+            searchable={data.branches.length > 5}
+            class="min-w-[180px]"
+            onchange={() => handleBranchChange()}
+          />
         {/if}
 
         <button
@@ -889,25 +892,12 @@
         <div class="glass border border-border-subtle rounded-3xl shadow-xl overflow-hidden">
           <div class="p-4 md:p-6 border-b border-border-subtle bg-surface-soft/40 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
             <!-- Buscador en Renglones (reemplaza título de Artículos a Recepcionar) -->
-            <div class="relative flex-1 max-w-xl">
-              <Search size={16} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              <input
-                type="text"
+            <div class="flex-1 max-w-xl">
+              <SearchBar
                 bind:value={linesSearchTerm}
                 placeholder={receiptLines.length > 0 ? `Buscar artículo en renglones (${receiptLines.length})...` : "Buscar artículo en renglones..."}
                 disabled={receiptLines.length === 0}
-                class="w-full h-12 pl-11 pr-10 rounded-2xl bg-surface-base border border-border-subtle focus:border-brand-500/50 outline-none text-xs font-bold text-text-base transition-all placeholder:text-text-muted disabled:opacity-40"
               />
-              {#if linesSearchTerm}
-                <button
-                  type="button"
-                  onclick={() => (linesSearchTerm = "")}
-                  class="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-white transition-colors cursor-pointer"
-                  title="Limpiar búsqueda"
-                >
-                  <X size={14} />
-                </button>
-              {/if}
             </div>
 
             {#if selectedOrders.length > 0}
@@ -1277,19 +1267,14 @@
         {/if}
 
         <!-- Buscador -->
-        <div class="relative">
-          <Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
-            placeholder={primaryOrder ? "Buscar en órdenes compatibles por N° orden..." : "Buscar por nro. orden, RIF o nombre de proveedor..."}
-            bind:value={importSearchQuery}
-            oninput={searchPendingOrders}
-            class="w-full bg-surface-soft border border-border-subtle pl-12 pr-4 py-3.5 rounded-2xl text-sm text-text-base placeholder-text-muted/50 focus:border-brand-500/50 focus:ring-0 focus:outline-hidden transition-all font-medium"
-          />
-          {#if isSearchingOrders}
-            <RefreshCw size={16} class="animate-spin absolute right-4 top-1/2 -translate-y-1/2 text-brand-500" />
-          {/if}
-        </div>
+        <SearchBar
+          bind:value={importSearchQuery}
+          placeholder={primaryOrder ? "Buscar en órdenes compatibles por N° orden..." : "Buscar por nro. orden, RIF o nombre de proveedor..."}
+          isSearching={isSearchingOrders}
+          oninput={searchPendingOrders}
+          onsubmit={searchPendingOrders}
+          compact={true}
+        />
 
         <!-- Resultados -->
         <div class="space-y-3">

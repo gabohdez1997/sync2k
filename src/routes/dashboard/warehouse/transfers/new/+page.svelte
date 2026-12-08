@@ -14,6 +14,7 @@
   import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import ImageViewer from "$lib/components/ui/ImageViewer.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
 
   let { data, form } = $props();
@@ -1050,7 +1051,7 @@
                 bind:value={sourceBranchId}
                 placeholder="Seleccionar Sede Origen..."
                 icon={Store}
-                class="w-full h-14"
+                class="w-full"
               />
             </div>
 
@@ -1064,27 +1065,30 @@
                   </span>
                 {/if}
               </label>
-              <div class="relative">
-                <select
-                  value={globalSourceWarehouse}
-                  onchange={(e) => handleGlobalSourceWarehouseChange(e.currentTarget.value)}
-                  disabled={!sourceBranchId || sourceWarehouses.length === 0}
-                  class="w-full h-14 bg-white/5 border border-white/5 rounded-2xl px-5 text-sm font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed pr-10"
-                >
-                  {#if sourceWarehouses.length === 0}
-                    <option value="01">
-                      {loadingSourceWarehouses ? 'Cargando almacenes...' : sourceBranchId ? 'ALMACEN PRINCIPAL (01)' : 'Seleccione Sede Origen'}
-                    </option>
-                  {:else}
-                    {#each sourceWarehouses as alm}
-                      <option value={alm.co_alma} class="bg-surface-dark text-white">
-                        {alm.des_alma || alm.des_sub || alm.nombre || alm.co_alma} ({alm.co_alma})
-                      </option>
-                    {/each}
-                  {/if}
-                </select>
-                <ChevronDown size={16} class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              </div>
+              <Combobox
+                options={sourceWarehouses.length === 0
+                  ? [
+                      {
+                        value: "01",
+                        label: loadingSourceWarehouses
+                          ? "Cargando almacenes..."
+                          : sourceBranchId
+                            ? "ALMACEN PRINCIPAL (01)"
+                            : "Seleccione Sede Origen",
+                      },
+                    ]
+                  : sourceWarehouses.map((alm: any) => ({
+                      value: alm.co_alma,
+                      label: `${alm.des_alma || alm.des_sub || alm.nombre || alm.co_alma} (${alm.co_alma})`,
+                    }))}
+                value={sourceWarehouses.length === 0 ? "01" : globalSourceWarehouse}
+                onchange={(val) => handleGlobalSourceWarehouseChange(val)}
+                disabled={!sourceBranchId || sourceWarehouses.length === 0}
+                loading={loadingSourceWarehouses}
+                icon={Package}
+                clearable={false}
+                class="w-full"
+              />
             </div>
 
             <!-- 3. Sede Destino -->
@@ -1095,7 +1099,7 @@
                 bind:value={targetBranchId}
                 placeholder="Seleccionar Sede Destino..."
                 icon={Store}
-                class="w-full h-14"
+                class="w-full"
               />
             </div>
 
@@ -1109,27 +1113,30 @@
                   </span>
                 {/if}
               </label>
-              <div class="relative">
-                <select
-                  value={globalTargetWarehouse}
-                  onchange={(e) => handleGlobalTargetWarehouseChange(e.currentTarget.value)}
-                  disabled={!targetBranchId || targetWarehouses.length === 0}
-                  class="w-full h-14 bg-white/5 border border-white/5 rounded-2xl px-5 text-sm font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed pr-10"
-                >
-                  {#if targetWarehouses.length === 0}
-                    <option value="01">
-                      {loadingTargetWarehouses ? 'Cargando almacenes...' : targetBranchId ? 'ALMACEN PRINCIPAL (01)' : 'Seleccione Sede Destino'}
-                    </option>
-                  {:else}
-                    {#each targetWarehouses as alm}
-                      <option value={alm.co_alma} class="bg-surface-dark text-white">
-                        {alm.des_alma || alm.des_sub || alm.nombre || alm.co_alma} ({alm.co_alma})
-                      </option>
-                    {/each}
-                  {/if}
-                </select>
-                <ChevronDown size={16} class="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              </div>
+              <Combobox
+                options={targetWarehouses.length === 0
+                  ? [
+                      {
+                        value: "01",
+                        label: loadingTargetWarehouses
+                          ? "Cargando almacenes..."
+                          : targetBranchId
+                            ? "ALMACEN PRINCIPAL (01)"
+                            : "Seleccione Sede Destino",
+                      },
+                    ]
+                  : targetWarehouses.map((alm: any) => ({
+                      value: alm.co_alma,
+                      label: `${alm.des_alma || alm.des_sub || alm.nombre || alm.co_alma} (${alm.co_alma})`,
+                    }))}
+                value={targetWarehouses.length === 0 ? "01" : globalTargetWarehouse}
+                onchange={(val) => handleGlobalTargetWarehouseChange(val)}
+                disabled={!targetBranchId || targetWarehouses.length === 0}
+                loading={loadingTargetWarehouses}
+                icon={Package}
+                clearable={false}
+                class="w-full"
+              />
             </div>
           </div>
 
@@ -1186,21 +1193,13 @@
 
             <!-- 1. Buscador + Scanner -->
             <div class="flex items-center gap-2 col-span-2 md:col-span-1">
-              <form onsubmit={handleSearch} class="relative group flex-1 h-14">
-                <input
-                  type="text"
-                  placeholder="Buscar código o descripción..."
-                  bind:value={searchTerm}
-                  class="w-full h-full bg-surface-base pl-6 pr-14 rounded-2xl border border-border-subtle focus:border-brand-500/30 outline-none transition-all font-bold text-sm placeholder:font-normal placeholder:text-text-secondary/30"
-                />
-                <button
-                  type="submit"
-                  class="absolute right-1 top-1 bottom-1 w-12 flex items-center justify-center bg-surface-soft hover:bg-surface-strong text-brand-400 rounded-xl transition-all border border-border-subtle active:scale-95"
-                  title="Buscar Artículos"
-                >
-                  <Search size={18} />
-                </button>
-              </form>
+              <SearchBar
+                class="flex-1"
+                bind:value={searchTerm}
+                placeholder="Buscar código o descripción..."
+                isSearching={loadingArticles}
+                onsubmit={handleSearch}
+              />
               <BarcodeScanner
                 onScan={(code) => {
                   searchTerm = code;
@@ -1220,7 +1219,7 @@
                 placeholder="Líneas (Todas)"
                 allLabel="Líneas (Todas)"
                 onchange={() => handleSearch()}
-                class="w-full h-14"
+                class="w-full"
               />
             </div>
 
@@ -1235,7 +1234,7 @@
                 placeholder="Categorías (Todas)"
                 allLabel="Categorías (Todas)"
                 onchange={() => handleSearch()}
-                class="w-full h-14"
+                class="w-full"
               />
             </div>
           </div>
@@ -1322,17 +1321,20 @@
                           Sin almacén permitido
                         </div>
                       {:else}
-                        <select
+                        <Combobox
+                          options={validDispo.map((alm: any) => ({
+                            value: alm.co_alma,
+                            label: alm.des_alma || alm.co_alma,
+                          }))}
                           bind:value={selectedWarehouses[code]}
-                          class="w-full h-11 bg-surface-soft hover:bg-surface-strong rounded-xl px-4 text-xs font-black outline-none border border-border-subtle appearance-none transition-all cursor-pointer text-text-muted hover:text-text-base"
-                        >
-                          {#each validDispo as alm}
-                            <option value={alm.co_alma} class="bg-surface-dark text-white text-sm">
-                              {alm.des_alma || alm.co_alma}
-                            </option>
-                          {/each}
-                        </select>
-                        <ChevronDown size={14} class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted opacity-50 pointer-events-none" />
+                          placeholder="Almacén..."
+                          icon={Package}
+                          compact={true}
+                          clearable={false}
+                          searchable={validDispo.length > 5}
+                          buttonClass="rounded-xl text-xs"
+                          class="w-full"
+                        />
                       {/if}
                     </div>
                   </div>
@@ -1598,24 +1600,11 @@
           <div class="glass rounded-[32px] border border-border-subtle overflow-hidden">
             <div class="p-6 md:p-8 border-b border-border-subtle flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-surface-soft/50">
               <!-- Buscador en Renglones (reemplaza texto Renglones) -->
-              <div class="relative flex-1 max-w-xl">
-                <Search size={16} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                <input
-                  type="text"
+              <div class="flex-1 max-w-xl">
+                <SearchBar
                   bind:value={cartSearchTerm}
                   placeholder={`Buscar artículo en renglones (${selectedItems.length})...`}
-                  class="w-full h-12 pl-11 pr-10 rounded-2xl bg-surface-base border border-border-subtle focus:border-brand-500/50 outline-none text-xs font-bold text-text-base transition-all placeholder:text-text-muted"
                 />
-                {#if cartSearchTerm}
-                  <button
-                    type="button"
-                    onclick={() => (cartSearchTerm = '')}
-                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-white transition-colors cursor-pointer"
-                    title="Limpiar búsqueda"
-                  >
-                    <X size={14} />
-                  </button>
-                {/if}
               </div>
 
               <!-- Botón Agregar Artículo -->
@@ -1771,44 +1760,44 @@
                     <!-- Selects de Almacén Origen y Destino -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <!-- Select Almacén Origen -->
-                      <div class="relative group/sel">
-                        <label class="text-[9px] font-black uppercase tracking-wider text-text-muted block mb-1">
+                      <div>
+                        <span class="text-[9px] font-black uppercase tracking-wider text-text-muted block mb-1">
                           Almacén Origen (Salida)
-                        </label>
-                        <select
+                        </span>
+                        <Combobox
+                          options={availList.map((alm: any) => ({
+                            value: alm.co_alma,
+                            label: `${alm.des_alma || getSourceWarehouseName(alm.co_alma)} (${alm.stock ?? item.stock_origen ?? 0})`,
+                          }))}
                           value={item.co_alma_source}
-                          onchange={(e) => updateItemSourceWarehouse(idx, e.currentTarget.value)}
-                          class="w-full h-11 bg-surface-soft rounded-xl px-4 text-sm font-black outline-none border border-border-subtle appearance-none cursor-pointer focus:border-brand-500/30 transition-all hover:bg-surface-strong text-text-base pr-8"
-                        >
-                          {#each availList as alm}
-                            <option value={alm.co_alma} class="bg-surface-dark text-white">
-                              {alm.des_alma || getSourceWarehouseName(alm.co_alma)} ({alm.stock ?? item.stock_origen ?? 0})
-                            </option>
-                          {/each}
-                        </select>
-                        <ChevronDown size={14} class="absolute right-3 bottom-3 text-text-muted opacity-50 pointer-events-none" />
+                          onchange={(val) => updateItemSourceWarehouse(idx, val)}
+                          icon={Package}
+                          compact={true}
+                          clearable={false}
+                          buttonClass="h-11 rounded-xl text-xs"
+                          class="w-full"
+                        />
                       </div>
 
                       <!-- Select Almacén Destino -->
-                      <div class="relative group/sel">
-                        <label class="text-[9px] font-black uppercase tracking-wider text-text-muted block mb-1">
+                      <div>
+                        <span class="text-[9px] font-black uppercase tracking-wider text-text-muted block mb-1">
                           Almacén Destino (Entrada)
-                        </label>
-                        <select
+                        </span>
+                        <Combobox
+                          options={targetWarehouses.length === 0
+                            ? [{ value: "01", label: "ALMACEN PRINCIPAL (01)" }]
+                            : targetWarehouses.map((alm: any) => ({
+                                value: alm.co_alma,
+                                label: alm.des_alma || alm.des_sub || alm.nombre || alm.co_alma,
+                              }))}
                           bind:value={item.co_alma_target}
-                          class="w-full h-11 bg-surface-soft rounded-xl px-4 text-sm font-black outline-none border border-border-subtle appearance-none cursor-pointer focus:border-brand-500/30 transition-all hover:bg-surface-strong text-text-base pr-8"
-                        >
-                          {#if targetWarehouses.length === 0}
-                            <option value="01" class="bg-surface-dark text-white">ALMACEN PRINCIPAL (01)</option>
-                          {:else}
-                            {#each targetWarehouses as alm}
-                              <option value={alm.co_alma} class="bg-surface-dark text-white">
-                                {alm.des_alma || alm.des_sub || alm.nombre || alm.co_alma}
-                              </option>
-                            {/each}
-                          {/if}
-                        </select>
-                        <ChevronDown size={14} class="absolute right-3 bottom-3 text-text-muted opacity-50 pointer-events-none" />
+                          icon={Package}
+                          compact={true}
+                          clearable={false}
+                          buttonClass="h-11 rounded-xl text-xs"
+                          class="w-full"
+                        />
                       </div>
                     </div>
                   </div>
@@ -2027,15 +2016,20 @@
 
               <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
                 {#if importSheets.length > 1}
-                  <select
+                  <Combobox
+                    options={importSheets.map((sheet: string) => ({
+                      value: sheet,
+                      label: `Hoja: ${sheet}`,
+                    }))}
                     value={selectedSheet}
-                    onchange={(e) => handleSheetChange(e.currentTarget.value)}
-                    class="h-9 px-3 rounded-xl bg-surface-base text-xs font-bold text-text-base border border-border-subtle outline-none cursor-pointer"
-                  >
-                    {#each importSheets as sheet}
-                      <option value={sheet}>Hoja: {sheet}</option>
-                    {/each}
-                  </select>
+                    onchange={(val) => handleSheetChange(val)}
+                    icon={FileSpreadsheet}
+                    compact={true}
+                    clearable={false}
+                    searchable={importSheets.length > 5}
+                    buttonClass="h-9 rounded-xl text-xs"
+                    class="min-w-[160px]"
+                  />
                 {/if}
 
                 <button
@@ -2059,17 +2053,13 @@
                   </label>
                   <span class="text-[9px] font-bold text-text-muted uppercase">Requerido</span>
                 </div>
-                <div class="relative">
-                  <select
-                    bind:value={selectedCodeCol}
-                    class="w-full h-12 bg-surface-base rounded-xl px-4 text-xs font-black text-text-base border border-border-subtle appearance-none cursor-pointer focus:border-brand-500/50 outline-none transition-all pr-10"
-                  >
-                    {#each detectedColumns as col}
-                      <option value={col}>{col}</option>
-                    {/each}
-                  </select>
-                  <ChevronDown size={16} class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                </div>
+                <Combobox
+                  options={detectedColumns.map((col: string) => ({ value: col, label: col }))}
+                  bind:value={selectedCodeCol}
+                  clearable={false}
+                  searchable={detectedColumns.length > 5}
+                  class="w-full"
+                />
                 <p class="text-[10px] text-text-muted">Identifica el código o SKU del producto en Profit.</p>
               </div>
 
@@ -2081,17 +2071,13 @@
                   </label>
                   <span class="text-[9px] font-bold text-text-muted uppercase">Requerido</span>
                 </div>
-                <div class="relative">
-                  <select
-                    bind:value={selectedQtyCol}
-                    class="w-full h-12 bg-surface-base rounded-xl px-4 text-xs font-black text-text-base border border-border-subtle appearance-none cursor-pointer focus:border-brand-500/50 outline-none transition-all pr-10"
-                  >
-                    {#each detectedColumns as col}
-                      <option value={col}>{col}</option>
-                    {/each}
-                  </select>
-                  <ChevronDown size={16} class="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                </div>
+                <Combobox
+                  options={detectedColumns.map((col: string) => ({ value: col, label: col }))}
+                  bind:value={selectedQtyCol}
+                  clearable={false}
+                  searchable={detectedColumns.length > 5}
+                  class="w-full"
+                />
                 <p class="text-[10px] text-text-muted">Unidades numéricas a transferir por artículo.</p>
               </div>
 

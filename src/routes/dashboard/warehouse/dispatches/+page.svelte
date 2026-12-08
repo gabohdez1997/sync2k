@@ -3,7 +3,6 @@
   import { fade, slide, scale } from "svelte/transition";
   import {
     Truck,
-    Search,
     ShoppingBag,
     FileText,
     Printer,
@@ -27,8 +26,10 @@
   import { page } from "$app/stores";
   import { deserialize } from "$app/forms";
   import ImportItemCard from "$lib/components/ui/ImportItemCard.svelte";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import dayjs from "dayjs";
   import "dayjs/locale/es";
 
@@ -38,6 +39,7 @@
 
   // Active Dispatch State
   let filterSede = $state(data.selectedBranchId || "");
+  let lastConfirmedBranch = $state(data.selectedBranchId || "");
   let selectedInvoice = $state<any>(null);
   let dispatchLines = $state<any[]>([]);
   let observations = $state("");
@@ -173,16 +175,15 @@
   }
 
   // Branch switcher
-  function handleBranchChange(e: Event) {
-    const target = e.target as HTMLSelectElement;
-    const newBranchId = target.value;
-    if (newBranchId !== filterSede) {
+  function handleBranchChange(newBranchId: string) {
+    if (newBranchId !== lastConfirmedBranch) {
       if (dispatchLines.length > 0) {
         if (!confirm("Cambiar de sucursal limpiará los artículos cargados del despacho actual. ¿Deseas continuar?")) {
-          target.value = filterSede;
+          filterSede = lastConfirmedBranch;
           return;
         }
       }
+      lastConfirmedBranch = newBranchId;
       filterSede = newBranchId;
       goto(`?branch_id=${newBranchId}`, { replaceState: true, invalidateAll: true });
       resetForm();
@@ -464,16 +465,17 @@
     <PageHeader title="Despacho de Mercancía" icon={Truck}>
       {#snippet actions()}
         {#if data.branches && data.branches.length > 1}
-          <select
+          <Combobox
+            options={data.branches.map((b: any) => ({ value: b.id, label: b.name }))}
             bind:value={filterSede}
-            onchange={handleBranchChange}
-            aria-label="Sucursal"
-            class="header-select"
-          >
-            {#each data.branches as b}
-              <option value={b.id}>{b.name}</option>
-            {/each}
-          </select>
+            placeholder="Sucursal..."
+            icon={Store}
+            compact={true}
+            clearable={false}
+            searchable={data.branches.length > 5}
+            class="min-w-[180px]"
+            onchange={(val) => handleBranchChange(val)}
+          />
         {/if}
 
         {#if !isEditing}
@@ -568,25 +570,12 @@
         <div class="glass border border-border-subtle rounded-3xl shadow-xl overflow-hidden">
           <div class="p-4 md:p-6 border-b border-border-subtle bg-surface-soft/40 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
             <!-- Search in lines -->
-            <div class="relative flex-1 max-w-xl">
-              <Search size={16} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              <input
-                type="text"
+            <div class="flex-1 max-w-xl">
+              <SearchBar
                 bind:value={linesSearchTerm}
                 placeholder={dispatchLines.length > 0 ? `Buscar artículo en renglones (${dispatchLines.length})...` : "Buscar artículo en renglones..."}
                 disabled={dispatchLines.length === 0}
-                class="w-full h-12 pl-11 pr-10 rounded-2xl bg-surface-base border border-border-subtle focus:border-brand-500/50 outline-none text-xs font-bold text-text-base transition-all placeholder:text-text-muted disabled:opacity-40"
               />
-              {#if linesSearchTerm}
-                <button
-                  type="button"
-                  onclick={() => (linesSearchTerm = "")}
-                  class="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-white transition-colors cursor-pointer"
-                  title="Limpiar búsqueda"
-                >
-                  <X size={14} />
-                </button>
-              {/if}
             </div>
 
           </div>
@@ -854,19 +843,14 @@
       <!-- Modal Content -->
       <div class="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar min-h-[300px] custom-scrollbar">
         <!-- Search bar -->
-        <div class="relative">
-          <Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
-            placeholder="Buscar por nro. factura, RIF o nombre de cliente..."
-            bind:value={importSearchQuery}
-            oninput={handleSearchInput}
-            class="w-full bg-surface-soft border border-border-subtle pl-12 pr-4 py-3.5 rounded-2xl text-sm text-text-base placeholder-text-muted/50 focus:border-brand-500/50 focus:ring-0 focus:outline-hidden transition-all font-medium"
-          />
-          {#if isSearchingInvoices}
-            <RefreshCw size={16} class="animate-spin absolute right-4 top-1/2 -translate-y-1/2 text-brand-500" />
-          {/if}
-        </div>
+        <SearchBar
+          bind:value={importSearchQuery}
+          placeholder="Buscar por nro. factura, RIF o nombre de cliente..."
+          isSearching={isSearchingInvoices}
+          oninput={handleSearchInput}
+          onsubmit={() => searchPendingInvoices()}
+          compact={true}
+        />
 
         <!-- Invoices List -->
         <div class="space-y-3">

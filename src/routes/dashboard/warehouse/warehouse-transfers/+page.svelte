@@ -7,10 +7,10 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import {
     ArrowRightLeft,
     Plus,
-    Search,
     Store,
     Eye,
     Pen,
@@ -90,8 +90,8 @@
     goto(`/dashboard/warehouse/warehouse-transfers?${params.toString()}`);
   }
 
-  function handleSearchSubmit(e: Event) {
-    e.preventDefault();
+  function handleSearchSubmit(e?: Event) {
+    e?.preventDefault();
     applyFilters(1);
   }
 
@@ -391,13 +391,13 @@
   <!-- FILTROS Y CONTROLES -->
   <div class="glass p-6 rounded-3xl border border-white/5 shadow-2xl flex flex-col xl:flex-row gap-4 items-stretch xl:items-center justify-between relative z-20">
     <!-- Tabs Navegación -->
-    <div class="flex flex-wrap items-center bg-surface-soft/60 border border-border-subtle p-1.5 rounded-2xl">
+    <div class="filter-tabs">
       <button
         type="button"
         onclick={() => selectTab("ALL")}
-        class="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {selectedEstado === 'ALL'
-          ? 'bg-brand-500 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+        class="filter-tab {selectedEstado === 'ALL'
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <FileText size={15} />
         Todos
@@ -405,9 +405,9 @@
       <button
         type="button"
         onclick={() => selectTab("PENDING")}
-        class="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {selectedEstado === 'PENDING'
+        class="filter-tab {selectedEstado === 'PENDING'
           ? 'bg-amber-600 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+          : 'filter-tab-inactive'}"
       >
         <Clock size={15} />
         Pendientes
@@ -415,9 +415,9 @@
       <button
         type="button"
         onclick={() => selectTab("CONFIRMED")}
-        class="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {selectedEstado === 'CONFIRMED'
+        class="filter-tab {selectedEstado === 'CONFIRMED'
           ? 'bg-emerald-600 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+          : 'filter-tab-inactive'}"
       >
         <CheckCircle size={15} />
         Confirmados
@@ -425,9 +425,9 @@
       <button
         type="button"
         onclick={() => selectTab("VOIDED")}
-        class="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {selectedEstado === 'VOIDED'
+        class="filter-tab {selectedEstado === 'VOIDED'
           ? 'bg-red-600 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-strong/60'}"
+          : 'filter-tab-inactive'}"
       >
         <XCircle size={15} />
         Anulados
@@ -449,21 +449,13 @@
         </div>
       {/if}
 
-      <form onsubmit={handleSearchSubmit} class="relative w-full sm:w-72">
-        <input
-          type="text"
+      <div class="w-full sm:w-72">
+        <SearchBar
           bind:value={searchInput}
           placeholder="Buscar Nro., motivo, almacén o artículo..."
-          class="w-full h-12 bg-surface-soft/60 border border-border-subtle rounded-2xl pl-10 pr-12 text-xs font-bold text-text-base placeholder:text-text-muted/40 focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+          onsubmit={handleSearchSubmit}
         />
-        <Search size={16} class="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted opacity-50" />
-        <button
-          type="submit"
-          class="absolute right-1.5 top-1.5 bottom-1.5 px-3 rounded-xl bg-surface-soft hover:bg-surface-strong text-brand-400 text-[11px] font-black cursor-pointer"
-        >
-          Ir
-        </button>
-      </form>
+      </div>
     </div>
   </div>
 
@@ -878,19 +870,25 @@
           <label for="confirm-alm-dest" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1">
             Almacén Destino (Recepción) *
           </label>
-          <select
+          <Combobox
             id="confirm-alm-dest"
             name="alm_dest"
+            options={(data.warehouses || [])
+              .filter(
+                (w: any) =>
+                  String(w.co_alma || "").trim().toUpperCase() !==
+                  String(transferToConfirm.alm_orig || "").trim().toUpperCase(),
+              )
+              .map((alma: any) => ({
+                value: alma.co_alma,
+                label: `${alma.des_alma || alma.co_alma} (${alma.co_alma})`,
+              }))}
             bind:value={confirmAlmDest}
-            required
-            class="w-full h-12 bg-surface-base border border-border-bold rounded-2xl px-4 text-sm font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-emerald-500/50 cursor-pointer"
-          >
-            {#each (data.warehouses || []).filter((w: any) => String(w.co_alma || "").trim().toUpperCase() !== String(transferToConfirm.alm_orig || "").trim().toUpperCase()) as alma}
-              <option value={alma.co_alma} class="bg-surface-raised text-text-base">
-                {alma.des_alma || alma.co_alma} ({alma.co_alma})
-              </option>
-            {/each}
-          </select>
+            placeholder="Seleccionar almacén..."
+            icon={Box}
+            clearable={false}
+            class="w-full"
+          />
         </div>
 
         <!-- SELECCIÓN DE ARTÍCULOS -->

@@ -16,10 +16,10 @@
     DollarSign,
     Copy,
     Check,
-    ChevronDown,
   } from "lucide-svelte";
   import dayjs from "dayjs";
   import "dayjs/locale/es";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
   import DatePicker from "$lib/components/ui/DatePicker.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
@@ -210,25 +210,18 @@
   <PageHeader title="Inicio" icon={LayoutDashboard}>
     {#snippet actions()}
       {#if data.profile?.allowed_branches && data.profile.allowed_branches.length > 1}
-        <div class="relative flex items-center">
-          <Store
-            size={15}
-            class="absolute left-3.5 text-brand-500 pointer-events-none"
-          />
-          <select
-            bind:value={selectedBranchId}
-            onchange={loadTasaData}
-            class="header-select pl-10 pr-8 appearance-none"
-          >
-            {#each data.profile.allowed_branches as branch}
-              <option value={branch.id}>{branch.name}</option>
-            {/each}
-          </select>
-          <ChevronDown
-            size={14}
-            class="absolute right-2.5 text-text-muted pointer-events-none"
-          />
-        </div>
+        <Combobox
+          bind:value={selectedBranchId}
+          options={data.profile.allowed_branches.map((branch: any) => ({
+            value: branch.id,
+            label: branch.name,
+          }))}
+          icon={Store}
+          compact={true}
+          clearable={false}
+          onchange={() => loadTasaData()}
+          class="min-w-[180px]"
+        />
       {/if}
 
       <button

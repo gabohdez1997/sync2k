@@ -328,7 +328,7 @@
           bind:value={selectedBranch}
           placeholder="Sucursal..."
           icon={Store}
-          class="w-full h-14"
+          class="w-full"
           onchange={() => applyFilters(1)}
         />
       </div>
@@ -347,20 +347,23 @@
         {isSearching}
         onsubmit={handleSearch}
         placeholder="Buscar por código, descripción o ISLR..."
-        className="w-full h-14"
+        className="w-full"
       />
     </div>
 
     <div class="w-full">
-      <select
+      <Combobox
+        options={[
+          { value: "all", label: `Todas las cuentas (${metrics.total_cuentas})` },
+          { value: "sin_movimientos", label: `Sin movimientos · Editables (${metrics.sin_movimientos})` },
+          { value: "con_movimientos", label: `Con movimientos · Bloqueadas (${metrics.con_movimientos})` },
+        ]}
         bind:value={filterStatus}
+        clearable={false}
+        searchable={false}
+        class="w-full"
         onchange={() => applyFilters(1)}
-        class="w-full h-14 px-4 bg-surface-base border border-border-subtle rounded-2xl text-sm font-bold outline-none cursor-pointer"
-      >
-        <option value="all">Todas las cuentas ({metrics.total_cuentas})</option>
-        <option value="sin_movimientos">Sin movimientos · Editables ({metrics.sin_movimientos})</option>
-        <option value="con_movimientos">Con movimientos · Bloqueadas ({metrics.con_movimientos})</option>
-      </select>
+      />
     </div>
 
     <!-- Compact Stats Counter -->
@@ -987,13 +990,13 @@
           </div>
 
           <!-- Búsqueda rápida de texto -->
-          <div class="relative flex-1 min-w-[200px]">
-            <Search size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted opacity-50" />
-            <input
-              type="text"
-              placeholder="Buscar por N° mov, ref, banco..."
+          <div class="flex-1 min-w-[200px]">
+            <SearchBar
               bind:value={movsSearch}
-              class="w-full bg-surface-raised border border-border-bold rounded-xl pl-9 pr-3 py-2 text-xs text-text-base outline-none focus:border-brand-500 transition-all"
+              isSearching={movsLoading}
+              onsubmit={() => loadAccountMovements(1)}
+              placeholder="Buscar por N° mov, ref, banco..."
+              compact={true}
             />
           </div>
 

@@ -7,6 +7,7 @@
   import Combobox from "$lib/components/ui/Combobox.svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
   import { notifyError } from "$lib/utils/errorHandler";
   import {
     ClipboardList,
@@ -26,7 +27,6 @@
     Trash2,
     Lock,
     Loader2,
-    Search,
     ChevronLeft,
     ChevronRight,
     ChevronDown,
@@ -499,13 +499,13 @@
     {/if}
 
     <!-- TABS DE ADMINISTRACIÓN -->
-    <div class="glass p-2 rounded-3xl border border-white/5 grid grid-cols-2 lg:grid-cols-4 gap-2">
+    <div class="filter-tabs grid grid-cols-2 lg:grid-cols-4 w-full gap-1.5">
       <button
         type="button"
         onclick={() => (activeTab = 0)}
-        class="h-12 rounded-2xl text-xs font-black uppercase flex items-center justify-center gap-2 cursor-pointer transition-all {activeTab === 0
-          ? 'bg-brand-600 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-soft'}"
+        class="filter-tab w-full {activeTab === 0
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <MapPin size={16} />
         1. Sitios y Grupos
@@ -513,9 +513,9 @@
       <button
         type="button"
         onclick={() => (activeTab = 1)}
-        class="h-12 rounded-2xl text-xs font-black uppercase flex items-center justify-center gap-2 cursor-pointer transition-all {activeTab === 1
-          ? 'bg-brand-600 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-soft'}"
+        class="filter-tab w-full {activeTab === 1
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <ArrowRightLeft size={16} />
         2. Asignaciones y Rondas
@@ -523,9 +523,9 @@
       <button
         type="button"
         onclick={() => (activeTab = 2)}
-        class="h-12 rounded-2xl text-xs font-black uppercase flex items-center justify-center gap-2 cursor-pointer transition-all {activeTab === 2
-          ? 'bg-brand-600 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-soft'}"
+        class="filter-tab w-full {activeTab === 2
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <BarChart3 size={16} />
         3. Reportes y Conciliación
@@ -533,9 +533,9 @@
       <button
         type="button"
         onclick={() => (activeTab = 3)}
-        class="h-12 rounded-2xl text-xs font-black uppercase flex items-center justify-center gap-2 cursor-pointer transition-all {activeTab === 3
-          ? 'bg-brand-600 text-white shadow-lg'
-          : 'text-text-muted hover:text-text-base hover:bg-surface-soft'}"
+        class="filter-tab w-full {activeTab === 3
+          ? 'filter-tab-active'
+          : 'filter-tab-inactive'}"
       >
         <ShieldCheck size={16} />
         4. Ubicaciones ({locationProposals.length})
@@ -995,7 +995,7 @@
         <!-- CONTROLES DE REPORTE -->
         <div class="glass p-5 rounded-3xl border border-white/5 space-y-4">
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="filter-tabs">
               {#each [
                 { id: "full", label: "Consolidado General (C1/C2/C3 vs Sistema)" },
                 { id: "r1_vs_sys", label: "1er Conteo vs Sistema" },
@@ -1004,9 +1004,9 @@
                 <button
                   type="button"
                   onclick={() => (reportMode = mode.id as any)}
-                  class="h-10 px-4 rounded-xl text-xs font-black uppercase border cursor-pointer transition-all {reportMode === mode.id
-                    ? 'bg-brand-600 border-brand-500 text-white shadow-lg shadow-brand-500/20'
-                    : 'bg-surface-soft border-border-subtle text-text-muted hover:text-text-base'}"
+                  class="filter-tab {reportMode === mode.id
+                    ? 'filter-tab-active'
+                    : 'filter-tab-inactive'}"
                 >
                   {mode.label}
                 </button>
@@ -1056,13 +1056,11 @@
               {/each}
             </div>
 
-            <div class="relative w-full md:w-72">
-              <Search size={16} class="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted opacity-50" />
-              <input
-                type="text"
+            <div class="w-full md:w-72">
+              <SearchBar
                 bind:value={reportSearch}
                 placeholder="Filtrar por código, descripción, ref..."
-                class="w-full h-10 pl-10 pr-4 rounded-xl bg-surface-base border border-border-subtle text-xs font-bold text-text-base focus:outline-none focus:border-brand-500"
+                compact={true}
               />
             </div>
           </div>

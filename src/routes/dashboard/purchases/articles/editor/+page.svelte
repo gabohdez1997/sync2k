@@ -388,9 +388,18 @@
               </div>
               <div class="space-y-2">
                 <label class="text-xs uppercase font-black tracking-widest text-text-muted">Tipo</label>
-                <select name="tipo" bind:value={tipo} class="w-full bg-surface-base h-12 px-4 rounded-xl border border-border-subtle focus:border-brand-500 outline-none text-sm transition-all">
-                  <option value="V">Venta</option><option value="S">Servicio</option><option value="C">Consumo</option>
-                </select>
+                <Combobox
+                  name="tipo"
+                  options={[
+                    { value: "V", label: "Venta" },
+                    { value: "S", label: "Servicio" },
+                    { value: "C", label: "Consumo" }
+                  ]}
+                  bind:value={tipo}
+                  clearable={false}
+                  searchable={false}
+                  class="w-full"
+                />
               </div>
               <!-- Línea -->
               <div class="space-y-2 relative">
@@ -484,11 +493,14 @@
                 <!-- IVA -->
                 <div class="space-y-2">
                   <label class="text-xs uppercase font-black tracking-widest text-text-muted">I.V.A.</label>
-                  <select name="tipo_imp" bind:value={tipo_imp} class="w-full bg-surface-base h-12 px-4 rounded-xl border border-border-subtle focus:border-brand-500 outline-none text-sm transition-all">
-                    {#each ivaOptions as opt (opt.tipo_imp)}
-                      <option value={opt.tipo_imp}>{opt.label}</option>
-                    {/each}
-                  </select>
+                  <Combobox
+                    name="tipo_imp"
+                    options={ivaOptions.map((opt) => ({ value: opt.tipo_imp, label: opt.label }))}
+                    bind:value={tipo_imp}
+                    clearable={false}
+                    searchable={false}
+                    class="w-full"
+                  />
                 </div>
               </div>
 
@@ -522,13 +534,16 @@
                       <div class="flex flex-col gap-3 bg-surface-base/60 border border-border-subtle rounded-xl p-3 group hover:border-brand-500/30 transition-all md:flex-row md:items-center md:gap-3" in:fade={{duration: 150}}>
                         <!-- Fila del Selector de Categoría y Eliminar en Móvil -->
                         <div class="flex items-center gap-2 w-full md:w-auto">
-                          <select bind:value={entry.tipo} class="bg-surface-raised h-10 px-3 rounded-lg border border-border-subtle focus:border-brand-500 outline-none text-sm font-bold transition-all w-full md:w-[140px] md:min-w-[140px]">
-                            {#each priceTypes as pt (pt.co_precio)}
-                              {#if pt.co_precio === entry.tipo || !usedPriceTypes.includes(pt.co_precio)}
-                                <option value={pt.co_precio}>{pt.label}</option>
-                              {/if}
-                            {/each}
-                          </select>
+                          <Combobox
+                            options={priceTypes
+                              .filter((pt) => pt.co_precio === entry.tipo || !usedPriceTypes.includes(pt.co_precio))
+                              .map((pt) => ({ value: pt.co_precio, label: pt.label }))}
+                            bind:value={entry.tipo}
+                            compact={true}
+                            clearable={false}
+                            searchable={false}
+                            class="w-full md:w-[140px] md:min-w-[140px]"
+                          />
                           <button type="button" onclick={() => removePriceEntry(i)} class="md:hidden h-10 w-10 flex items-center justify-center rounded-lg text-text-muted/40 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition-all shrink-0">
                             <Trash2 size={16} />
                           </button>

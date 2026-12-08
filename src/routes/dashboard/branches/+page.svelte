@@ -4,7 +4,6 @@
   import { toast } from "svelte-sonner";
   import {
     Plus,
-    Search,
     Pen,
     Trash2,
     X,
@@ -37,6 +36,7 @@
   import type { PageData, ActionData } from "./$types";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -495,18 +495,11 @@
   </PageHeader>
 
   <!-- Buscador y Filtros -->
-  <div class="relative max-w-md">
-    <Search
-      size={18}
-      class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted"
-    />
-    <input
-      type="text"
-      bind:value={searchTerm}
-      placeholder="Buscar por nombre..."
-      class="w-full bg-surface-raised border border-border-subtle rounded-2xl pl-12 pr-4 py-3 text-text-base focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all"
-    />
-  </div>
+  <SearchBar
+    bind:value={searchTerm}
+    placeholder="Buscar por nombre..."
+    className="max-w-md"
+  />
 
   <!-- Grid de Sucursales -->
   {#if data.loadError}
@@ -1194,54 +1187,44 @@
               </div>
 
               <!-- Selector de Pestañas / Tabuladores -->
-              <div
-                class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border-subtle/40"
-              >
-                <button
-                  type="button"
-                  onclick={() => (islrTabFilter = "7")}
-                  class="text-[11px] px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer {islrTabFilter ===
-                  '7'
-                    ? 'bg-brand-500 text-white shadow-sm'
-                    : 'bg-surface-base hover:bg-surface-strong text-text-muted'}"
-                >
-                  Personas Jurídicas (PJD - Tabulador 7)
-                </button>
-                <button
-                  type="button"
-                  onclick={() => (islrTabFilter = "5")}
-                  class="text-[11px] px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer {islrTabFilter ===
-                  '5'
-                    ? 'bg-brand-500 text-white shadow-sm'
-                    : 'bg-surface-base hover:bg-surface-strong text-text-muted'}"
-                >
-                  Personas Naturales (PNR - Tabulador 5)
-                </button>
-                <button
-                  type="button"
-                  onclick={() => (islrTabFilter = "ALL")}
-                  class="text-[11px] px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer {islrTabFilter ===
-                  'ALL'
-                    ? 'bg-brand-500 text-white shadow-sm'
-                    : 'bg-surface-base hover:bg-surface-strong text-text-muted'}"
-                >
-                  Todos los Tabuladores ({availableBranchIslrConcepts.length})
-                </button>
+              <div class="pt-1 border-t border-border-subtle/40">
+                <div class="filter-tabs">
+                  <button
+                    type="button"
+                    onclick={() => (islrTabFilter = "7")}
+                    class="filter-tab {islrTabFilter === '7'
+                      ? 'filter-tab-active'
+                      : 'filter-tab-inactive'}"
+                  >
+                    Personas Jurídicas (PJD - Tabulador 7)
+                  </button>
+                  <button
+                    type="button"
+                    onclick={() => (islrTabFilter = "5")}
+                    class="filter-tab {islrTabFilter === '5'
+                      ? 'filter-tab-active'
+                      : 'filter-tab-inactive'}"
+                  >
+                    Personas Naturales (PNR - Tabulador 5)
+                  </button>
+                  <button
+                    type="button"
+                    onclick={() => (islrTabFilter = "ALL")}
+                    class="filter-tab {islrTabFilter === 'ALL'
+                      ? 'filter-tab-active'
+                      : 'filter-tab-inactive'}"
+                  >
+                    Todos los Tabuladores ({availableBranchIslrConcepts.length})
+                  </button>
+                </div>
               </div>
 
               <!-- Filtro de búsqueda rápida de conceptos -->
-              <div class="relative">
-                <Search
-                  size={14}
-                  class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted opacity-50"
-                />
-                <input
-                  type="text"
-                  bind:value={islrFilterSearch}
-                  placeholder="Buscar concepto por código (ej. 055, 072) o descripción..."
-                  class="w-full h-9 pl-9 pr-4 bg-surface-base border border-border-subtle rounded-xl text-xs text-text-base placeholder:text-text-muted/50 focus:border-brand-500 outline-none"
-                />
-              </div>
+              <SearchBar
+                bind:value={islrFilterSearch}
+                placeholder="Buscar concepto por código (ej. 055, 072) o descripción..."
+                compact={true}
+              />
 
               <!-- Lista de conceptos disponibles -->
               {#if loadingBranchIslrConcepts && availableBranchIslrConcepts.length === 0}

@@ -23,7 +23,9 @@
   } from "lucide-svelte";
   import { toast } from "svelte-sonner";
   import { invalidateAll } from "$app/navigation";
+  import Combobox from "$lib/components/ui/Combobox.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import SearchBar from "$lib/components/ui/SearchBar.svelte";
 
   let { data } = $props();
 
@@ -459,15 +461,16 @@
         {#if data.branches && data.branches.length > 1}
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold text-text-muted">Sede:</span>
-            <select
+            <Combobox
               bind:value={selectedBranchFilter}
-              class="h-9 bg-surface-base border border-border-subtle rounded-xl px-3 text-xs font-bold text-text-base focus:outline-none focus:border-brand-500/50 cursor-pointer"
-            >
-              <option value="ALL">Todas las sedes</option>
-              {#each data.branches as b}
-                <option value={b.id}>{b.name}</option>
-              {/each}
-            </select>
+              options={[
+                { value: "ALL", label: "Todas las sedes" },
+                ...data.branches.map((b: any) => ({ value: b.id, label: b.name })),
+              ]}
+              clearable={false}
+              buttonClass="h-9 rounded-xl text-xs"
+              class="min-w-[180px]"
+            />
           </div>
         {/if}
       </div>
@@ -877,20 +880,14 @@
               <label for="p_branch" class="text-[10px] font-black uppercase tracking-widest text-text-muted">
                 Sede / Sucursal <span class="text-red-500">*</span>
               </label>
-              <div class="w-full relative">
-                <select
-                  id="p_branch"
-                  bind:value={branchId}
-                  class="w-full h-12 bg-surface-base border border-border-bold rounded-xl pl-3 pr-9 text-xs font-bold text-text-base focus:outline-none focus:border-brand-500 transition-all cursor-pointer appearance-none"
-                >
-                  {#each data.branches as b}
-                    <option value={b.id}>{b.name}</option>
-                  {/each}
-                </select>
-                <div class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-muted">
-                  <Store size={14} />
-                </div>
-              </div>
+              <Combobox
+                id="p_branch"
+                bind:value={branchId}
+                options={(data.branches || []).map((b: any) => ({ value: b.id, label: b.name }))}
+                icon={Store}
+                clearable={false}
+                buttonClass="rounded-xl text-xs"
+              />
             </div>
 
             <!-- IP -->
@@ -947,16 +944,19 @@
                   <label for="p_model" class="text-[10px] font-black uppercase tracking-widest text-text-muted">
                     Modelo de Impresora Fiscal
                   </label>
-                  <select
+                  <Combobox
                     id="p_model"
                     bind:value={model}
-                    class="w-full h-10 bg-surface-base border border-border-bold rounded-xl px-3 text-xs font-bold text-text-base focus:outline-none focus:border-cyan-500 cursor-pointer"
-                  >
-                    <option value="TALLY_DASCOM_1140">Tally Dascom 1140 (TFHKA)</option>
-                    <option value="BIXOLON_SRP_350">Bixolon SRP-350 (TFHKA)</option>
-                    <option value="CUSTOM_KUBE_II">Custom Kube II (TFHKA)</option>
-                    <option value="GENERIC_TFHKA">The Factory HKA Genérico</option>
-                  </select>
+                    options={[
+                      { value: "TALLY_DASCOM_1140", label: "Tally Dascom 1140 (TFHKA)" },
+                      { value: "BIXOLON_SRP_350", label: "Bixolon SRP-350 (TFHKA)" },
+                      { value: "CUSTOM_KUBE_II", label: "Custom Kube II (TFHKA)" },
+                      { value: "GENERIC_TFHKA", label: "The Factory HKA Genérico" },
+                    ]}
+                    compact={true}
+                    clearable={false}
+                    buttonClass="rounded-xl text-xs"
+                  />
                 </div>
               </div>
               <p class="text-[10px] text-cyan-700/80 dark:text-cyan-300/70 leading-relaxed italic">
@@ -1006,11 +1006,10 @@
                 Sub-Líneas Permitidas para Pre-despacho
               </span>
               <div class="border border-border-bold rounded-xl bg-surface-soft p-3 space-y-3">
-                <input
-                  type="text"
-                  placeholder="Buscar sub-línea..."
+                <SearchBar
                   bind:value={sublineSearchQuery}
-                  class="w-full h-9 bg-surface-base border border-border-bold rounded-lg px-3 text-xs font-bold text-text-base focus:outline-none focus:border-brand-500 placeholder:text-text-muted/60"
+                  placeholder="Buscar sub-línea..."
+                  compact={true}
                 />
                 <div class="max-h-40 overflow-y-auto space-y-2 pr-1 select-none scrollbar-thin">
                   {#each filteredSublinesForUI as sub}

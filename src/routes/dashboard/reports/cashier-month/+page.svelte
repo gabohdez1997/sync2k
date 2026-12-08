@@ -8,6 +8,7 @@
     import { goto } from '$app/navigation';
     import { page, navigating } from '$app/stores';
     import Combobox from '$lib/components/ui/Combobox.svelte';
+    import SearchBar from '$lib/components/ui/SearchBar.svelte';
     import ConnectionErrorCard from '$lib/components/ui/ConnectionErrorCard.svelte';
     import PageHeader from '$lib/components/ui/PageHeader.svelte';
     import dayjs from 'dayjs';
@@ -174,15 +175,10 @@
 
         <!-- Search Bar -->
         <div class="w-full xl:flex-1">
-            <div class="relative w-full h-12 bg-surface-soft border border-border-subtle rounded-xl flex items-center px-4 focus-within:border-brand-500/50 transition-all">
-                <Users size={16} class="text-text-muted mr-2.5 shrink-0" />
-                <input 
-                    type="text"
-                    bind:value={filterSearch}
-                    placeholder="Buscar cajero por nombre o usuario..."
-                    class="w-full h-full bg-transparent outline-none text-sm text-text-base font-bold placeholder:text-text-muted/40"
-                />
-            </div>
+            <SearchBar
+                bind:value={filterSearch}
+                placeholder="Buscar cajero por nombre o usuario..."
+            />
         </div>
 
         <button 

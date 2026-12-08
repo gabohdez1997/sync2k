@@ -290,17 +290,16 @@
   <div class="glass relative z-30 p-4 rounded-3xl border border-border-subtle shadow-xl space-y-3">
     <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
       {#if data.branches && data.branches.length > 1}
-        <div class="md:col-span-2 relative">
-          <Store size={16} class="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-          <select
+        <div class="md:col-span-2">
+          <Combobox
+            options={data.branches.map((b: any) => ({ value: b.id, label: b.name }))}
             bind:value={selectedBranch}
+            placeholder="Sucursal..."
+            icon={Store}
+            clearable={false}
+            class="w-full"
             onchange={() => applyFilters({ branch_id: selectedBranch, page: 1 })}
-            class="w-full h-14 pl-10 pr-4 bg-surface-soft border border-border-subtle rounded-2xl text-sm font-semibold outline-none cursor-pointer"
-          >
-            {#each data.branches as b}
-              <option value={b.id}>{b.name}</option>
-            {/each}
-          </select>
+          />
         </div>
       {/if}
 
@@ -322,48 +321,59 @@
       </div>
 
       <div class="md:col-span-3 grid grid-cols-2 gap-2">
-        <select
+        <Combobox
+          options={[
+            { value: "DP", label: "DP · Depósito" },
+            { value: "NC", label: "NC · Nota Crédito" },
+            { value: "TP", label: "TP · Transf. Pos." },
+            { value: "TR", label: "TR · Transf. Neg." },
+            { value: "ND", label: "ND · Nota Débito" },
+            { value: "CH", label: "CH · Cheque" },
+            { value: "RC", label: "RC · Retiro" },
+            { value: "ID", label: "ID · IDB / IGTF" },
+          ]}
           bind:value={filterTipoOp}
+          placeholder="Todos Tipos"
+          allLabel="Todos Tipos"
+          clearable={true}
+          class="w-full"
           onchange={() => applyFilters({ tipo_op: filterTipoOp, page: 1 })}
-          class="h-14 px-3 bg-surface-soft border border-border-subtle rounded-2xl text-xs font-bold outline-none cursor-pointer"
-        >
-          <option value="">Todos Tipos</option>
-          <option value="DP">DP · Depósito</option>
-          <option value="NC">NC · Nota Crédito</option>
-          <option value="TP">TP · Transf. Pos.</option>
-          <option value="TR">TR · Transf. Neg.</option>
-          <option value="ND">ND · Nota Débito</option>
-          <option value="CH">CH · Cheque</option>
-          <option value="RC">RC · Retiro</option>
-          <option value="ID">ID · IDB / IGTF</option>
-        </select>
+        />
 
-        <select
+        <Combobox
+          options={[
+            { value: "all", label: "Todos Estados" },
+            { value: "activos", label: "Activos" },
+            { value: "conciliados", label: "Conciliados" },
+            { value: "no_conciliados", label: "Por Conciliar" },
+            { value: "anulados", label: "Anulados" },
+          ]}
           bind:value={filterEstado}
+          clearable={false}
+          searchable={false}
+          class="w-full"
           onchange={() => applyFilters({ estado: filterEstado, page: 1 })}
-          class="h-14 px-3 bg-surface-soft border border-border-subtle rounded-2xl text-xs font-bold outline-none cursor-pointer"
-        >
-          <option value="all">Todos Estados</option>
-          <option value="activos">Activos</option>
-          <option value="conciliados">Conciliados</option>
-          <option value="no_conciliados">Por Conciliar</option>
-          <option value="anulados">Anulados</option>
-        </select>
+        />
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-3 pt-1">
-      <select
+      <Combobox
+        options={[
+          { value: "BAN", label: "BAN · Banco Directo" },
+          { value: "COB", label: "COB · Cobros Clientes" },
+          { value: "PAG", label: "PAG · Pagos Proveedores" },
+          { value: "DEP", label: "DEP · Depósitos" },
+        ]}
         bind:value={filterOrigen}
+        placeholder="Todos Orígenes"
+        allLabel="Todos Orígenes"
+        clearable={true}
+        searchable={false}
+        buttonClass="h-11 rounded-xl text-xs"
+        class="min-w-[190px]"
         onchange={() => applyFilters({ origen: filterOrigen, page: 1 })}
-        class="h-11 px-3.5 bg-surface-soft border border-border-subtle rounded-xl text-xs font-bold outline-none cursor-pointer"
-      >
-        <option value="">Todos Orígenes</option>
-        <option value="BAN">BAN · Banco Directo</option>
-        <option value="COB">COB · Cobros Clientes</option>
-        <option value="PAG">PAG · Pagos Proveedores</option>
-        <option value="DEP">DEP · Depósitos</option>
-      </select>
+      />
 
       <div class="flex items-center gap-2">
         <span class="text-xs font-bold text-text-muted">Desde:</span>

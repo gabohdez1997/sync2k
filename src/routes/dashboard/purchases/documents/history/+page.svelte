@@ -262,21 +262,24 @@
 
     <!-- Tipo de Documento -->
     <div class="w-full">
-      <select
+      <Combobox
+        options={[
+          { value: "FACT", label: "FACT - Facturas" },
+          { value: "N/CR", label: "N/CR - Notas de Crédito" },
+          { value: "N/DB", label: "N/DB - Notas de Débito" },
+          { value: "IVAN", label: "IVAN - Retención IVA" },
+          { value: "ISLR", label: "ISLR - Retención ISLR" },
+          { value: "AJNM", label: "AJNM - Ajuste Negativo" },
+          { value: "ADEL", label: "ADEL - Adelantos" }
+        ]}
         bind:value={filterTipo}
+        placeholder="Todos los Tipos"
+        allLabel="Todos los Tipos"
+        clearable={true}
+        searchable={false}
         onchange={applyFilters}
-        class="w-full h-12 px-4 bg-surface-soft border border-border-subtle rounded-2xl text-xs font-bold text-text-base focus:border-brand-500 outline-none transition-all cursor-pointer"
-        title="Filtrar por Tipo de Documento"
-      >
-        <option value="">Todos los Tipos</option>
-        <option value="FACT">FACT - Facturas</option>
-        <option value="N/CR">N/CR - Notas de Crédito</option>
-        <option value="N/DB">N/DB - Notas de Débito</option>
-        <option value="IVAN">IVAN - Retención IVA</option>
-        <option value="ISLR">ISLR - Retención ISLR</option>
-        <option value="AJNM">AJNM - Ajuste Negativo</option>
-        <option value="ADEL">ADEL - Adelantos</option>
-      </select>
+        class="w-full"
+      />
     </div>
 
     <!-- Date From -->
