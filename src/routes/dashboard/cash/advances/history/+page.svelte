@@ -1221,7 +1221,21 @@
                 </div>
 
                 {#if isBank}
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="space-y-3">
+                    <div>
+                      <span class="text-[9px] text-text-muted font-bold block mb-1 uppercase">
+                        Banco Emisor
+                      </span>
+                      <Combobox
+                        options={editBancos.map((b: any) => ({
+                          value: String(b.co_ban || "").trim(),
+                          label: `${String(b.co_ban || "").trim()} - ${String(b.ban_des || b.co_ban || "").trim()}`,
+                        }))}
+                        bind:value={fp.co_ban}
+                        placeholder="Seleccionar banco..."
+                        class="w-full h-10"
+                      />
+                    </div>
                     <div>
                       <span class="text-[9px] text-text-muted font-bold block mb-1 uppercase">
                         Cuenta Destino
@@ -1235,20 +1249,6 @@
                         placeholder="Seleccionar cuenta..."
                         class="w-full h-10"
                         onchange={() => handleEditCuentaChange(idx)}
-                      />
-                    </div>
-                    <div>
-                      <span class="text-[9px] text-text-muted font-bold block mb-1 uppercase">
-                        Banco Emisor
-                      </span>
-                      <Combobox
-                        options={editBancos.map((b: any) => ({
-                          value: String(b.co_ban || "").trim(),
-                          label: String(b.ban_des || b.co_ban || "").trim(),
-                        }))}
-                        bind:value={fp.co_ban}
-                        placeholder="Seleccionar banco..."
-                        class="w-full h-10"
                       />
                     </div>
                   </div>

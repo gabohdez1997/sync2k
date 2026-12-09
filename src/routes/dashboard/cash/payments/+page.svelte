@@ -5343,9 +5343,24 @@
                       </div>
                     {/if}
 
-                    <!-- Cuenta Destino y Banco Emisor (TE, DP, CH) -->
+                    <!-- Banco Emisor y Cuenta Destino (TE, DP, CH) -->
                     {#if fp.forma_pag === "TE" || fp.forma_pag === "DP" || fp.forma_pag === "CH"}
-                      <div class="grid grid-cols-2 gap-2">
+                      <div class="space-y-3">
+                        <div>
+                          <span
+                            class="text-[9px] text-text-muted font-bold block mb-1 uppercase"
+                            >Banco Emisor</span
+                          >
+                          <Combobox
+                            options={data.bancos.map((b: any) => ({
+                              value: b.co_ban,
+                              label: `${String(b.co_ban || "").trim()} - ${String(b.ban_des || "").trim()}`,
+                            }))}
+                            bind:value={fp.co_ban}
+                            clearable={false}
+                            class="w-full"
+                          />
+                        </div>
                         <div>
                           <span
                             class="text-[9px] text-text-muted font-bold block mb-1 uppercase"
@@ -5360,21 +5375,6 @@
                             clearable={false}
                             class="w-full"
                             onchange={() => handleCajaCtaChange(index)}
-                          />
-                        </div>
-                        <div>
-                          <span
-                            class="text-[9px] text-text-muted font-bold block mb-1 uppercase"
-                            >Banco Emisor</span
-                          >
-                          <Combobox
-                            options={data.bancos.map((b: any) => ({
-                              value: b.co_ban,
-                              label: b.ban_des,
-                            }))}
-                            bind:value={fp.co_ban}
-                            clearable={false}
-                            class="w-full"
                           />
                         </div>
                       </div>
