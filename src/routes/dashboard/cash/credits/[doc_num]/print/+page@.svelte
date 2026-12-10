@@ -88,7 +88,7 @@
 
     // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador) ---
     const pages = paginatePrintItems(allItems, {
-        capacityWithTotals: hasRetention ? 30 : 32,
+        capacityWithTotals: hasIGTF ? 30 : 32,
         capacityWithoutTotals: 42,
         minItemsOnLastPage: 2,
         getWeight: (item: any) =>
