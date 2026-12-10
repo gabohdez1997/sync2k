@@ -3,7 +3,7 @@
     import dayjs from "dayjs";
     import "dayjs/locale/es";
     import { onMount } from "svelte";
-    import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
+    import { estimateRowWeight, estimateWrappedLines, paginatePrintItems } from "$lib/utils/printPagination";
     import type { PageData } from "./$types";
 
     dayjs.locale("es");
@@ -22,12 +22,20 @@
         ? receipt.fec_us_mo
         : receipt?.fec_emis;
 
-    const cleanObs = String(receipt?.descrip || receipt?.comentario || "")
-        .replace(/\s*\|\s*EDITADO V[IÍ]A API/gi, "")
-        .replace(/\s*\|\s*CREADO V[IÍ]A API/gi, "")
-        .replace(/\s*\|\s*EDITADO VIA API/gi, "")
-        .replace(/\s*\|\s*CREADO VIA API/gi, "")
+    function sanitizeObs(val: any): string {
+        return String(val || "")
+            .replace(/\s*\|\s*EDITADO V[IÍ]A API/gi, "")
+            .replace(/\s*\|\s*CREADO V[IÍ]A API/gi, "")
+            .replace(/\s*\|\s*EDITADO VIA API/gi, "")
+            .replace(/\s*\|\s*CREADO VIA API/gi, "")
+            .trim();
+    }
+
+    const cleanDescripObs = sanitizeObs(receipt?.descrip);
+    const cleanCommentObs = sanitizeObs(receipt?.comentario)
+        .replace(/\s*\|\s*OC:\s*.*$/i, "")
         .trim();
+    const cleanObs = cleanCommentObs.length >= cleanDescripObs.length ? cleanCommentObs : cleanDescripObs;
 
     function formatQuantity(val: number | string) {
         const num = Number(val || 0);
@@ -39,13 +47,23 @@
 
     const originOrder = (() => {
         const rengs = receipt?.renglones || [];
-        const found = rengs.find(
-            (r: any) => r.num_doc && String(r.num_doc).trim() !== "",
+        const uniqueOrders = Array.from(
+            new Set(
+                rengs
+                    .map((r: any) => String(r?.num_doc || "").trim())
+                    .filter(Boolean),
+            ),
         );
-        return found
-            ? String(found.num_doc).trim()
-            : receipt?.orden_compra || receipt?.n_control || "---";
+        if (uniqueOrders.length > 0) {
+            return uniqueOrders.join(", ");
+        }
+        return receipt?.orden_compra || receipt?.n_control || "---";
     })();
+
+    const nroFactDisplay =
+        String(receipt?.nro_fact_full || "").trim() ||
+        String(receipt?.nro_fact || "").trim() ||
+        String(receipt?.n_control || "").trim();
 
     const defaultWarehouse = (() => {
         const rengs = receipt?.renglones || [];
@@ -71,10 +89,17 @@
         0,
     );
 
-    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador) ---
+    const extraHeaderLines =
+        Math.max(0, estimateWrappedLines(nroFactDisplay, 32) - 1) +
+        Math.max(0, estimateWrappedLines(originOrder, 32) - 1);
+    const extraObsLines = cleanObs
+        ? Math.max(0, estimateWrappedLines(cleanObs, 62) - 2)
+        : 0;
+
+    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador y textos largos) ---
     const pages = paginatePrintItems(allItems, {
-        capacityWithTotals: 28,
-        capacityWithoutTotals: 39,
+        capacityWithTotals: Math.max(12, 28 - extraHeaderLines - extraObsLines),
+        capacityWithoutTotals: Math.max(20, 39 - extraHeaderLines),
         minItemsOnLastPage: 2,
         getWeight: (item: any) =>
             estimateRowWeight({
@@ -255,13 +280,10 @@
                                     "CONTADO"}</span
                             >
                         </div>
-                        {#if receipt?.nro_fact || receipt?.n_control}
+                        {#if nroFactDisplay}
                             <div class="info-row">
                                 <span class="label">N° Control / Fact:</span>
-                                <span class="val"
-                                    >{receipt.nro_fact ||
-                                        receipt.n_control}</span
-                                >
+                                <span class="val">{nroFactDisplay}</span>
                             </div>
                         {/if}
                     </div>
@@ -496,6 +518,8 @@
 
     .doc-info {
         text-align: right;
+        max-width: 38%;
+        min-width: 0;
     }
     .doc-badge {
         border: 2px solid #000;
@@ -533,6 +557,8 @@
         font-size: 10px;
         color: #1e293b;
         margin-top: 0px;
+        word-break: break-word;
+        overflow-wrap: anywhere;
     }
 
     .info-grid {
@@ -612,6 +638,7 @@
         flex: 1;
         min-width: 0;
         word-break: break-word;
+        overflow-wrap: anywhere;
     }
 
     .table-container {
@@ -726,6 +753,9 @@
         text-transform: uppercase;
         color: #0f172a;
         line-height: 1.35;
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-wrap: anywhere;
     }
     .disclaimer {
         font-size: 9px;

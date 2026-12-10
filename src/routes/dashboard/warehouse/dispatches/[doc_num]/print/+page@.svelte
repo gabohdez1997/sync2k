@@ -3,7 +3,7 @@
     import dayjs from "dayjs";
     import "dayjs/locale/es";
     import { onMount } from "svelte";
-    import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
+    import { estimateRowWeight, estimateWrappedLines, paginatePrintItems } from "$lib/utils/printPagination";
     import type { PageData } from "./$types";
 
     dayjs.locale("es");
@@ -26,12 +26,18 @@
         ? dispatch.fe_us_mo
         : dispatch?.fec_emis;
 
-    const cleanObs = String(dispatch?.descrip || dispatch?.comentario || "")
-        .replace(/\s*\|\s*EDITADO V[IÍ]A API/gi, "")
-        .replace(/\s*\|\s*CREADO V[IÍ]A API/gi, "")
-        .replace(/\s*\|\s*EDITADO VIA API/gi, "")
-        .replace(/\s*\|\s*CREADO VIA API/gi, "")
-        .trim();
+    function sanitizeObs(val: any): string {
+        return String(val || "")
+            .replace(/\s*\|\s*EDITADO V[IÍ]A API/gi, "")
+            .replace(/\s*\|\s*CREADO V[IÍ]A API/gi, "")
+            .replace(/\s*\|\s*EDITADO VIA API/gi, "")
+            .replace(/\s*\|\s*CREADO VIA API/gi, "")
+            .trim();
+    }
+
+    const cleanDescripObs = sanitizeObs(dispatch?.descrip);
+    const cleanCommentObs = sanitizeObs(dispatch?.comentario);
+    const cleanObs = cleanCommentObs.length >= cleanDescripObs.length ? cleanCommentObs : cleanDescripObs;
 
     function formatQuantity(val: number | string) {
         const num = Number(val || 0);
@@ -43,12 +49,17 @@
 
     const originInvoice = (() => {
         const rengs = dispatch?.renglones || [];
-        const found = rengs.find(
-            (r: any) => r.doc_num_factura && String(r.doc_num_factura).trim() !== ""
+        const uniqueInvoices = Array.from(
+            new Set(
+                rengs
+                    .map((r: any) => String(r?.doc_num_factura || "").trim())
+                    .filter(Boolean),
+            ),
         );
-        return found
-            ? String(found.doc_num_factura).trim()
-            : dispatch?.factura_origen || dispatch?.n_control || "---";
+        if (uniqueInvoices.length > 0) {
+            return uniqueInvoices.join(", ");
+        }
+        return dispatch?.factura_origen || dispatch?.n_control || "---";
     })();
 
     const defaultWarehouse = (() => {
@@ -74,10 +85,17 @@
         0,
     );
 
-    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador) ---
+    const extraHeaderLines = originInvoice && originInvoice !== "---"
+        ? Math.max(0, estimateWrappedLines(originInvoice, 32) - 1)
+        : 0;
+    const extraObsLines = cleanObs
+        ? Math.max(0, estimateWrappedLines(cleanObs, 62) - 2)
+        : 0;
+
+    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador y textos largos) ---
     const pages = paginatePrintItems(allItems, {
-        capacityWithTotals: 28,
-        capacityWithoutTotals: 39,
+        capacityWithTotals: Math.max(12, 28 - extraHeaderLines - extraObsLines),
+        capacityWithoutTotals: Math.max(20, 39 - extraHeaderLines),
         minItemsOnLastPage: 2,
         getWeight: (item: any) =>
             estimateRowWeight({
@@ -439,6 +457,8 @@
 
     .doc-info {
         text-align: right;
+        max-width: 38%;
+        min-width: 0;
     }
     .doc-badge {
         border: 2px solid #000;
@@ -476,6 +496,8 @@
         font-size: 10px;
         color: #1e293b;
         margin-top: 0px;
+        word-break: break-word;
+        overflow-wrap: anywhere;
     }
 
     .info-grid {
@@ -555,6 +577,7 @@
         flex: 1;
         min-width: 0;
         word-break: break-word;
+        overflow-wrap: anywhere;
     }
 
     .table-container {
@@ -670,6 +693,9 @@
         text-transform: uppercase;
         color: #0f172a;
         line-height: 1.35;
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-wrap: anywhere;
     }
     .disclaimer {
         font-size: 9px;

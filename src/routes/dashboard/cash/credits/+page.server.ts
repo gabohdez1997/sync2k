@@ -28,10 +28,13 @@ export const load: PageServerLoad = protectLoad('cash_credits', async ({ url, lo
             title: 'Devoluciones de Ventas',
             branches: [],
             printers: [],
+            userProfile: profile,
             selectedBranchId: '',
             permissions,
             hkaActive,
             hkaEnvironment,
+            initialTasa: 1,
+            initialHistory: null,
             error: 'No tienes sucursales asignadas.'
         };
     }
@@ -55,6 +58,38 @@ export const load: PageServerLoad = protectLoad('cash_credits', async ({ url, lo
 
     const agentError = await checkAgentHealth(selectedBranch, profile, fetch);
 
+    let initialTasa = 1;
+    let initialHistory: { data: any[]; total_pages: number; total_items: number } | null = null;
+
+    if (!agentError && selectedBranch?.agent_url) {
+        const [tasaRes, histRes] = await Promise.all([
+            fetch(`/api/agent/tasa?branch_id=${encodeURIComponent(selectedBranch.id)}`)
+                .then((r) => (r.ok ? r.json() : null))
+                .catch(() => null),
+            fetch(`/api/agent/credits?branch_id=${encodeURIComponent(selectedBranch.id)}&page=1&limit=15`)
+                .then((r) => (r.ok ? r.json() : null))
+                .catch(() => null)
+        ]);
+
+        if (tasaRes?.success && Number(tasaRes.tasa) > 0) {
+            initialTasa = Number(tasaRes.tasa);
+        }
+
+        if (histRes?.success) {
+            const rows = Array.isArray(histRes.data) ? histRes.data : [];
+            const totalItems = Number(histRes.pagination?.total ?? histRes.total_items ?? rows.length);
+            const totalPages = Math.max(
+                1,
+                Number(histRes.pagination?.pages ?? histRes.pagination?.totalPages ?? histRes.total_pages ?? 1)
+            );
+            initialHistory = {
+                data: rows,
+                total_pages: totalPages,
+                total_items: totalItems
+            };
+        }
+    }
+
     return {
         title: 'Devoluciones de Ventas',
         branches: allowedBranches,
@@ -64,6 +99,8 @@ export const load: PageServerLoad = protectLoad('cash_credits', async ({ url, lo
         permissions,
         hkaActive,
         hkaEnvironment,
+        initialTasa,
+        initialHistory,
         error: agentError
     };
 });

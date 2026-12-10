@@ -51,7 +51,7 @@
 
   // Currency & Rate State
   let showUSD = $state(true);
-  let activeTasa = $state(1);
+  let activeTasa = $state(Number(data.initialTasa || 1));
   let isLoadingTasa = $state(false);
 
   // Return Form State
@@ -106,14 +106,15 @@
   let isLoadingInvoiceDetail = $state(false);
 
   // History State
-  let historyList = $state<any[]>([]);
+  let historyList = $state<any[]>(data.initialHistory?.data || []);
   let isLoadingHistory = $state(false);
   let historySearchQuery = $state("");
   let filterFecD = $state("");
   let filterFecH = $state("");
   let historyPage = $state(1);
-  let historyTotalPages = $state(1);
-  let historyTotalCount = $state(0);
+  let historyTotalPages = $state(Number(data.initialHistory?.total_pages || 1));
+  let historyTotalCount = $state(Number(data.initialHistory?.total_items || 0));
+  let preloadedBranchId = $state(data.initialHistory ? (data.selectedBranchId || "") : "");
 
   // History Detail Modal State
   let showDetailModal = $state(false);
@@ -148,7 +149,25 @@
   }
 
   $effect(() => {
+    const incomingBranch = data.selectedBranchId || "";
+    if (incomingBranch && incomingBranch !== filterSede) {
+      filterSede = incomingBranch;
+    }
+    if (data.initialHistory && incomingBranch) {
+      activeTasa = Number(data.initialTasa || 1);
+      historyList = data.initialHistory.data || [];
+      historyTotalPages = Number(data.initialHistory.total_pages || 1);
+      historyTotalCount = Number(data.initialHistory.total_items || 0);
+      historyPage = 1;
+      preloadedBranchId = incomingBranch;
+    }
+  });
+
+  $effect(() => {
     if (filterSede) {
+      if (preloadedBranchId === filterSede) {
+        return;
+      }
       loadBranchRate(filterSede);
       if (activeTab === "history") {
         loadHistory(1);
@@ -895,6 +914,7 @@
   // --- HISTORY MANAGEMENT ---
   async function loadHistory(page = 1) {
     if (!filterSede) return;
+    preloadedBranchId = "";
     isLoadingHistory = true;
     historyPage = page;
 
@@ -918,8 +938,8 @@
             json.pagination.pages || json.pagination.totalPages || 1;
           historyTotalCount = json.pagination.total || historyList.length;
         } else {
-          historyTotalPages = 1;
-          historyTotalCount = historyList.length;
+          historyTotalPages = Number(json.total_pages || 1);
+          historyTotalCount = Number(json.total_items ?? historyList.length);
         }
       } else {
         toast.error(
@@ -1338,7 +1358,11 @@
             type="button"
             onclick={() => {
               activeTab = "history";
-              loadHistory(1);
+              if (preloadedBranchId === filterSede && !historySearchQuery && !filterFecD && !filterFecH) {
+                preloadedBranchId = "";
+              } else {
+                loadHistory(1);
+              }
             }}
             class="header-btn-secondary"
           >

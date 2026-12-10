@@ -402,6 +402,26 @@
         inp.porc_base_islr = porcImp;
         inp.sustraendo_islr_bs = sustraen;
         inp.manual_override_islr = false;
+
+        if (Array.isArray(inp.islr_lines) && inp.islr_lines.length > 0) {
+          inp.islr_lines.forEach((line: any, lIdx: number) => {
+            const lineCode = String(line.co_islr || '').trim();
+            const matchInTab = supplierConceptos.find((c: any) => String(c.co_islr || '').trim() === lineCode);
+            const targetConcept =
+              lIdx === 0 && inp.islr_lines.length === 1 && !line.manual_override_islr
+                ? defaultConceptObj
+                : (matchInTab || defaultConceptObj);
+            const resolvedCode = targetConcept.co_islr.trim();
+            const vals = resolveConceptValues(targetConcept, resolvedCode, currentTab);
+            line.co_islr = resolvedCode;
+            line.porc_islr = vals.porcRet;
+            line.porc_base_islr = vals.porcImp;
+            line.sustraendo_islr_bs = vals.sustraen;
+            line.manual_override_islr = false;
+          });
+          inp.co_islr = inp.islr_lines[0].co_islr;
+        }
+
         recalculateDocAmounts(k, doc, false);
       }
     });
@@ -3006,15 +3026,15 @@
 
                             <div class="space-y-2">
                               {#each (input.islr_lines || []) as line, lineIdx (line.id || lineIdx)}
-                                <div class="p-2.5 rounded-xl bg-surface-soft border border-border-subtle grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
-                                  <div class="sm:col-span-5">
+                                <div class="p-3 rounded-xl bg-surface-soft border border-border-subtle space-y-2.5">
+                                  <div class="w-full">
                                     <span class="text-[9px] text-text-muted font-bold block mb-1">CONCEPTO #{lineIdx + 1}</span>
                                     <Combobox
                                       options={getConceptosForSupplier().map((c: any) => {
                                         const cVals = resolveConceptValues(c, c.co_islr.trim(), getEffectiveSupplierTab());
                                         return {
                                           value: c.co_islr.trim(),
-                                          label: `${c.co_islr.trim()} - ${c.islr_des.trim()} (${cVals.porcRet}%${cVals.sustraen > 0 ? ` - Sustr: Bs. ${cVals.sustraen}` : ''})`
+                                          label: `${c.co_islr.trim()} - ${c.islr_des.trim()} (${cVals.porcRet}%${cVals.sustraen > 0 ? ` - Sustr: Bs. ${Number(cVals.sustraen).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''})`
                                         };
                                       })}
                                       value={line.co_islr}
@@ -3027,7 +3047,8 @@
                                       class="w-full"
                                     />
                                   </div>
-                                  <div class="sm:col-span-3">
+                                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                                  <div class="sm:col-span-5">
                                     <div class="flex justify-between items-center mb-1 flex-wrap gap-1">
                                       <span class="text-[9px] text-text-muted font-bold block">BASE IMPONIBLE (Bs.)</span>
                                       <div class="flex items-center gap-1.5">
@@ -3065,7 +3086,7 @@
                                       class="w-full bg-surface-base border border-border-subtle px-2 py-1.5 rounded-lg text-xs text-right font-mono"
                                     />
                                   </div>
-                                  <div class="sm:col-span-1">
+                                  <div class="sm:col-span-2">
                                     <span class="text-[9px] text-text-muted font-bold block mb-1">% RET.</span>
                                     <input
                                       type="number"
@@ -3079,7 +3100,7 @@
                                       class="w-full bg-surface-base border border-border-subtle px-1.5 py-1.5 rounded-lg text-xs text-right font-mono"
                                     />
                                   </div>
-                                  <div class="sm:col-span-2">
+                                  <div class="sm:col-span-4">
                                     <div class="flex items-center justify-between gap-1 mb-1">
                                       <span class="text-[9px] font-bold font-semibold text-amber-400">RETENIDO (Bs.)</span>
                                       {#if allowEditableRetentions}
@@ -3118,6 +3139,7 @@
                                         <Trash2 size={14} />
                                       </button>
                                     {/if}
+                                  </div>
                                   </div>
                                 </div>
                               {/each}

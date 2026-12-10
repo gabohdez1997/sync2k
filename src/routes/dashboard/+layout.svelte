@@ -1448,7 +1448,7 @@
           >
             <RefreshCw size={36} class="animate-spin text-brand-500" />
             <p class="text-sm font-black text-text-muted">
-              Cargando datos con el agente Profit...
+              Cargando datos...
             </p>
           </div>
         </div>

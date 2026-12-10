@@ -98,12 +98,15 @@
         .replace(/\s*\|\s*EDITADO V[IÍ]A API/gi, "")
         .replace(/\s*\|\s*CREADO V[IÍ]A API/gi, "")
         .trim();
-      const cleanComment = (p.comentario || "")
+      const cleanCommentRaw = (p.comentario || "")
         .replace(/\s*\|\s*EDITADO V[IÍ]A API/gi, "")
         .replace(/\s*\|\s*CREADO V[IÍ]A API/gi, "")
         .trim();
-      observations = cleanDescrip;
-      nroFacturaProveedor = p.nro_fact ? p.nro_fact.trim() : "";
+      const cleanCommentObs = cleanCommentRaw
+        .replace(/\s*\|\s*OC:\s*.*$/i, "")
+        .trim();
+      observations = cleanCommentObs.length >= cleanDescrip.length ? cleanCommentObs : cleanDescrip;
+      nroFacturaProveedor = ((p.nro_fact_full || p.nro_fact) ? String(p.nro_fact_full || p.nro_fact).trim() : "");
 
       const distinctOCs = [...new Set(
         (p.renglones || [])
@@ -124,8 +127,8 @@
           co_mone: p.co_mone,
           tasa: p.tasa,
           co_us_in: p.oc_co_us_in || p.co_us_in,
-          nro_fact: p.nro_fact ? p.nro_fact.trim() : "",
-          comentario: cleanComment
+          nro_fact: (p.nro_fact_full || p.nro_fact) ? String(p.nro_fact_full || p.nro_fact).trim() : "",
+          comentario: cleanCommentRaw
         }));
       } else {
         selectedOrders = [{
@@ -140,8 +143,8 @@
           co_mone: p.co_mone,
           tasa: p.tasa,
           co_us_in: p.oc_co_us_in || p.co_us_in,
-          nro_fact: p.nro_fact ? p.nro_fact.trim() : "",
-          comentario: cleanComment
+          nro_fact: (p.nro_fact_full || p.nro_fact) ? String(p.nro_fact_full || p.nro_fact).trim() : "",
+          comentario: cleanCommentRaw
         }];
       }
 
