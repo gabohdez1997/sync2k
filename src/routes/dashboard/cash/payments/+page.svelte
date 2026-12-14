@@ -963,8 +963,41 @@
   // Modal toggle
   let showImportModal = $state(false);
 
-  // Retención Timbre Fiscal 1x1000 (Entes Gubernamentales o habilitado por sucursal)
+  // Retención Timbre Fiscal (1x1000, 5x1000, 1x5000 o porcentaje personalizado)
   let aplicarTimbreFiscal = $state(false);
+  let timbreFiscalPorc = $state(0.1);
+
+  const TIMBRE_FISCAL_PRESETS = [
+    { label: "1x1000 (0,1%)", short: "1x1000", porc: 0.1 },
+    { label: "5x1000 (0,5%)", short: "5x1000", porc: 0.5 },
+    { label: "1x5000 (0,02%)", short: "1x5000", porc: 0.02 },
+  ];
+
+  let timbreFiscalFactor = $derived(
+    Math.max(0, Number(timbreFiscalPorc) || 0) / 100,
+  );
+
+  let timbreFiscalShortLabel = $derived(
+    TIMBRE_FISCAL_PRESETS.find(
+      (p) => Math.abs(p.porc - (Number(timbreFiscalPorc) || 0)) < 0.0001,
+    )?.short ??
+      `${(Number(timbreFiscalPorc) || 0).toLocaleString("de-DE", { maximumFractionDigits: 4 })}%`,
+  );
+
+  let timbreFiscalPorcFormatted = $derived(
+    (Number(timbreFiscalPorc) || 0).toLocaleString("de-DE", {
+      maximumFractionDigits: 4,
+    }),
+  );
+
+  let timbreFiscalFactorFormatted = $derived(
+    timbreFiscalFactor.toLocaleString("de-DE", { maximumFractionDigits: 6 }),
+  );
+
+  function setTimbreFiscalPorc(val: number) {
+    timbreFiscalPorc = Math.max(0, Number(val) || 0);
+    syncSinglePaymentInstrument();
+  }
 
   function getDocTimbreFiscal(doc: any): {
     timbreBs: number;
@@ -993,7 +1026,7 @@
     const inp = docInputs[doc?.nro_doc?.trim() || ""];
     const timbreBs = inp?.manual_override_timbre
       ? Math.max(0, Math.round((Number(inp.reten_timbre_bs) || 0) * 100) / 100)
-      : Math.round(baseBs * 0.001 * 100) / 100;
+      : Math.round(baseBs * timbreFiscalFactor * 100) / 100;
     const timbreUsd = Math.round((timbreBs / docTasa) * 100) / 100;
     return { timbreBs, timbreUsd, baseBs };
   }
@@ -1463,9 +1496,9 @@
         doc,
         lineIndex: -1,
         initialValue: currentTimbre,
-        title: "Autorizar Retención Timbre 1x1000",
+        title: `Autorizar Retención Timbre ${timbreFiscalShortLabel}`,
         description: `Documento ${doc.co_tipo_doc?.trim() || "FACT"} ${nro}`,
-        fieldLabel: "Nuevo Monto Timbre Fiscal 1x1000 (Bs.)",
+        fieldLabel: `Nuevo Monto Timbre Fiscal ${timbreFiscalShortLabel} (Bs.)`,
       };
     }
   }
@@ -2136,6 +2169,7 @@
     formasPago = [];
     checkedDocs = {};
     aplicarTimbreFiscal = false;
+    timbreFiscalPorc = 0.1;
   }
 
   // Helper para calcular el monto neto pendiente que deja el saldo del documento en 0
@@ -3114,7 +3148,9 @@
               monto_bs: totalTimbreFiscalBs,
               monto_usd: totalTimbreFiscalUsd,
               base_imponible_bs: totalBaseTimbreBs,
-              porc: 0.001,
+              porc: timbreFiscalFactor,
+              porcentaje: Number(timbreFiscalPorc) || 0,
+              etiqueta: timbreFiscalShortLabel.toUpperCase(),
             }
           : null,
       ajuste_diferencia:
@@ -3330,7 +3366,7 @@
                   {#if isPersonaNaturalClient(selectedClient)}
                     Persona Natural (No aplica retenciones)
                   {:else if isGubernamentalClient(selectedClient)}
-                    Ente Gubernamental (Aplica Retención Timbre Fiscal 1x1000) •
+                    Ente Gubernamental (Aplica Retención Timbre Fiscal) •
                     Tabulador ISLR: {getTabDescription(getEffectiveClientTab())}
                   {:else if isContribuyenteEspecialClient(selectedClient)}
                     Contribuyente Especial ({getEffectivePorcEsp(
@@ -3353,68 +3389,119 @@
             {#if isGubernamentalClient(selectedClient) || allowEditableRetentions}
               <div class="pt-4 border-t border-border-subtle/40">
                 <div
-                  class="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in duration-200"
+                  class="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 space-y-3 animate-in fade-in duration-200"
                 >
-                  <div class="flex items-center gap-3">
-                    <div
-                      class="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-400 shrink-0"
-                    >
-                      <Receipt size={20} />
-                    </div>
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <span class="font-bold text-sm text-text-base"
-                          >Retención Timbre Fiscal (1x1000)</span
-                        >
-                        <span
-                          class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
-                        >
-                          Ente Gubernamental
-                        </span>
+                  <div
+                    class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                  >
+                    <div class="flex items-center gap-3">
+                      <div
+                        class="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-400 shrink-0"
+                      >
+                        <Receipt size={20} />
                       </div>
-                      <p class="text-xs text-text-muted mt-0.5">
-                        Aplica el 0,1% (0,001) sobre la base imponible y genera
-                        automáticamente el ajuste (AJNM) al guardar el cobro.
-                      </p>
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="font-bold text-sm text-text-base"
+                            >Retención Timbre Fiscal ({timbreFiscalShortLabel})</span
+                          >
+                          <span
+                            class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
+                          >
+                            Ente Gubernamental
+                          </span>
+                        </div>
+                        <p class="text-xs text-text-muted mt-0.5">
+                          Aplica el {timbreFiscalPorcFormatted}% ({timbreFiscalFactorFormatted}) sobre la base imponible y genera
+                          automáticamente el ajuste (AJNM) al guardar el cobro.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      class="flex items-center gap-3 self-end sm:self-center shrink-0"
+                    >
+                      {#if aplicarTimbreFiscal && totalTimbreFiscalBs > 0}
+                        <div class="text-right">
+                          <span
+                            class="text-xs font-black text-indigo-400 block font-mono"
+                          >
+                            -${totalTimbreFiscalUsd.toLocaleString("de-DE", {
+                              minimumFractionDigits: 2,
+                            })}
+                          </span>
+                          <span
+                            class="text-[10px] text-text-muted font-bold block font-mono"
+                          >
+                            -Bs. {totalTimbreFiscalBs.toLocaleString("de-DE", {
+                              minimumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                      {/if}
+                      <button
+                        type="button"
+                        onclick={toggleTimbreFiscal}
+                        class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {aplicarTimbreFiscal
+                          ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/25'
+                          : 'bg-surface-soft hover:bg-surface-soft/80 text-text-muted border border-border-subtle'}"
+                      >
+                        {#if aplicarTimbreFiscal}
+                          <Check size={14} />
+                          Habilitado ({timbreFiscalShortLabel})
+                        {:else}
+                          Habilitar Timbre
+                        {/if}
+                      </button>
                     </div>
                   </div>
 
-                  <div
-                    class="flex items-center gap-3 self-end sm:self-center shrink-0"
-                  >
-                    {#if aplicarTimbreFiscal && totalTimbreFiscalBs > 0}
-                      <div class="text-right">
-                        <span
-                          class="text-xs font-black text-indigo-400 block font-mono"
-                        >
-                          -${totalTimbreFiscalUsd.toLocaleString("de-DE", {
-                            minimumFractionDigits: 2,
-                          })}
-                        </span>
-                        <span
-                          class="text-[10px] text-text-muted font-bold block font-mono"
-                        >
-                          -Bs. {totalTimbreFiscalBs.toLocaleString("de-DE", {
-                            minimumFractionDigits: 2,
-                          })}
-                        </span>
-                      </div>
-                    {/if}
-                    <button
-                      type="button"
-                      onclick={toggleTimbreFiscal}
-                      class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 {aplicarTimbreFiscal
-                        ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/25'
-                        : 'bg-surface-soft hover:bg-surface-soft/80 text-text-muted border border-border-subtle'}"
+                  {#if aplicarTimbreFiscal}
+                    <div
+                      class="pt-3 border-t border-indigo-500/20 flex flex-wrap items-center justify-between gap-3"
                     >
-                      {#if aplicarTimbreFiscal}
-                        <Check size={14} />
-                        Habilitado (1x1000)
-                      {:else}
-                        Habilitar 1x1000
-                      {/if}
-                    </button>
-                  </div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span
+                          class="text-[10px] font-black uppercase tracking-wider text-text-muted"
+                          >Alícuota:</span
+                        >
+                        {#each TIMBRE_FISCAL_PRESETS as preset}
+                          {@const isActive =
+                            Math.abs(
+                              preset.porc - (Number(timbreFiscalPorc) || 0),
+                            ) < 0.0001}
+                          <button
+                            type="button"
+                            onclick={() => setTimbreFiscalPorc(preset.porc)}
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border {isActive
+                              ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
+                              : 'bg-surface-base/70 text-text-muted border-border-subtle hover:text-text-base hover:border-indigo-500/40'}"
+                          >
+                            {preset.label}
+                          </button>
+                        {/each}
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <label
+                          for="cobro-timbre-porc"
+                          class="text-[10px] font-black uppercase tracking-wider text-text-muted"
+                        >
+                          Porcentaje (%)
+                        </label>
+                        <input
+                          id="cobro-timbre-porc"
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          max="100"
+                          bind:value={timbreFiscalPorc}
+                          oninput={() => syncSinglePaymentInstrument()}
+                          class="w-24 px-2.5 py-1 rounded-lg bg-surface-base border border-indigo-500/30 text-xs font-mono font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                        />
+                      </div>
+                    </div>
+                  {/if}
                 </div>
               </div>
             {/if}
@@ -4328,7 +4415,7 @@
                                 <span class="flex items-center gap-2 min-w-0">
                                   <Receipt size={14} class="shrink-0" />
                                   <span>
-                                    Retención Timbre Fiscal 1x1000 (0,1% sobre
+                                    Retención Timbre Fiscal {timbreFiscalShortLabel} ({timbreFiscalPorcFormatted}% sobre
                                     Base Imponible Bs. {docTimbre.baseBs.toLocaleString(
                                       "de-DE",
                                       { minimumFractionDigits: 2 },
@@ -4361,7 +4448,7 @@
                                       onclick={() =>
                                         openRetentionAuthModal("TIMBRE", doc)}
                                       class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[10px] font-black uppercase flex items-center gap-1 cursor-pointer transition-colors"
-                                      title="Editar monto 1x1000 (requiere autorización)"
+                                      title="Editar monto timbre (requiere autorización)"
                                     >
                                       <KeyRound size={11} />
                                       <span>Editar</span>
@@ -5184,7 +5271,7 @@
               >
                 <span class="flex items-center gap-1.5">
                   <Receipt size={16} />
-                  <span>Retención Timbre (1x1000)</span>
+                  <span>Retención Timbre ({timbreFiscalShortLabel})</span>
                 </span>
                 <span class="font-mono"
                   >-$ {totalTimbreFiscalUsd.toLocaleString("de-DE", {

@@ -448,6 +448,35 @@
   }
 
   let aplicarTimbreFiscal = $state(false);
+  let timbreFiscalPorc = $state(0.1);
+
+  const TIMBRE_FISCAL_PRESETS = [
+    { label: "1x1000 (0,1%)", short: "1x1000", porc: 0.1 },
+    { label: "5x1000 (0,5%)", short: "5x1000", porc: 0.5 },
+    { label: "1x5000 (0,02%)", short: "1x5000", porc: 0.02 },
+  ];
+
+  let timbreFiscalFactor = $derived(
+    Math.max(0, Number(timbreFiscalPorc) || 0) / 100,
+  );
+
+  let timbreFiscalShortLabel = $derived(
+    TIMBRE_FISCAL_PRESETS.find(
+      (p) => Math.abs(p.porc - (Number(timbreFiscalPorc) || 0)) < 0.0001,
+    )?.short ??
+      `${(Number(timbreFiscalPorc) || 0).toLocaleString("de-DE", { maximumFractionDigits: 4 })}%`,
+  );
+
+  let timbreFiscalPorcFormatted = $derived(
+    (Number(timbreFiscalPorc) || 0).toLocaleString("de-DE", {
+      maximumFractionDigits: 4,
+    }),
+  );
+
+  function setTimbreFiscalPorc(val: number) {
+    timbreFiscalPorc = Math.max(0, Number(val) || 0);
+    recalculateAllDocAmounts();
+  }
 
   function getDocTimbreFiscal(doc: any): {
     timbreBs: number;
@@ -466,7 +495,7 @@
     const baseBs = getDocBaseBs(doc);
     const timbreBs = inp?.manual_override_timbre
       ? r2(inp.reten_timbre_bs || 0)
-      : r2(baseBs * 0.001);
+      : r2(baseBs * timbreFiscalFactor);
     return { timbreBs, timbreUsd: toUsd(timbreBs), baseBs };
   }
 
@@ -994,9 +1023,9 @@
         doc,
         lineIndex: -1,
         initialValue: currentTimbre,
-        title: "Autorizar Retención Timbre 1x1000",
+        title: `Autorizar Retención Timbre ${timbreFiscalShortLabel}`,
         description: `Documento ${doc.co_tipo_doc?.trim() || "FACT"} ${nro}`,
-        fieldLabel: "Nuevo Monto Timbre Fiscal 1x1000 (Bs.)",
+        fieldLabel: `Nuevo Monto Timbre Fiscal ${timbreFiscalShortLabel} (Bs.)`,
       };
     }
   }
@@ -1412,6 +1441,7 @@
     docInputs = {};
     formasPago = [];
     aplicarTimbreFiscal = false;
+    timbreFiscalPorc = 0.1;
     advanceDescrip = "";
     advanceCtaIngrEgr = "";
     paymentCtaIngrEgr = "";
@@ -2044,7 +2074,9 @@
         retenciones_islr,
         timbre_fiscal: (aplicarTimbreFiscal || totalTimbreFiscalBs > 0) && totalTimbreFiscalBs > 0 ? {
           aplicar: true,
-          alicuota: 0.001,
+          alicuota: timbreFiscalFactor,
+          porcentaje: Number(timbreFiscalPorc) || 0,
+          etiqueta: timbreFiscalShortLabel.toUpperCase(),
           base_imponible_bs: totalBaseTimbreBs,
           monto_bs: totalTimbreFiscalBs,
           monto_usd: totalTimbreFiscalUsd,
@@ -2352,22 +2384,60 @@
               </p>
             </div>
             {#if paymentMode === "documents"}
-              <div class="md:col-span-3 pt-2 border-t border-border-subtle/50 flex flex-wrap items-center justify-between gap-3">
-                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    bind:checked={aplicarTimbreFiscal}
-                    onchange={() => recalculateAllDocAmounts()}
-                    class="w-4 h-4 accent-indigo-500 rounded cursor-pointer"
-                  />
-                  <span class="text-xs font-bold text-indigo-400">
-                    Aplicar Retención Timbre Fiscal 1x1000 (0,1%)
-                  </span>
-                </label>
-                {#if totalTimbreFiscalBs > 0}
-                  <span class="text-xs font-mono font-bold text-indigo-400">
-                    - Bs. {totalTimbreFiscalBs.toLocaleString("de-DE", { minimumFractionDigits: 2 })} (${totalTimbreFiscalUsd.toLocaleString("de-DE", { minimumFractionDigits: 2 })})
-                  </span>
+              <div class="md:col-span-3 pt-2 border-t border-border-subtle/50 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      bind:checked={aplicarTimbreFiscal}
+                      onchange={() => recalculateAllDocAmounts()}
+                      class="w-4 h-4 accent-indigo-500 rounded cursor-pointer"
+                    />
+                    <span class="text-xs font-bold text-indigo-400">
+                      Aplicar Retención Timbre Fiscal ({timbreFiscalShortLabel} · {timbreFiscalPorcFormatted}%)
+                    </span>
+                  </label>
+                  {#if totalTimbreFiscalBs > 0}
+                    <span class="text-xs font-mono font-bold text-indigo-400">
+                      - Bs. {totalTimbreFiscalBs.toLocaleString("de-DE", { minimumFractionDigits: 2 })} (${totalTimbreFiscalUsd.toLocaleString("de-DE", { minimumFractionDigits: 2 })})
+                    </span>
+                  {/if}
+                </div>
+
+                {#if aplicarTimbreFiscal}
+                  <div class="pl-6 flex flex-wrap items-center justify-between gap-3 animate-in fade-in duration-150">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-[10px] font-black uppercase tracking-wider text-text-muted">Alícuota:</span>
+                      {#each TIMBRE_FISCAL_PRESETS as preset}
+                        {@const isActive = Math.abs(preset.porc - (Number(timbreFiscalPorc) || 0)) < 0.0001}
+                        <button
+                          type="button"
+                          onclick={() => setTimbreFiscalPorc(preset.porc)}
+                          class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border {isActive
+                            ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
+                            : 'bg-surface-base/70 text-text-muted border-border-subtle hover:text-text-base hover:border-indigo-500/40'}"
+                        >
+                          {preset.label}
+                        </button>
+                      {/each}
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                      <label for="pago-timbre-porc" class="text-[10px] font-black uppercase tracking-wider text-text-muted">
+                        Porcentaje (%)
+                      </label>
+                      <input
+                        id="pago-timbre-porc"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        bind:value={timbreFiscalPorc}
+                        oninput={() => recalculateAllDocAmounts()}
+                        class="w-24 px-2.5 py-1 rounded-lg bg-surface-base border border-indigo-500/30 text-xs font-mono font-bold text-text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      />
+                    </div>
+                  </div>
                 {/if}
               </div>
             {/if}
@@ -3178,7 +3248,7 @@
                           {#if docTimbre.timbreBs > 0 || allowEditableRetentions}
                             <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-500/5 border border-indigo-500/20 text-xs">
                               <div class="flex items-center gap-2 flex-wrap">
-                                <span class="font-bold text-indigo-400">Timbre Fiscal (1x1000):</span>
+                                <span class="font-bold text-indigo-400">Timbre Fiscal ({timbreFiscalShortLabel} · {timbreFiscalPorcFormatted}%):</span>
                                 <span class="font-mono font-bold text-text-base">
                                   Bs. {docTimbre.timbreBs.toLocaleString("de-DE", { minimumFractionDigits: 2 })}
                                 </span>
@@ -3196,10 +3266,10 @@
                                   type="button"
                                   onclick={() => openRetentionAuthModal("TIMBRE", doc)}
                                   class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 border border-amber-500/30 text-[10px] font-bold transition-colors cursor-pointer"
-                                  title="Autorizar edición manual del monto de Timbre Fiscal 1x1000"
+                                  title="Autorizar edición manual del monto de Timbre Fiscal"
                                 >
                                   <KeyRound size={11} />
-                                  Editar 1x1000
+                                  Editar {timbreFiscalShortLabel}
                                 </button>
                               {/if}
                             </div>
@@ -3358,7 +3428,7 @@
               <div
                 class="flex justify-between items-center text-base font-bold text-text-muted"
               >
-                <span>Timbre Fiscal (1x1000)</span>
+                <span>Timbre Fiscal ({timbreFiscalShortLabel})</span>
                 <span class="font-mono text-indigo-400">
                   {showUSD ? "$" : "Bs."} {(showUSD ? totalTimbreFiscalUsd : totalTimbreFiscalBs).toLocaleString("de-DE", {
                     minimumFractionDigits: 2,
@@ -3993,7 +4063,7 @@
                 : "bg-surface-base/60 border-border-subtle text-text-muted hover:text-text-base"
             }`}
           >
-            <div class="font-bold text-xs">Excedente Ret. 1x1000</div>
+            <div class="font-bold text-xs">Excedente Ret. {timbreFiscalShortLabel}</div>
             <div class="text-[10px] opacity-80">Registrar en cuenta de ingreso</div>
           </button>
         </div>
@@ -4018,7 +4088,7 @@
 
       <p class="text-xs text-text-muted leading-relaxed">
         {#if ajpaReason === "timbre_1x1000"}
-          El excedente proviene de la <strong>Retención 1x1000 (Timbre Fiscal)</strong>. Se creará un documento <strong>AJPA</strong> en la serie <strong>C010</strong> imputado a la cuenta de ingreso seleccionada ({ajpaCtaIngrEgr || "I-002"}).
+          El excedente proviene de la <strong>Retención {timbreFiscalShortLabel} (Timbre Fiscal)</strong>. Se creará un documento <strong>AJPA</strong> en la serie <strong>C010</strong> imputado a la cuenta de ingreso seleccionada ({ajpaCtaIngrEgr || "I-002"}).
         {:else}
           El monto pagado supera las facturas por <strong>diferencial cambiario</strong>. Se creará un documento <strong>AJPA (Ajuste Positivo Automático de Compra)</strong> en la serie <strong>C010</strong> imputado a la cuenta seleccionada ({ajpaCtaIngrEgr || "I-001"}) para compensar futuras compras.
         {/if}

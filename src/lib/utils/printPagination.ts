@@ -36,7 +36,12 @@ export function estimateWrappedLines(text: unknown, charsPerLine: number): numbe
 	const raw = String(text ?? '').trim();
 	if (!raw) return 1;
 
-	const safeWidth = Math.max(10, Math.floor(charsPerLine));
+	const letters = raw.match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g) || [];
+	const upperLetters = raw.match(/[A-ZÁÉÍÓÚÜÑ]/g) || [];
+	const uppercaseRatio = letters.length > 0 ? upperLetters.length / letters.length : 0;
+	const effectiveCharsPerLine = uppercaseRatio >= 0.6 ? charsPerLine * 0.8 : charsPerLine;
+
+	const safeWidth = Math.max(10, Math.floor(effectiveCharsPerLine));
 	let totalLines = 0;
 
 	for (const paragraph of raw.split(/\r?\n/)) {
@@ -83,7 +88,7 @@ export function estimateWrappedLines(text: unknown, charsPerLine: number): numbe
  * Cada línea adicional dentro de la misma celda añade ~65% de la altura de una fila de 1 línea
  * (el padding vertical y los bordes de la fila solo se pagan una vez).
  */
-export function linesToRowWeight(lines: number, extraLineFactor = 0.6, baseWeight = 1): number {
+export function linesToRowWeight(lines: number, extraLineFactor = 0.68, baseWeight = 1): number {
 	const safeLines = Math.max(1, lines);
 	return baseWeight + (safeLines - 1) * extraLineFactor;
 }
@@ -104,7 +109,7 @@ export function estimateRowWeight(
 	const totalLines = maxLines + (options?.extraLines || 0);
 	return linesToRowWeight(
 		totalLines,
-		options?.extraLineFactor ?? 0.6,
+		options?.extraLineFactor ?? 0.68,
 		options?.baseWeight ?? 1
 	);
 }
@@ -122,8 +127,8 @@ export function paginatePrintItems<T>(
 	items: T[],
 	options: PaginatePrintOptions<T>
 ): PrintPage<T>[] {
-	const capWithTotals = Math.max(1, options.capacityWithTotals);
-	const capWithoutTotals = Math.max(capWithTotals, options.capacityWithoutTotals);
+	const capWithTotals = Math.max(1, options.capacityWithTotals - 2);
+	const capWithoutTotals = Math.max(capWithTotals, options.capacityWithoutTotals - 2);
 	const minTail = Math.max(1, options.minItemsOnLastPage ?? 2);
 
 	if (!Array.isArray(items) || items.length === 0) {
