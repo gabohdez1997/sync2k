@@ -2,6 +2,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { AgentClient } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
+import { assertWarehousesAllowed, filterAllowedWarehouses } from '$lib/server/warehousePermissions';
 import { error, fail, redirect } from '@sveltejs/kit';
 
 export const load: PageServerLoad = async ({ url, locals, fetch }) => {
@@ -81,11 +82,7 @@ export const load: PageServerLoad = async ({ url, locals, fetch }) => {
 				return true;
 			});
 
-			warehouses = isAdmin
-				? branchAlmas
-				: branchAlmas.filter((a: any) =>
-						profileWarehouses.includes(String(a.co_alma || a.id || '').trim())
-				  );
+			warehouses = filterAllowedWarehouses(profile, branchAlmas);
 
 			tiposAjuste = (tiposRes as any).data || [];
 			if (tiposAjuste.length === 0) {
@@ -209,6 +206,14 @@ export const actions: Actions = {
 			return fail(400, {
 				error: 'Todos los renglones deben tener artículo, almacén y cantidad mayor a cero.'
 			});
+		}
+
+		const warehouseErr = assertWarehousesAllowed(
+			profile,
+			renglones.map((r) => r.co_alma)
+		);
+		if (warehouseErr) {
+			return fail(403, { error: warehouseErr });
 		}
 
 		const branch = (profile?.allowed_branches || []).find((b: any) => b.id === branchId);

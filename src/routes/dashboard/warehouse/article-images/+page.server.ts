@@ -3,6 +3,7 @@ import { AgentClient, getAgentError } from '$lib/server/agent';
 import { logAction } from '$lib/server/audit';
 import { fail } from '@sveltejs/kit';
 import { supabaseAdmin } from '$lib/server/supabase';
+import { filterAllowedWarehouses, filterArticleAvailability } from '$lib/server/warehousePermissions';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = protectLoad('sec_article_images', async ({ url, locals, fetch }) => {
@@ -128,14 +129,9 @@ export const load: PageServerLoad = protectLoad('sec_article_images', async ({ u
 
 		// ─── 4. BUILD WAREHOUSE MAPS ───────────────────────────────────
 		// Filter warehouses by user permissions
-		const allowedWarehousesForBranch = isAdmin || profileWarehouses.length === 0
-			? warehouseList
-			: warehouseList.filter((a: any) => {
-				const almaId = a.co_alma || a.id || a.warehouse_id;
-				return profileWarehouses.includes(almaId);
-			  });
+		const allowedWarehousesForBranch = filterAllowedWarehouses(userProfile, warehouseList);
 
-		const finalWarehouseIds = allowedWarehousesForBranch.map((a: any) => a.co_alma || a.id || a.warehouse_id).filter(Boolean);
+		const finalWarehouseIds = allowedWarehousesForBranch.map((a: any) => String(a.co_alma || a.id || a.warehouse_id || '').trim()).filter(Boolean);
 
 		// ─── 5. BUILD ENDPOINT & FETCH ARTICLES ───────────────────────────────────
 		const params = new URLSearchParams();
@@ -163,7 +159,8 @@ export const load: PageServerLoad = protectLoad('sec_article_images', async ({ u
 		try {
 			const response = await agentClient.request<any>(endpoint);
 			loadError = getAgentError(response);
-			articles = (response.data?.items || response.items || response.data || (Array.isArray(response) ? response : []));
+			const rawArticles = (response.data?.items || response.items || response.data || (Array.isArray(response) ? response : []));
+			articles = filterArticleAvailability(userProfile, rawArticles);
 			resData = response;
 		} catch (e: any) {
 			console.error('[ARTICLES] Fetch articles error:', e);

@@ -2,6 +2,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { AgentClient } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
+import { assertWarehousesAllowed, filterAllowedWarehouses } from '$lib/server/warehousePermissions';
 import { error, fail, redirect } from '@sveltejs/kit';
 
 export const load: PageServerLoad = async ({ url, locals, fetch }) => {
@@ -74,12 +75,9 @@ export const load: PageServerLoad = async ({ url, locals, fetch }) => {
 				temporalWarehouse = almaAny.temporal;
 			}
 
-			destinationWarehouses = rawNormal;
-			originWarehouses = isAdmin
-				? rawNormal
-				: rawNormal.filter((a: any) =>
-						profileWarehouses.includes(String(a.co_alma || a.id || '').trim())
-				  );
+			const allowedNormal = filterAllowedWarehouses(profile, rawNormal);
+			destinationWarehouses = allowedNormal;
+			originWarehouses = allowedNormal;
 
 			lineas = (lineasRes as any).data || (lineasRes as any).items || (Array.isArray(lineasRes) ? lineasRes : []);
 			categorias = (catsRes as any).data || (catsRes as any).items || (Array.isArray(catsRes) ? catsRes : []);
@@ -168,6 +166,10 @@ export const actions: Actions = {
 		}
 		if (!almOrig) {
 			return fail(400, { error: 'Debe seleccionar el almacén de origen.' });
+		}
+		const warehouseErr = assertWarehousesAllowed(profile, [almOrig]);
+		if (warehouseErr) {
+			return fail(403, { error: warehouseErr });
 		}
 		if (!motivoGlo) {
 			return fail(400, { error: 'Debe indicar el motivo del traslado.' });

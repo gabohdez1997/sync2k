@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { supabaseAdmin } from '$lib/server/supabase';
 import { AgentClient } from '$lib/server/agent';
+import { assertWarehousesAllowed } from '$lib/server/warehousePermissions';
 
 export const POST: RequestHandler = async ({ request, fetch, locals }) => {
 	const user = locals.user || (locals as any).session?.user;
@@ -94,6 +95,14 @@ export const POST: RequestHandler = async ({ request, fetch, locals }) => {
 		const userProfitCode = (profile.profit_user || '').trim().toUpperCase() || (profile.email || 'PROFIT').split('@')[0].toUpperCase().substring(0, 6);
 
 		// 3. Preparar renglones para Ajuste de ENTRADA ('01') en la Sede Destino
+		const warehouseErr = assertWarehousesAllowed(
+			profile,
+			transfer.items.map((it: any) => it.co_alma_target || '01')
+		);
+		if (warehouseErr) {
+			return json({ success: false, message: warehouseErr }, { status: 403 });
+		}
+
 		const renglones = transfer.items.map((it: any) => ({
 			co_art: it.co_art,
 			art_des: it.art_des,

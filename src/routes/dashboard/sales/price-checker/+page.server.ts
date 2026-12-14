@@ -1,5 +1,6 @@
 import { protectLoad } from '$lib/server/permissions';
 import { AgentClient, getAgentError } from '$lib/server/agent';
+import { filterArticleAvailability } from '$lib/server/warehousePermissions';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = protectLoad('sales_price_checker', async ({ locals, url, fetch }) => {
@@ -81,9 +82,12 @@ export const load: PageServerLoad = protectLoad('sales_price_checker', async ({ 
 			});
 
 			if (resSearch && (resSearch as any).success) {
-				const rawItems = (resSearch as any).data?.items || (resSearch as any).items || (resSearch as any).data || [];
+				const rawItems = filterArticleAvailability(
+					profile,
+					(resSearch as any).data?.items || (resSearch as any).items || (resSearch as any).data || []
+				);
 				
-				// Consolidar el stock total sumando la disponibilidad de todos los almacenes locales de la sede
+				// Consolidar el stock total sumando la disponibilidad de los almacenes autorizados
 				searchResults = rawItems.map((item: any) => {
 					const totalStock = (item.disponibilidad || []).reduce(
 						(sum: number, d: any) => sum + (Number(d.stock) || 0), 

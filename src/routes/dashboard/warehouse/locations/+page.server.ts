@@ -3,6 +3,12 @@ import { AgentClient, getAgentError } from '$lib/server/agent';
 import { logAction } from '$lib/server/audit';
 import { fail } from '@sveltejs/kit';
 import { supabaseAdmin } from '$lib/server/supabase';
+import {
+	assertWarehousesAllowed,
+	filterAllowedWarehouses,
+	filterArticleAvailability,
+	isWarehouseAllowed
+} from '$lib/server/warehousePermissions';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = protectLoad('sec_articles', async ({ url, locals, fetch }) => {
@@ -129,14 +135,9 @@ export const load: PageServerLoad = protectLoad('sec_articles', async ({ url, lo
 
 		// ─── 4. BUILD WAREHOUSE MAPS ───────────────────────────────────
 		// Filter warehouses by user permissions
-		const allowedWarehousesForBranch = isAdmin || profileWarehouses.length === 0
-			? warehouseList
-			: warehouseList.filter((a: any) => {
-				const almaId = a.co_alma || a.id || a.warehouse_id;
-				return profileWarehouses.includes(almaId);
-			  });
+		const allowedWarehousesForBranch = filterAllowedWarehouses(userProfile, warehouseList);
 
-		const finalWarehouseIds = allowedWarehousesForBranch.map((a: any) => a.co_alma || a.id || a.warehouse_id).filter(Boolean);
+		const finalWarehouseIds = allowedWarehousesForBranch.map((a: any) => String(a.co_alma || a.id || a.warehouse_id || '').trim()).filter(Boolean);
 
 		// ─── 5. BUILD ENDPOINT & FETCH ARTICLES ───────────────────────────────────
 		const params = new URLSearchParams();
@@ -146,7 +147,8 @@ export const load: PageServerLoad = protectLoad('sec_articles', async ({ url, lo
 		if (linea) params.set('linea', linea);
 		if (categoria) params.set('categoria', categoria);
 		if (ubicacionId) params.set('co_ubicacion', ubicacionId);
-		if (co_alma) params.set('co_alma', co_alma);
+		const effectiveCoAlma = co_alma && isWarehouseAllowed(userProfile, co_alma) ? co_alma : '';
+		if (effectiveCoAlma) params.set('co_alma', effectiveCoAlma);
 
 		if (searchTerm) {
 			params.set('search', searchTerm);
@@ -164,7 +166,8 @@ export const load: PageServerLoad = protectLoad('sec_articles', async ({ url, lo
 		try {
 			const response = await agentClient.request<any>(endpoint);
 			loadError = getAgentError(response);
-			articles = (response.data?.items || response.items || response.data || (Array.isArray(response) ? response : []));
+			const rawArticles = (response.data?.items || response.items || response.data || (Array.isArray(response) ? response : []));
+			articles = filterArticleAvailability(userProfile, rawArticles, { dropIfEmpty: !showAll });
 			resData = response;
 		} catch (e: any) {
 			console.error('[ARTICLES] Fetch articles error:', e);
@@ -181,7 +184,7 @@ export const load: PageServerLoad = protectLoad('sec_articles', async ({ url, lo
 			crud,
 			context: {
 				branchId,
-				selectedWarehouse: co_alma,
+				selectedWarehouse: effectiveCoAlma,
 				finalWarehouseIds,
 				lineas,
 				categorias,
@@ -232,12 +235,11 @@ export const actions: Actions = {
 			if (!allowedBranchIds.includes(branchId)) {
 				return fail(403, { error: 'No tienes permiso para operar en esta sede.' });
 			}
-			if (userProfile.allowed_warehouses && userProfile.allowed_warehouses.length > 0) {
-				const allowedWarehouseIds = userProfile.allowed_warehouses as string[];
-				if (!allowedWarehouseIds.includes(co_alma)) {
-					return fail(403, { error: 'No tienes permiso para operar en este almacén.' });
-				}
-			}
+		}
+
+		const warehouseErr = assertWarehousesAllowed(userProfile, [co_alma]);
+		if (warehouseErr) {
+			return fail(403, { error: warehouseErr });
 		}
 
 		try {

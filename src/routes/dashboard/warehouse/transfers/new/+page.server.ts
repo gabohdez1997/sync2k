@@ -3,6 +3,7 @@ import { protectLoad, protectAction } from '$lib/server/permissions';
 import { supabaseAdmin } from '$lib/server/supabase';
 import { AgentClient } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
+import { assertWarehousesAllowed } from '$lib/server/warehousePermissions';
 import { fail, redirect } from '@sveltejs/kit';
 
 export const load: PageServerLoad = protectLoad('inv_transfers', async ({ locals, fetch, url }) => {
@@ -114,6 +115,14 @@ export const actions: Actions = {
 			const items = JSON.parse(itemsJson);
 			if (!Array.isArray(items) || items.length === 0) {
 				return fail(400, { error: 'Debe agregar al menos un artículo al traslado.' });
+			}
+
+			const warehouseErr = assertWarehousesAllowed(
+				profile,
+				items.map((it: any) => it?.co_alma_source || it?.co_alma || '01')
+			);
+			if (warehouseErr) {
+				return fail(403, { error: warehouseErr });
 			}
 
 			// Cargar sucursal de origen

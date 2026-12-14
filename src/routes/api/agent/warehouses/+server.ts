@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { AgentClient } from '$lib/server/agent';
 import { supabaseAdmin } from '$lib/server/supabase';
+import { filterAllowedWarehouses } from '$lib/server/warehousePermissions';
 
 /**
  * GET /api/agent/warehouses?branch_id=...
@@ -51,15 +52,7 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		let warehouses = (resData as any)?.data || (Array.isArray(resData) ? resData : []);
 		if (!Array.isArray(warehouses)) warehouses = [];
 
-		const profileWarehouses: string[] = locals.profile?.allowed_warehouses || [];
-		const isAdmin = profileWarehouses.length === 0 || locals.profile?.role === 'admin' || (Array.isArray(locals.profile?.roles) && locals.profile.roles.includes('admin'));
-
-		if (!isAdmin && profileWarehouses.length > 0) {
-			warehouses = warehouses.filter((a: any) => {
-				const almaId = String(a.co_alma || a.id || a.warehouse_id || '').trim();
-				return profileWarehouses.some(pw => String(pw).trim() === almaId);
-			});
-		}
+		warehouses = filterAllowedWarehouses(locals.profile, warehouses);
 
 		return json({ warehouses });
 

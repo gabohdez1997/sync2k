@@ -1,6 +1,7 @@
 // src/routes/api/agent/articles/+server.ts
 import { json } from '@sveltejs/kit';
 import { AgentClient } from '$lib/server/agent';
+import { filterArticleAvailability, isWarehouseAllowed } from '$lib/server/warehousePermissions';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url, locals, fetch }) => {
@@ -42,6 +43,19 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 		const linea = (params.get('linea') || '').trim();
 		const categoria = (params.get('categoria') || '').trim();
 		const hasScopedFilters = Boolean(rawSearch || rawCoArt || coAlma || linea || categoria);
+
+		if (coAlma && !isWarehouseAllowed(profile, coAlma)) {
+			return json({
+				success: true,
+				data: [],
+				pagination: {
+					total: 0,
+					page: Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1,
+					limit: Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 12,
+					totalPages: 0
+				}
+			});
+		}
 
 		if (coAlma) agentParams.set('co_alma', coAlma);
 		if (linea) agentParams.set('linea', linea);
@@ -115,7 +129,10 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 				Math.ceil((total || 0) / Math.max(limit || 1, 1))
 		);
 		
-		let items = extractItems(resData);
+		const shouldDropEmptyStock = !rawCoArt && params.get('in_stock') !== 'all';
+		let items = filterArticleAvailability(profile, extractItems(resData), {
+			dropIfEmpty: shouldDropEmptyStock
+		});
 
 		// Ordenamiento local por precio solo para catálogo sin filtros.
 		if (isPriceSort && !hasScopedFilters && Array.isArray(items)) {
@@ -135,7 +152,9 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 
 			const allEndpoint = `/articulos/search?${allParams.toString()}`;
 			const allResData = await agentClient.request<any>(allEndpoint);
-			const allItems = extractItems(allResData);
+			const allItems = filterArticleAvailability(profile, extractItems(allResData), {
+				dropIfEmpty: shouldDropEmptyStock
+			});
 
 			allItems.sort((a, b) => {
 				const diff = getPrice(a) - getPrice(b);

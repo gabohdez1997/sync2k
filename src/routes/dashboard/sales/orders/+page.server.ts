@@ -3,6 +3,7 @@ import { AgentClient, getAgentError } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
 import { getActiveBranches } from '$lib/server/branches';
+import { assertWarehousesAllowed, filterAllowedWarehouses } from '$lib/server/warehousePermissions';
 import { supabaseAdmin } from '$lib/server/supabase';
 import { isPersonaNaturalClient, inferTipoPerFromRif, isContribuyenteEspecialClient, isFleteServiceItem, isCorteOrService09Item } from '$lib/retention-eligibility';
 import { redirect, fail, type Actions } from '@sveltejs/kit';
@@ -59,24 +60,9 @@ export const load: PageServerLoad = protectLoad('sales_orders', async ({ url, lo
 			loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
 		}
 
-		const profileWarehouses: string[] = profile.allowed_warehouses || [];
-		const isAdmin = profileWarehouses.length === 0;
-		const branchWarehouseList = warehouseList.filter((a: any) => {
-			const co_sucu = a.co_sucu || a.co_sucur || a.sede_id || a.co_sede;
-			if (!co_sucu) return true;
-			if (co_sucu === selectedBranch.id) return true;
-			if (Array.isArray(selectedBranch.profit_branch_codes)) {
-				return selectedBranch.profit_branch_codes.some((c: any) => (typeof c === 'string' ? c : c.code) === co_sucu);
-			}
-			return true;
-		});
+		const allowedWarehousesForBranch = filterAllowedWarehouses(profile, branchWarehouseList);
 
-		const allowedWarehousesForBranch = isAdmin ? branchWarehouseList : branchWarehouseList.filter((a: any) => {
-			const almaId = a.co_alma || a.id || a.warehouse_id;
-			return profileWarehouses.includes(almaId);
-		});
-
-		const finalWarehouseIds = allowedWarehousesForBranch.map((a: any) => a.co_alma || a.id || a.warehouse_id).filter(Boolean);
+		const finalWarehouseIds = allowedWarehousesForBranch.map((a: any) => String(a.co_alma || a.id || a.warehouse_id || '').trim()).filter(Boolean);
 		const doc_num = url.searchParams.get('doc_num');
 		let preloadedOrder = null;
 		if (doc_num) {
@@ -225,6 +211,12 @@ export const actions: Actions = {
 			const isEdit = !!orderData?.doc_num;
 			if (isEdit && !hasPermission(profile, 'sales_orders', 'update')) return fail(403, { message: 'Sin permiso update' });
 			if (!isEdit && !hasPermission(profile, 'sales_orders', 'create')) return fail(403, { message: 'Sin permiso create' });
+
+			const warehouseErr = assertWarehousesAllowed(
+				profile,
+				Array.isArray(orderData?.renglones) ? orderData.renglones.map((r: any) => r?.co_alma || r?.co_alma_selected) : []
+			);
+			if (warehouseErr) return fail(403, { message: warehouseErr });
 
 			// Validar que no se mezclen servicios de Flete y Corte solo para Contribuyentes Especiales
 			const isSpecialTaxpayer = isContribuyenteEspecialClient(orderData.client) || Boolean(orderData.is_contribuyente_especial);

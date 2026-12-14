@@ -3,6 +3,7 @@ import { AgentClient, getAgentError } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
 import { supabaseAdmin } from '$lib/server/supabase';
+import { assertWarehousesAllowed, filterAllowedWarehouses } from '$lib/server/warehousePermissions';
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
@@ -54,7 +55,8 @@ export const load: PageServerLoad = protectLoad('inv_receipts', async ({ url, lo
 
         loadError = getAgentError(almaRes) || getAgentError(tasaRes);
 
-        warehouses = (almaRes as any).data || (almaRes as any).items || (Array.isArray(almaRes) ? almaRes : []);
+        const rawWarehouses = (almaRes as any).data || (almaRes as any).items || (Array.isArray(almaRes) ? almaRes : []);
+        warehouses = filterAllowedWarehouses(profile, rawWarehouses);
 
         const starCode = (selectedBranch.profit_branch_codes || []).find((c: any) => c.is_default)?.code?.trim();
         const candidate = defaultWarehouse || starCode || '01';
@@ -257,6 +259,16 @@ export const actions: Actions = {
         const branch = (profile.allowed_branches || []).find((b: any) => b.id === branchId);
         if (!branch || !branch.agent_url) {
             return fail(400, { message: 'Sucursal no válida o sin agente configurado.' });
+        }
+
+        const warehouseCodes = [
+            payload.co_alma_defecto,
+            payload.co_alma,
+            ...(Array.isArray(payload.renglones) ? payload.renglones.map((r: any) => r?.co_alma) : [])
+        ];
+        const warehouseErr = assertWarehousesAllowed(profile, warehouseCodes);
+        if (warehouseErr) {
+            return fail(403, { message: warehouseErr });
         }
 
         const agentClient = new AgentClient({

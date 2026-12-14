@@ -1,6 +1,7 @@
 // src/routes/dashboard/reports/article-stock/+page.server.ts
 import { protectLoad } from '$lib/server/permissions';
 import { AgentClient, getAgentError } from '$lib/server/agent';
+import { filterAllowedWarehouses, getAllowedWarehouses } from '$lib/server/warehousePermissions';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = protectLoad('reports_article_stock', async ({ url, locals, fetch }) => {
@@ -103,52 +104,73 @@ export const load: PageServerLoad = protectLoad('reports_article_stock', async (
                     successCount++;
                 }
                 if (res && res.success && Array.isArray(res.data)) {
+                    const hasWarehouseRestriction = getAllowedWarehouses(profile) !== null;
                     for (const item of res.data) {
                         const sName = (item.sede_nombre || branch.name || '').trim();
                         item.sede_nombre = sName;
                         item.sede_id = item.sede_id || branch.id;
 
-                        const itemAlms = (item.almacenes || []).map((alm: any) => ({
+                        const rawAlms = (item.almacenes || []).map((alm: any) => ({
                             ...alm,
                             sede_id: alm.sede_id || item.sede_id || branch.id,
                             sede_nombre: (alm.sede_nombre && alm.sede_nombre !== 'General' ? alm.sede_nombre : sName).trim()
                         }));
+                        const itemAlms = hasWarehouseRestriction
+                            ? filterAllowedWarehouses(profile, rawAlms)
+                            : rawAlms;
+
+                        if (hasWarehouseRestriction && itemAlms.length === 0) {
+                            continue;
+                        }
+
+                        const itemAct = hasWarehouseRestriction
+                            ? itemAlms.reduce((acc: number, a: any) => acc + (Number(a.stock_act) || 0), 0)
+                            : (Number(item.stock_total_act) || 0);
+                        const itemCom = hasWarehouseRestriction
+                            ? itemAlms.reduce((acc: number, a: any) => acc + (Number(a.stock_com) || 0), 0)
+                            : (Number(item.stock_total_com) || 0);
+                        const itemDisp = hasWarehouseRestriction
+                            ? itemAlms.reduce((acc: number, a: any) => acc + (Number(a.stock_disp ?? a.stock_act) || 0), 0)
+                            : (Number(item.stock_total) || 0);
 
                         if (!mergedArticles.has(item.co_art)) {
                             mergedArticles.set(item.co_art, {
                                 ...item,
+                                stock_total_act: itemAct,
+                                stock_total_com: itemCom,
+                                stock_total: itemDisp,
                                 sede_nombre: sName,
                                 sedes: {
                                     [sName]: {
                                         sede_id: item.sede_id,
                                         sede_nombre: sName,
-                                        stock_act: item.stock_total_act,
-                                        stock_com: item.stock_total_com,
-                                        stock_disp: item.stock_total
+                                        stock_act: itemAct,
+                                        stock_com: itemCom,
+                                        stock_disp: itemDisp
                                     },
-                                    ...(item.sedes || {})
+                                    ...(hasWarehouseRestriction ? {} : (item.sedes || {}))
                                 },
                                 almacenes: itemAlms
                             });
                         } else {
                             const existing = mergedArticles.get(item.co_art);
-                            if (item.sedes) {
+                            if (item.sedes && !hasWarehouseRestriction) {
                                 existing.sedes = { ...existing.sedes, ...item.sedes };
                             } else {
                                 existing.sedes[sName] = {
                                     sede_id: item.sede_id,
                                     sede_nombre: sName,
-                                    stock_act: item.stock_total_act,
-                                    stock_com: item.stock_total_com,
-                                    stock_disp: item.stock_total
+                                    stock_act: itemAct,
+                                    stock_com: itemCom,
+                                    stock_disp: itemDisp
                                 };
                             }
                             if (itemAlms.length > 0) {
                                 existing.almacenes.push(...itemAlms);
                             }
-                            existing.stock_total_act = (existing.stock_total_act || 0) + (item.stock_total_act || 0);
-                            existing.stock_total_com = (existing.stock_total_com || 0) + (item.stock_total_com || 0);
-                            existing.stock_total = (existing.stock_total || 0) + (item.stock_total || 0);
+                            existing.stock_total_act = (existing.stock_total_act || 0) + itemAct;
+                            existing.stock_total_com = (existing.stock_total_com || 0) + itemCom;
+                            existing.stock_total = (existing.stock_total || 0) + itemDisp;
                         }
                     }
                 }

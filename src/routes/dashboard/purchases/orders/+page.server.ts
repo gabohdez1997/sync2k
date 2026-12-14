@@ -3,6 +3,7 @@ import { AgentClient, getAgentError } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
 import { getActiveBranches } from '$lib/server/branches';
+import { assertWarehousesAllowed, filterAllowedWarehouses } from '$lib/server/warehousePermissions';
 import { supabaseAdmin } from '$lib/server/supabase';
 import { redirect, fail, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -81,23 +82,9 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
 			loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
 		}
 
-		const profileWarehouses: string[] = profile.allowed_warehouses || [];
-		const branchWarehouseList = warehouseList.filter((a: any) => {
-			const co_sucu = a.co_sucu || a.co_sucur || a.sede_id || a.co_sede;
-			if (!co_sucu) return true;
-			if (co_sucu === selectedBranch.id) return true;
-			if (Array.isArray(selectedBranch.profit_branch_codes)) {
-				return selectedBranch.profit_branch_codes.some((c: any) => (typeof c === 'string' ? c : c.code) === co_sucu);
-			}
-			return true;
-		});
+		const allowedWarehousesForBranch = filterAllowedWarehouses(profile, branchWarehouseList);
 
-		const allowedWarehousesForBranch = isAdmin ? branchWarehouseList : branchWarehouseList.filter((a: any) => {
-			const almaId = a.co_alma || a.id || a.warehouse_id;
-			return profileWarehouses.includes(almaId);
-		});
-
-		const finalWarehouseIds = allowedWarehousesForBranch.map((a: any) => a.co_alma || a.id || a.warehouse_id).filter(Boolean);
+		const finalWarehouseIds = allowedWarehousesForBranch.map((a: any) => String(a.co_alma || a.id || a.warehouse_id || '').trim()).filter(Boolean);
 		const doc_num = url.searchParams.get('doc_num');
 		let preloadedOrder = null;
 		if (doc_num) {
@@ -257,6 +244,12 @@ export const actions: Actions = {
 			if (!orderData.renglones || !Array.isArray(orderData.renglones) || orderData.renglones.length === 0) {
 				return fail(400, { message: 'La orden debe tener al menos un artículo.' });
 			}
+
+			const warehouseErr = assertWarehousesAllowed(
+				profile,
+				orderData.renglones.map((r: any) => r?.co_alma || r?.co_alma_selected)
+			);
+			if (warehouseErr) return fail(403, { message: warehouseErr });
 
 			for (let idx = 0; idx < orderData.renglones.length; idx++) {
 				const item = orderData.renglones[idx];

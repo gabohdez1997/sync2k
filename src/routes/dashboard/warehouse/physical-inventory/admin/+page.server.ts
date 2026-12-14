@@ -5,6 +5,7 @@ import { AgentClient, getAgentError } from '$lib/server/agent';
 import { getSupabaseAdmin } from '$lib/server/supabase';
 import { getBranchById, getActiveBranches } from '$lib/server/branches';
 import { logAction } from '$lib/server/audit';
+import { assertWarehousesAllowed, filterAllowedWarehouses } from '$lib/server/warehousePermissions';
 import {
 	insertInChunks,
 	loadSessionReconciliation
@@ -71,7 +72,8 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ u
 			const almaRes = (await agentClient.request<any>('/catalogos/almacenes')) as any;
 			const almaErr = getAgentError(almaRes);
 			if (almaErr && !agentWarning) agentWarning = almaErr;
-			warehouses = almaRes?.data || almaRes?.items || (Array.isArray(almaRes) ? almaRes : []);
+			const rawWarehouses = almaRes?.data || almaRes?.items || (Array.isArray(almaRes) ? almaRes : []);
+			warehouses = filterAllowedWarehouses(profile, rawWarehouses);
 		} catch (e: any) {
 			console.warn('[PHYSICAL ADMIN] Error cargando almacenes:', e);
 			if (!agentWarning) agentWarning = e?.message || 'No se pudo conectar con el agente de la sucursal.';
@@ -189,6 +191,11 @@ export const actions: Actions = {
 
 		if (!branchId || !coAlma || !name) {
 			return fail(400, { message: 'Debe seleccionar sucursal, almacén y nombre de la jornada.' });
+		}
+
+		const warehouseErr = assertWarehousesAllowed(profile, [coAlma]);
+		if (warehouseErr) {
+			return fail(403, { message: warehouseErr });
 		}
 
 		const branch = await getBranchById(branchId, profile?.allowed_branches || [], fetch);

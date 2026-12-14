@@ -4,6 +4,7 @@ import { AgentClient } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
 import { getSupabaseAdmin } from '$lib/server/supabase';
+import { assertWarehousesAllowed, filterAllowedWarehouses } from '$lib/server/warehousePermissions';
 import { fail } from '@sveltejs/kit';
 
 function isOwnedByProfile(coUsIn: any, profile: any): boolean {
@@ -82,7 +83,7 @@ export const load: PageServerLoad = protectLoad('inv_warehouse_transfers', async
 			])) as [any, any];
 
 			if (Array.isArray(almaRes?.data)) {
-				warehouses = almaRes.data;
+				warehouses = filterAllowedWarehouses(profile, almaRes.data);
 			}
 
 			if (res?.success) {
@@ -210,6 +211,10 @@ export const actions: Actions = {
 		if (!trasNum) return fail(400, { message: 'Número de traslado requerido.' });
 		if (!almDest) {
 			return fail(400, { message: 'Debe seleccionar el almacén de destino para confirmar el traslado.' });
+		}
+		const warehouseErr = assertWarehousesAllowed(profile, [almDest]);
+		if (warehouseErr) {
+			return fail(403, { message: warehouseErr });
 		}
 		if (!password) {
 			return fail(400, { message: 'La contraseña es requerida para autorizar el traslado.' });
