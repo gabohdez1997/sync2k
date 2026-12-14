@@ -82,6 +82,16 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
 			loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
 		}
 
+		const branchWarehouseList = warehouseList.filter((a: any) => {
+			const co_sucu = a.co_sucu || a.co_sucur || a.sede_id || a.co_sede;
+			if (!co_sucu) return true;
+			if (co_sucu === selectedBranch.id) return true;
+			if (Array.isArray(selectedBranch.profit_branch_codes)) {
+				return selectedBranch.profit_branch_codes.some((c: any) => (typeof c === 'string' ? c : c.code) === co_sucu);
+			}
+			return true;
+		});
+
 		const allowedWarehousesForBranch = filterAllowedWarehouses(profile, branchWarehouseList);
 
 		const finalWarehouseIds = allowedWarehousesForBranch.map((a: any) => String(a.co_alma || a.id || a.warehouse_id || '').trim()).filter(Boolean);

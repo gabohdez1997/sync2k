@@ -13,8 +13,8 @@ export function getAllowedWarehouses(profile: any): string[] | null {
 	if (isAdminRole) return null;
 
 	const raw = Array.isArray(profile?.allowed_warehouses) ? profile.allowed_warehouses : [];
-	const normalized = Array.from(
-		new Set(raw.map((w: any) => String(w || '').trim()).filter(Boolean))
+	const normalized: string[] = Array.from(
+		new Set<string>(raw.map((w: any) => String(w || '').trim()).filter(Boolean))
 	);
 
 	return normalized.length === 0 ? null : normalized;
