@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from "$app/forms";
+  import { enhance, deserialize } from "$app/forms";
   import { page } from "$app/stores";
   import { goto } from "$app/navigation";
   import { fade } from "svelte/transition";
@@ -225,14 +225,15 @@
         body: formData,
       });
 
-      const result = await response.json();
+      const result = deserialize(await response.text());
 
-      if (
-        result.type === "success" ||
-        result.type === "redirect" ||
-        (result.data && !result.data.error)
-      ) {
-        toast.success(`Imagen actualizada para el artículo ${artCode}`);
+      if (result.type === "success") {
+        const resData = (result.data || {}) as Record<string, any>;
+        if (resData.warning) {
+          toast.warning(String(resData.warning));
+        } else {
+          toast.success(`Imagen actualizada para el artículo ${artCode}`);
+        }
 
         const newUrl = `${artCode}.webp`;
         currentArticle.campo7 = newUrl;
@@ -242,9 +243,12 @@
         import("$app/navigation").then((n) =>
           n.invalidateAll().catch((e) => console.error("Invalidate error:", e)),
         );
+      } else if (result.type === "failure") {
+        const errData = (result.data || {}) as Record<string, any>;
+        const detail = errData.detail ? ` (${errData.detail})` : "";
+        throw new Error(`${errData.error || "Error desconocido"}${detail}`);
       } else {
-        const err = result.data?.error || "Error desconocido";
-        throw new Error(`Error del Agente: ${err}`);
+        throw new Error("Respuesta inesperada del servidor al subir la imagen.");
       }
     } catch (err: any) {
       toast.error(`Error al subir: ${err.message}`);
@@ -265,15 +269,11 @@
         method: "POST",
         body: new FormData(),
       });
-      const result = await response.json();
+      const result = deserialize(await response.text());
+      const resData = ("data" in result && result.data ? result.data : {}) as Record<string, any>;
 
-      let resData = result;
-      if (result.data) {
-        resData = typeof result.data === "string" ? JSON.parse(result.data) : result.data;
-      }
-
-      if (result.type === "success" || resData?.success) {
-        toast.success(resData?.message || "Imágenes sincronizadas con éxito", { id: toastId });
+      if (result.type === "success" && resData?.success !== false) {
+        toast.success(String(resData?.message || "Imágenes sincronizadas con éxito"), { id: toastId });
 
         // Refrescar estadísticas globales
         try {
@@ -292,7 +292,7 @@
           n.invalidateAll().catch((e) => console.error("Invalidate error:", e)),
         );
       } else {
-        const errorMsg = resData?.error || "Error al sincronizar";
+        const errorMsg = String(resData?.error || resData?.message || "Error al sincronizar");
         toast.error(errorMsg, { id: toastId });
       }
     } catch (err: any) {

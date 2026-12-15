@@ -1072,7 +1072,7 @@ export function createLocalSupabaseAdmin() {
             }
           },
 
-          async list() {
+          async list(_prefix?: string, opts?: { limit?: number; offset?: number }) {
             const names = new Set<string>();
             for (const dir of bucketDir === fallbackDir ? [bucketDir] : [bucketDir, fallbackDir]) {
               try {
@@ -1080,7 +1080,11 @@ export function createLocalSupabaseAdmin() {
                 for (const name of entries) names.add(name);
               } catch {}
             }
-            return { data: Array.from(names).map((name) => ({ name })), error: null };
+            const sorted = Array.from(names).sort();
+            const offset = Math.max(0, Number(opts?.offset || 0));
+            const limit = Number(opts?.limit || 0);
+            const sliced = limit > 0 ? sorted.slice(offset, offset + limit) : sorted.slice(offset);
+            return { data: sliced.map((name) => ({ name })), error: null };
           },
         };
       },

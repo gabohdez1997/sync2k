@@ -358,12 +358,28 @@ export const actions: Actions = {
 				return fail(400, { error: 'No se encontraron sucursales activas configuradas.' });
 			}
 
-			// 2. Fetch all files from Supabase storage 'articulos'
-			const { data: storageFiles } = await supabaseAdmin.storage
-				.from('articulos')
-				.list('', { limit: 2000 });
+			// 2. Fetch all files from Storage 'articulos' in paginated batches of 1000
+			const storageSet = new Set<string>();
+			const PAGE_SIZE = 1000;
+			const MAX_PAGES = 50;
+			for (let pageIdx = 0; pageIdx < MAX_PAGES; pageIdx++) {
+				const offset = pageIdx * PAGE_SIZE;
+				const { data: batch, error: listErr } = await supabaseAdmin.storage
+					.from('articulos')
+					.list('', { limit: PAGE_SIZE, offset, sortBy: { column: 'name', order: 'asc' } });
 
-			const storageSet = new Set((storageFiles || []).map(f => f.name));
+				if (listErr) {
+					console.warn(`[SYNC_IMAGES] Error listando storage (offset=${offset}):`, listErr.message);
+					break;
+				}
+				if (!Array.isArray(batch) || batch.length === 0) break;
+
+				for (const f of batch) {
+					if (f?.name) storageSet.add(f.name);
+				}
+
+				if (batch.length < PAGE_SIZE) break;
+			}
 
 			// Helper to extract timestamp from filename
 			const extractImageTimestamp = (filename?: string | null): number => {
