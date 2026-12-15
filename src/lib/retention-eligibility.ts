@@ -3,6 +3,7 @@ export interface ClientTaxLike {
 	rif?: string | null;
 	tipo_per?: string | null;
 	sTipo_Per?: string | null;
+	co_tab?: string | null;
 	contrib?: boolean | number | string | null;
 	bContrib?: boolean | number | string | null;
 	contribuyente?: boolean | number | string | null;
@@ -228,18 +229,156 @@ export function isCorteOrService09Item(item: ServiceItemLike | null | undefined)
 	);
 }
 
+export interface IslrConceptLike {
+	co_tab?: string | null;
+	co_islr?: string | null;
+	islr_des?: string | null;
+	islr_deslarga?: string | null;
+	porc_imp?: number | string | null;
+	porc_ret?: number | string | null;
+	sustraen?: number | string | null;
+}
+
+export interface IslrTabuladorLike {
+	co_tab?: string | null;
+	tab_des?: string | null;
+	tipo_per?: string | null;
+}
+
+export interface ResolvedServiceIslrRates {
+	coTab: string;
+	porcFlete: number;
+	porcBaseFlete: number;
+	sustraenFleteBs: number;
+	coIslrFlete: string;
+	porcCorte: number;
+	porcBaseCorte: number;
+	sustraenCorteBs: number;
+	coIslrCorte: string;
+}
+
+export interface TabuladorLookupContext {
+	conceptosIslr?: IslrConceptLike[] | null;
+	tabuladores?: IslrTabuladorLike[] | null;
+	allowedConcepts?: string[] | null;
+	tasa?: number | null;
+}
+
 /**
- * Evalúa si un pedido aplica retención de ISLR para un Contribuyente Especial
- * cuando incluye algún servicio cuyo código inicia por 09 (-3% Flete / -2% Corte).
+ * Resuelve el código de tabulador ISLR (saTabuladorIslr.co_tab) correspondiente al cliente:
+ * 1) Usa `client.co_tab` si viene asignado y distinto de '0'.
+ * 2) Resuelve `tipo_per` (del cliente o inferido desde RIF) y busca en `tabuladores` de BD.
+ * 3) Fallback estándar Profit Plus: 1->5 (PNR), 2->6 (PNNR), 3->7 (PJD), 4->8 (PJND).
+ */
+export function resolveClientTabulador(
+	client: ClientTaxLike | null | undefined,
+	tabuladores?: IslrTabuladorLike[] | null
+): string {
+	const cleanTab = String(client?.co_tab ?? '').trim();
+	if (cleanTab && cleanTab !== '0') return cleanTab;
+
+	const rawTipoPer = String(client?.sTipo_Per ?? client?.tipo_per ?? '').trim();
+	const effectiveTipoPer = rawTipoPer || inferTipoPerFromRif(client?.rif || client?.co_cli, '3');
+
+	if (Array.isArray(tabuladores) && tabuladores.length > 0) {
+		const found = tabuladores.find(
+			(t) => String(t?.tipo_per ?? '').trim() === effectiveTipoPer
+		);
+		const foundTab = String(found?.co_tab ?? '').trim();
+		if (foundTab) return foundTab;
+	}
+
+	if (effectiveTipoPer === '1') return '5';
+	if (effectiveTipoPer === '2') return '6';
+	if (effectiveTipoPer === '4') return '8';
+	return '7';
+}
+
+function findMatchingIslrConcept(
+	candidates: IslrConceptLike[],
+	preferredCodes: string[],
+	descMatch: (descUpper: string) => boolean
+): IslrConceptLike | undefined {
+	for (const code of preferredCodes) {
+		const byCode = candidates.find(
+			(c) => String(c?.co_islr ?? '').trim().toUpperCase() === code
+		);
+		if (byCode) return byCode;
+	}
+	return candidates.find((c) => {
+		const desc = String(c?.islr_deslarga ?? c?.islr_des ?? '').trim().toUpperCase();
+		return descMatch(desc);
+	});
+}
+
+/**
+ * Resuelve los porcentajes y sustraendo de retención ISLR para Flete y Corte
+ * consultando los conceptos del tabulador del cliente cargados desde Profit Plus BD.
+ */
+export function resolveServiceIslrRatesFromTabulador(
+	client: ClientTaxLike | null | undefined,
+	conceptosIslr?: IslrConceptLike[] | null,
+	tabuladores?: IslrTabuladorLike[] | null,
+	allowedConcepts?: string[] | null
+): ResolvedServiceIslrRates {
+	const coTab = resolveClientTabulador(client, tabuladores);
+	const allConcepts = Array.isArray(conceptosIslr) ? conceptosIslr : [];
+
+	const byTab = allConcepts.filter((c) => String(c?.co_tab ?? '').trim() === coTab);
+	const tabPool = byTab.length > 0 ? byTab : allConcepts;
+
+	const normalizedAllowed = Array.isArray(allowedConcepts)
+		? allowedConcepts.map((c) => String(c ?? '').trim().toUpperCase()).filter(Boolean)
+		: [];
+	const allowedInTab =
+		normalizedAllowed.length > 0
+			? tabPool.filter((c) =>
+					normalizedAllowed.includes(String(c?.co_islr ?? '').trim().toUpperCase())
+				)
+			: [];
+	const candidates = allowedInTab.length > 0 ? allowedInTab : tabPool;
+
+	const fleteConcept = findMatchingIslrConcept(
+		candidates,
+		['072', '071'],
+		(desc) => desc.includes('FLETE') || desc.includes('TRANSPORTE DE CARGA')
+	);
+	const corteConcept = findMatchingIslrConcept(
+		candidates,
+		['055', '054', '053', '083'],
+		(desc) => !desc.includes('FLETE') && (desc.includes('CONTRATIST') || desc.includes('SERVICIO'))
+	);
+
+	const rawFletePorc = Number(fleteConcept?.porc_ret ?? 0);
+	const rawCortePorc = Number(corteConcept?.porc_ret ?? 0);
+
+	return {
+		coTab,
+		porcFlete: rawFletePorc > 0 ? rawFletePorc : 3,
+		porcBaseFlete: Number(fleteConcept?.porc_imp ?? 100) || 100,
+		sustraenFleteBs: Number(fleteConcept?.sustraen ?? 0) || 0,
+		coIslrFlete: String(fleteConcept?.co_islr ?? '072').trim() || '072',
+		porcCorte: rawCortePorc > 0 ? rawCortePorc : 2,
+		porcBaseCorte: Number(corteConcept?.porc_imp ?? 100) || 100,
+		sustraenCorteBs: Number(corteConcept?.sustraen ?? 0) || 0,
+		coIslrCorte: String(corteConcept?.co_islr ?? '055').trim() || '055'
+	};
+}
+
+/**
+ * Evalúa si un pedido aplica retención de ISLR para clientes que retienen ISLR
+ * (Contribuyentes Especiales y Contribuyentes Ordinarios Personas Jurídicas)
+ * cuando incluye algún servicio cuyo código inicia por 09.
  */
 export function getOrderServiceIslrInfo(
 	client: ClientTaxLike | null | undefined,
 	items: ServiceItemLike[] | null | undefined,
-	isFiscalOrder = true
+	isFiscalOrder = true,
+	tabuladorData?: TabuladorLookupContext
 ): OrderIslrRetentionInfo {
 	if (
 		!isFiscalOrder ||
-		!isContribuyenteEspecialClient(client) ||
+		!canClientRetainIslr(client) ||
 		!Array.isArray(items) ||
 		items.length === 0
 	) {
@@ -257,30 +396,58 @@ export function getOrderServiceIslrInfo(
 		}
 	}
 
+	const rates = resolveServiceIslrRatesFromTabulador(
+		client,
+		tabuladorData?.conceptosIslr,
+		tabuladorData?.tabuladores,
+		tabuladorData?.allowedConcepts
+	);
+
 	if (hasFlete) {
-		return { applies: true, porcIslr: 3, serviceKind: 'flete', serviceLabel: 'Flete' };
+		return { applies: true, porcIslr: rates.porcFlete, serviceKind: 'flete', serviceLabel: 'Flete' };
 	}
 	if (hasCorte) {
-		return { applies: true, porcIslr: 2, serviceKind: 'corte', serviceLabel: 'Corte' };
+		return { applies: true, porcIslr: rates.porcCorte, serviceKind: 'corte', serviceLabel: 'Corte' };
 	}
 
 	return { applies: false, porcIslr: 0, serviceKind: null, serviceLabel: '' };
 }
 
+function computeIslrAmount(
+	baseAmount: number,
+	porcBase: number,
+	porcRet: number,
+	sustraendo = 0
+): number {
+	if (baseAmount <= 0 || porcRet <= 0) return 0;
+	const baseImponible = baseAmount * ((porcBase || 100) / 100);
+	const gross = baseImponible * (porcRet / 100);
+	return Math.max(0, gross - Math.max(0, sustraendo));
+}
+
 /**
- * Calcula las retenciones de ISLR desglosadas por renglón de servicio:
- * - 3% sobre el monto base del Flete (0901*)
- * - 2% sobre el monto base del Corte u otro servicio (0902*)
+ * Calcula las retenciones de ISLR desglosadas por renglón de servicio usando el tabulador BD:
+ * - Flete (0901*)
+ * - Corte u otro servicio (0902*)
+ * Aplica a Contribuyentes Especiales y Contribuyentes Ordinarios (Personas Jurídicas).
  * No aplica a bienes ni materiales (cemento, arena, etc.).
  */
 export function calculateOrderServicesIslr(
 	client: ClientTaxLike | null | undefined,
 	itemsWithAmounts: Array<{ item: ServiceItemLike; baseAmount: number }> | null | undefined,
-	isFiscalOrder = true
+	isFiscalOrder = true,
+	tabuladorData?: TabuladorLookupContext
 ): OrderItemizedIslrRetention {
+	const rates = resolveServiceIslrRatesFromTabulador(
+		client,
+		tabuladorData?.conceptosIslr,
+		tabuladorData?.tabuladores,
+		tabuladorData?.allowedConcepts
+	);
+
 	if (
 		!isFiscalOrder ||
-		!isContribuyenteEspecialClient(client) ||
+		!canClientRetainIslr(client) ||
 		!Array.isArray(itemsWithAmounts) ||
 		itemsWithAmounts.length === 0
 	) {
@@ -289,11 +456,11 @@ export function calculateOrderServicesIslr(
 			hasFlete: false,
 			fleteBase: 0,
 			retencionFlete: 0,
-			porcFlete: 3,
+			porcFlete: rates.porcFlete,
 			hasCorte: false,
 			corteBase: 0,
 			retencionCorte: 0,
-			porcCorte: 2,
+			porcCorte: rates.porcCorte,
 			totalRetencionIslr: 0,
 		};
 	}
@@ -313,8 +480,22 @@ export function calculateOrderServicesIslr(
 		}
 	}
 
-	const retencionFlete = fleteBase > 0 ? fleteBase * 0.03 : 0;
-	const retencionCorte = corteBase > 0 ? corteBase * 0.02 : 0;
+	const tasa = Number(tabuladorData?.tasa || 0);
+	const sustraenFlete = tasa > 0 ? rates.sustraenFleteBs / tasa : 0;
+	const sustraenCorte = tasa > 0 ? rates.sustraenCorteBs / tasa : 0;
+
+	const retencionFlete = computeIslrAmount(
+		fleteBase,
+		rates.porcBaseFlete,
+		rates.porcFlete,
+		sustraenFlete
+	);
+	const retencionCorte = computeIslrAmount(
+		corteBase,
+		rates.porcBaseCorte,
+		rates.porcCorte,
+		sustraenCorte
+	);
 	const totalRetencionIslr = retencionFlete + retencionCorte;
 
 	return {
@@ -322,11 +503,11 @@ export function calculateOrderServicesIslr(
 		hasFlete: fleteBase > 0,
 		fleteBase,
 		retencionFlete,
-		porcFlete: 3,
+		porcFlete: rates.porcFlete,
 		hasCorte: corteBase > 0,
 		corteBase,
 		retencionCorte,
-		porcCorte: 2,
+		porcCorte: rates.porcCorte,
 		totalRetencionIslr,
 	};
 }

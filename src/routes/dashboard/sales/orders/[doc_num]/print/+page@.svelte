@@ -5,6 +5,8 @@
     import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
     import {
         isContribuyenteEspecialClient,
+        canClientRetainIslr,
+        resolveServiceIslrRatesFromTabulador,
         getEffectivePorcEsp,
         isFleteServiceItem,
         isCorteOrService09Item,
@@ -76,7 +78,14 @@
         (rawImp > 0 || !hasNonFleteItems) &&
         !(order?.contrib === false || order?.contrib === 0);
 
-    const canRetain = isFiscalOrder && isContribEspecial;
+    const canRetainIva = isFiscalOrder && isContribEspecial;
+    const canRetainIslr = isFiscalOrder && canClientRetainIslr(order);
+    const islrRates = resolveServiceIslrRatesFromTabulador(
+        order,
+        (data as any).conceptosIslr,
+        (data as any).tabuladores,
+        (data as any).allowedIslrConcepts,
+    );
 
     // Calcular bases de servicios 09 para retención de ISLR por renglón
     let fleteBaseUSD = 0;
@@ -98,18 +107,45 @@
         }
     });
 
+    const calcIslr = (
+        base: number,
+        porcBase: number,
+        porcRet: number,
+        sustraendo: number,
+    ) =>
+        canRetainIslr && base > 0 && porcRet > 0
+            ? Math.max(
+                  0,
+                  base * ((porcBase || 100) / 100) * (porcRet / 100) -
+                      Math.max(0, sustraendo),
+              )
+            : 0;
+
+    const sustraenFleteUSD = tasaDoc > 0 ? islrRates.sustraenFleteBs / tasaDoc : 0;
+    const sustraenCorteUSD = tasaDoc > 0 ? islrRates.sustraenCorteBs / tasaDoc : 0;
+
     // USD Mode
     const subtotalUSD = rawBruto / tasaDoc;
     const ivaUSD = rawImp / tasaDoc;
     const totalFacturaUSD = rawNeto / tasaDoc;
-    const hasIvaRetention = canRetain && porcEsp > 0 && rawImp > 0;
+    const hasIvaRetention = canRetainIva && porcEsp > 0 && rawImp > 0;
     const retencionUSD = hasIvaRetention ? (ivaUSD * porcEsp) / 100 : 0;
 
-    const hasFleteRetention = canRetain && fleteBaseUSD > 0;
-    const retencionFleteUSD = hasFleteRetention ? (fleteBaseUSD * 0.03) : 0;
+    const retencionFleteUSD = calcIslr(
+        fleteBaseUSD,
+        islrRates.porcBaseFlete,
+        islrRates.porcFlete,
+        sustraenFleteUSD,
+    );
+    const hasFleteRetention = retencionFleteUSD > 0;
 
-    const hasCorteRetention = canRetain && corteBaseUSD > 0;
-    const retencionCorteUSD = hasCorteRetention ? (corteBaseUSD * 0.02) : 0;
+    const retencionCorteUSD = calcIslr(
+        corteBaseUSD,
+        islrRates.porcBaseCorte,
+        islrRates.porcCorte,
+        sustraenCorteUSD,
+    );
+    const hasCorteRetention = retencionCorteUSD > 0;
 
     const hasIslrRetention = hasFleteRetention || hasCorteRetention;
     const hasRetention = hasIvaRetention || hasIslrRetention;
@@ -120,8 +156,18 @@
     const ivaBS = rawImp;
     const totalFacturaBS = rawNeto;
     const retencionBS = hasIvaRetention ? (ivaBS * porcEsp) / 100 : 0;
-    const retencionFleteBS = hasFleteRetention ? (fleteBaseBS * 0.03) : 0;
-    const retencionCorteBS = hasCorteRetention ? (corteBaseBS * 0.02) : 0;
+    const retencionFleteBS = calcIslr(
+        fleteBaseBS,
+        islrRates.porcBaseFlete,
+        islrRates.porcFlete,
+        islrRates.sustraenFleteBs,
+    );
+    const retencionCorteBS = calcIslr(
+        corteBaseBS,
+        islrRates.porcBaseCorte,
+        islrRates.porcCorte,
+        islrRates.sustraenCorteBs,
+    );
     const totalAPagarBS = totalFacturaBS - retencionBS - retencionFleteBS - retencionCorteBS;
     const totalAPagarUSDRef = totalAPagarBS / tasaRef;
 
@@ -450,7 +496,7 @@
                                             <div
                                                 class="total-row text-amber-600 font-bold"
                                             >
-                                                <span>Ret. ISLR (3% Flete)</span>
+                                                <span>Ret. ISLR ({islrRates.porcFlete}% Flete)</span>
                                                 <span
                                                     >- {formatCurrency(
                                                         retencionFleteUSD,
@@ -462,7 +508,7 @@
                                             <div
                                                 class="total-row text-amber-600 font-bold"
                                             >
-                                                <span>Ret. ISLR (2% Corte)</span>
+                                                <span>Ret. ISLR ({islrRates.porcCorte}% Corte)</span>
                                                 <span
                                                     >- {formatCurrency(
                                                         retencionCorteUSD,
@@ -537,7 +583,7 @@
                                             <div
                                                 class="total-row text-amber-600 font-bold"
                                             >
-                                                <span>Ret. ISLR (3% Flete)</span>
+                                                <span>Ret. ISLR ({islrRates.porcFlete}% Flete)</span>
                                                 <span
                                                     >- {formatCurrency(
                                                         retencionFleteBS,
@@ -549,7 +595,7 @@
                                             <div
                                                 class="total-row text-amber-600 font-bold"
                                             >
-                                                <span>Ret. ISLR (2% Corte)</span>
+                                                <span>Ret. ISLR ({islrRates.porcCorte}% Corte)</span>
                                                 <span
                                                     >- {formatCurrency(
                                                         retencionCorteBS,

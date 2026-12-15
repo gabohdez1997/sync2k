@@ -22,9 +22,12 @@ export const load: PageServerLoad = protectLoad('sales_orders', async ({ params,
             throw error(404, 'No se encontró la configuración de la sucursal.');
         }
 
-        // 2. Obtener datos del pedido desde el Agente
+        // 2. Obtener datos del pedido y tabulador ISLR desde el Agente
         const agentClient = new AgentClient({ slug: branch.id, ...branch } as any, locals.profile || undefined, fetch);
-        const res = await agentClient.request(`/pedidos/${encodeURIComponent(doc_num)}`);
+        const [res, islrRes] = await Promise.all([
+            agentClient.request(`/pedidos/${encodeURIComponent(doc_num)}`),
+            agentClient.request<any>('/pagos/conceptos-islr').catch(() => null)
+        ]);
         
         if (!res.success || !res.data) {
             throw error(404, res?.message || 'No se pudo obtener el detalle del pedido desde el agente.');
@@ -63,6 +66,7 @@ export const load: PageServerLoad = protectLoad('sales_orders', async ({ params,
                     order.contrib = clientData.contrib ?? order.contrib;
                     order.contribu_e = clientData.contribu_e;
                     order.porc_esp = clientData.porc_esp;
+                    order.co_tab = clientData.co_tab ?? order.co_tab;
                 }
             } catch (e) {
                 console.warn('[PRINT-ORDER] Warning fetching extra client data:', e);
@@ -78,10 +82,18 @@ export const load: PageServerLoad = protectLoad('sales_orders', async ({ params,
             console.warn('[PRINT-ORDER] Warning fetching system_settings:', e);
         }
 
+        const allowedIslrConcepts: string[] =
+            (branch as any)?.allowed_islr_concepts ||
+            (branch as any)?.sql_config?.profit_defaults?.allowed_islr_concepts ||
+            [];
+
         return {
             order,
             branch,
             settings: settings || {},
+            conceptosIslr: (islrRes as any)?.data || [],
+            tabuladores: (islrRes as any)?.tabuladores || [],
+            allowedIslrConcepts,
             title: `Pedido ${doc_num}`
         };
 

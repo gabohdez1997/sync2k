@@ -61,6 +61,8 @@
     isPersonaNaturalClient,
     inferTipoPerFromRif,
     isContribuyenteEspecialClient,
+    canClientRetainIslr,
+    resolveServiceIslrRatesFromTabulador,
     getEffectivePorcEsp,
     isFleteServiceItem,
     isCorteOrService09Item,
@@ -433,8 +435,8 @@
     quoteDescription =
       `Ref: Cotización ${q.doc_num} - ` + String(q.descrip || "").trim();
 
-    // Validar que no se mezclen Flete y Corte solo si el cliente es Contribuyente Especial
-    if (isContribuyenteEspecialClient(selectedClient)) {
+    // Validar que no se mezclen Flete y Corte si el cliente aplica retención de ISLR
+    if (canClientRetainIslr(selectedClient)) {
       const hasFleteInQuote = selectedLines.some((r: any) =>
         isFleteServiceItem(r),
       );
@@ -443,7 +445,7 @@
       );
       if (hasFleteInQuote && hasCorteInQuote) {
         toast.error(
-          "El cliente es Contribuyente Especial y la cotización contiene servicios de Flete y Corte a la vez. No se pueden mezclar en un mismo pedido debido a la retención de ISLR.",
+          "El cliente aplica retención de ISLR y la cotización contiene servicios de Flete y Corte a la vez. No se pueden mezclar en un mismo pedido debido a la retención de ISLR.",
         );
         return;
       }
@@ -1333,14 +1335,14 @@
     // Identify if it's a service (Profit native tipo === 'S')
     const isService = isServiceArticle(article);
 
-    // Validar que no se mezcle Flete (0901) con Corte (0902) solo para Contribuyentes Especiales
-    if (isContribuyenteEspecialClient(selectedClient)) {
+    // Validar que no se mezcle Flete (0901) con Corte (0902) si el cliente aplica retención de ISLR
+    if (canClientRetainIslr(selectedClient)) {
       const addingFlete = isFleteServiceItem(article);
       const addingCorte = isCorteOrService09Item(article);
 
       if (addingFlete && cart.some((i) => isCorteOrService09Item(i))) {
         toast.error(
-          "El cliente es Contribuyente Especial: no se puede agregar servicio de Flete porque el pedido ya contiene servicio de Corte. En Profit Plus y en Cobros solo se permite un único concepto de ISLR por documento.",
+          "El cliente aplica retención de ISLR: no se puede agregar servicio de Flete porque el pedido ya contiene servicio de Corte. En Profit Plus y en Cobros solo se permite un único concepto de ISLR por documento.",
           { duration: 5000 },
         );
         return;
@@ -1348,7 +1350,7 @@
 
       if (addingCorte && cart.some((i) => isFleteServiceItem(i))) {
         toast.error(
-          "El cliente es Contribuyente Especial: no se puede agregar servicio de Corte porque el pedido ya contiene servicio de Flete. En Profit Plus y en Cobros solo se permite un único concepto de ISLR por documento.",
+          "El cliente aplica retención de ISLR: no se puede agregar servicio de Corte porque el pedido ya contiene servicio de Flete. En Profit Plus y en Cobros solo se permite un único concepto de ISLR por documento.",
           { duration: 5000 },
         );
         return;
@@ -1649,7 +1651,7 @@
   }
 
   const hasConflictingServices = $derived(() => {
-    if (!isContribuyenteEspecialClient(selectedClient)) return false;
+    if (!canClientRetainIslr(selectedClient)) return false;
     const hasFlete = cart.some((i) => isFleteServiceItem(i));
     const hasCorte = cart.some((i) => isCorteOrService09Item(i));
     return hasFlete && hasCorte;
@@ -1695,21 +1697,72 @@
     });
 
     const isFiscalOrder = quoteTaxRate > 0;
-    const canRetain =
+    const canRetainIva =
       isFiscalOrder && isContribuyenteEspecialClient(selectedClient);
+    const canRetainIslr = isFiscalOrder && canClientRetainIslr(selectedClient);
     const porcEsp = isFiscalOrder ? getEffectivePorcEsp(selectedClient) : 0;
-    const retencionUSD = ivaUSD * (porcEsp / 100);
-    const retencionBS = ivaBS * (porcEsp / 100);
+    const retencionUSD = canRetainIva ? ivaUSD * (porcEsp / 100) : 0;
+    const retencionBS = canRetainIva ? ivaBS * (porcEsp / 100) : 0;
 
-    const retencionFleteUSD =
-      canRetain && fleteBaseUSD > 0 ? fleteBaseUSD * 0.03 : 0;
-    const retencionFleteBS =
-      canRetain && fleteBaseBS > 0 ? fleteBaseBS * 0.03 : 0;
+    const effectiveTasa =
+      subUSD > 0 && subBS > 0
+        ? subBS / subUSD
+        : Number(
+            cart[0]?.tasa ||
+              data.preloadedOrder?.tasa_actual ||
+              data.preloadedOrder?.tasa ||
+              1,
+          );
+    const islrRates = resolveServiceIslrRatesFromTabulador(
+      selectedClient,
+      (data as any).conceptosIslr,
+      (data as any).tabuladores,
+      (data as any).allowedIslrConcepts,
+    );
+    const calcIslr = (
+      base: number,
+      porcBase: number,
+      porcRet: number,
+      sustraendo: number,
+    ) =>
+      canRetainIslr && base > 0 && porcRet > 0
+        ? Math.max(
+            0,
+            base * ((porcBase || 100) / 100) * (porcRet / 100) -
+              Math.max(0, sustraendo),
+          )
+        : 0;
 
-    const retencionCorteUSD =
-      canRetain && corteBaseUSD > 0 ? corteBaseUSD * 0.02 : 0;
-    const retencionCorteBS =
-      canRetain && corteBaseBS > 0 ? corteBaseBS * 0.02 : 0;
+    const sustraenFleteUSD =
+      effectiveTasa > 0 ? islrRates.sustraenFleteBs / effectiveTasa : 0;
+    const sustraenCorteUSD =
+      effectiveTasa > 0 ? islrRates.sustraenCorteBs / effectiveTasa : 0;
+
+    const retencionFleteUSD = calcIslr(
+      fleteBaseUSD,
+      islrRates.porcBaseFlete,
+      islrRates.porcFlete,
+      sustraenFleteUSD,
+    );
+    const retencionFleteBS = calcIslr(
+      fleteBaseBS,
+      islrRates.porcBaseFlete,
+      islrRates.porcFlete,
+      islrRates.sustraenFleteBs,
+    );
+
+    const retencionCorteUSD = calcIslr(
+      corteBaseUSD,
+      islrRates.porcBaseCorte,
+      islrRates.porcCorte,
+      sustraenCorteUSD,
+    );
+    const retencionCorteBS = calcIslr(
+      corteBaseBS,
+      islrRates.porcBaseCorte,
+      islrRates.porcCorte,
+      islrRates.sustraenCorteBs,
+    );
 
     const retencionIslrUSD = retencionFleteUSD + retencionCorteUSD;
     const retencionIslrBS = retencionFleteBS + retencionCorteBS;
@@ -1727,6 +1780,8 @@
       retencionIslr: showUSD ? retencionIslrUSD : retencionIslrBS,
       retencionFlete: showUSD ? retencionFleteUSD : retencionFleteBS,
       retencionCorte: showUSD ? retencionCorteUSD : retencionCorteBS,
+      porcFlete: islrRates.porcFlete,
+      porcCorte: islrRates.porcCorte,
       fleteBase: showUSD ? fleteBaseUSD : fleteBaseBS,
       corteBase: showUSD ? corteBaseUSD : corteBaseBS,
       porc_esp: porcEsp,
@@ -3616,7 +3671,7 @@
                     class="flex justify-between items-center text-base font-bold text-amber-500/90"
                     transition:slide
                   >
-                    <span>Retención ISLR (3% - Flete)</span>
+                    <span>Retención ISLR ({totals().porcFlete}% - Flete)</span>
                     <span class="font-mono"
                       >- {totals().symbol}
                       {totals().retencionFlete.toLocaleString("de-DE", {
@@ -3632,7 +3687,7 @@
                     class="flex justify-between items-center text-base font-bold text-amber-500/90"
                     transition:slide
                   >
-                    <span>Retención ISLR (2% - Corte)</span>
+                    <span>Retención ISLR ({totals().porcCorte}% - Corte)</span>
                     <span class="font-mono"
                       >- {totals().symbol}
                       {totals().retencionCorte.toLocaleString("de-DE", {
@@ -3676,10 +3731,10 @@
                     <p
                       class="font-black uppercase tracking-wider text-[11px] text-red-300"
                     >
-                      Conflicto de servicios detectado (Contribuyente Especial)
+                      Conflicto de servicios detectado (Retención ISLR)
                     </p>
                     <p class="text-text-muted mt-0.5 leading-relaxed">
-                      El cliente es Contribuyente Especial y este pedido
+                      El cliente aplica retención de ISLR y este pedido
                       contiene servicios de <strong>Flete</strong> y
                       <strong>Corte</strong> juntos. En Profit Plus y en Cobros solo
                       se puede aplicar un único concepto de retención de ISLR por
@@ -3738,6 +3793,7 @@
                       client: selectedClient,
                       is_contribuyente_especial:
                         isContribuyenteEspecialClient(selectedClient),
+                      can_retain_islr: canClientRetainIslr(selectedClient),
                       descrip: quoteDescription || "PEDIDO WEB",
                       comentario:
                         quoteDescription || "Pedido registrado vía portal web.",
