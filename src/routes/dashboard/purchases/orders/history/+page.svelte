@@ -33,6 +33,14 @@
   let voidPassword = $state('');
   let isVoiding = $state(false);
 
+  let showVoidAllModal = $state(false);
+  let voidAllPassword = $state('');
+  let isVoidingAll = $state(false);
+
+  let selectedBranchName = $derived(
+    data.branches?.find((b: any) => b.id === data.selectedBranchId)?.name || 'Sucursal actual'
+  );
+
   // Filtros
   let filterDoc = $state('');
   let filterSearch = $state('');
@@ -122,6 +130,19 @@
     badge={data.pagination?.total}
   >
     {#snippet actions()}
+      {#if data.canVoid}
+        <button
+          onclick={() => {
+            voidAllPassword = '';
+            showVoidAllModal = true;
+          }}
+          class="header-btn-danger"
+        >
+          <Ban size={16} />
+          Anular Todos
+        </button>
+      {/if}
+
       {#if data.canCreate}
         <button
           onclick={() => {
@@ -624,6 +645,147 @@
               {:else}
                 <Check size={18} />
                 Anular
+              {/if}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- Modal Anular Todos -->
+{#if showVoidAllModal}
+  <div class="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div
+      class="absolute inset-0 bg-black/60 backdrop-blur-sm"
+      onclick={() => !isVoidingAll && (showVoidAllModal = false)}
+      onkeydown={(e) =>
+        e.key === "Escape" && !isVoidingAll && (showVoidAllModal = false)}
+      role="button"
+      tabindex="-1"
+    ></div>
+
+    <div
+      class="bg-surface-raised w-full max-w-md rounded-[40px] border border-amber-500/25 shadow-2xl shadow-amber-500/10 relative z-10 overflow-hidden text-text-base"
+      transition:slide
+    >
+      <div class="p-8 text-center space-y-6">
+        <div
+          class="h-20 w-20 rounded-3xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/10"
+        >
+          <Ban size={40} />
+        </div>
+
+        <div class="space-y-2">
+          <h2 class="text-2xl font-black tracking-tight text-amber-600 dark:text-amber-400">Anulación Masiva</h2>
+          <p class="text-text-muted text-sm px-4">
+            ¿Estás absolutamente seguro de que deseas <span class="text-amber-600 dark:text-amber-400 font-bold">anular o procesar TODAS</span> las órdenes de compra elegibles en todas las páginas que coincidan con los filtros activos?
+          </p>
+          <p class="text-text-muted text-xs px-4">
+            Las órdenes <span class="font-bold text-text-base">Sin procesar</span> serán <span class="font-bold text-text-base">anuladas</span> y las <span class="font-bold text-text-base">Parcialmente procesadas</span> se marcarán como <span class="font-bold text-text-base">procesadas</span> liberando sus cantidades pendientes.
+          </p>
+          <div class="text-left p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-2 text-xs">
+            <p class="text-text-muted leading-relaxed">
+              <span class="font-bold text-amber-700 dark:text-amber-400">Sucursal:</span>
+              {selectedBranchName}
+            </p>
+            <p class="text-text-muted leading-relaxed">
+              <span class="font-bold text-amber-700 dark:text-amber-400">Rango de fechas:</span>
+              {filterFecD || filterFecH
+                ? `${filterFecD ? dayjs(filterFecD).format('DD/MM/YYYY') : 'Inicio'} — ${filterFecH ? dayjs(filterFecH).format('DD/MM/YYYY') : 'Hoy'}`
+                : 'Todas las fechas'}
+            </p>
+            {#if filterSearch || filterDoc}
+              <p class="text-text-muted leading-relaxed">
+                <span class="font-bold text-amber-700 dark:text-amber-400">Filtro aplicado:</span>
+                {[filterSearch, filterDoc].filter(Boolean).join(' · ')}
+              </p>
+            {/if}
+            <p class="text-text-muted leading-relaxed">
+              <span class="font-bold text-amber-700 dark:text-amber-400">Ámbito de Seguridad:</span>
+              {#if data.canSeeOthers}
+                Se procesarán las órdenes coincidentes de todos los usuarios en la sucursal y filtros seleccionados.
+              {:else}
+                Solo se procesarán las órdenes creadas por su usuario en la sucursal y filtros seleccionados.
+              {/if}
+            </p>
+            <p class="text-red-600 dark:text-red-400 font-bold">
+              Esta acción es masiva y no se puede deshacer. Se requerirá autenticación con su contraseña.
+            </p>
+          </div>
+        </div>
+
+        <form
+          method="POST"
+          action="?/voidAllOrders"
+          use:enhance={() => {
+            isVoidingAll = true;
+            return async ({ result, update }) => {
+              await update();
+              isVoidingAll = false;
+
+              if (result.type === 'success') {
+                showVoidAllModal = false;
+                toast.success((result as any).data?.message || 'Proceso de anulación masiva completado.');
+              } else if (result.type === 'failure' && (result as any).data?.message) {
+                toast.error((result as any).data.message);
+              } else {
+                toast.error('Error durante la anulación masiva');
+              }
+            };
+          }}
+          class="space-y-4 pt-4"
+        >
+          <input type="hidden" name="branch_id" value={data.selectedBranchId} />
+          <input type="hidden" name="doc_num" value={filterDoc} />
+          <input type="hidden" name="search" value={filterSearch} />
+          <input type="hidden" name="fec_d" value={filterFecD} />
+          <input type="hidden" name="fec_h" value={filterFecH} />
+          <input type="hidden" name="co_prov" value={data.filters?.co_prov || ''} />
+          <input type="hidden" name="status" value={data.filters?.status || ''} />
+
+          <div class="space-y-2 text-left">
+            <label
+              class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1"
+              for="void-all-pass">Contraseña de Confirmación</label
+            >
+            <div class="relative">
+              <Lock
+                size={18}
+                class="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted opacity-40"
+              />
+              <input
+                id="void-all-pass"
+                type="password"
+                name="password"
+                bind:value={voidAllPassword}
+                required
+                placeholder="Introduzca su contraseña"
+                class="w-full h-14 bg-surface-base border border-border-bold rounded-2xl pl-12 pr-5 focus:border-amber-500 outline-none transition-all text-text-base"
+              />
+            </div>
+          </div>
+
+          <div class="flex gap-3 pt-4">
+            <button
+              type="button"
+              onclick={() => (showVoidAllModal = false)}
+              disabled={isVoidingAll}
+              class="flex-1 h-14 rounded-2xl font-bold bg-surface-soft hover:bg-surface-strong transition-all text-text-muted hover:text-text-base border border-border-subtle cursor-pointer disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={isVoidingAll || !voidAllPassword}
+              class="flex-1 h-14 rounded-2xl font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-500/20 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {#if isVoidingAll}
+                <Loader2 size={18} class="animate-spin" />
+              {:else}
+                <Check size={18} />
+                Confirmar Anulación
               {/if}
             </button>
           </div>

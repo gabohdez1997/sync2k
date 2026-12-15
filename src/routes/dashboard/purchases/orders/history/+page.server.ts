@@ -292,5 +292,105 @@ export const actions = {
         } catch (e: any) {
             return fail(500, { success: false, message: e.message || 'Error interno al comunicarse con el Agente.' });
         }
+    }, 'void'),
+
+    voidAllOrders: protectAction('pur_orders', async ({ request, locals, fetch }) => {
+        const formData = await request.formData();
+        const branch_id = String(formData.get('branch_id') || '').trim();
+        const password = String(formData.get('password') || '');
+        const profile = (locals as any).profile;
+
+        if (!hasPermission(profile, 'pur_orders', 'void')) {
+            return fail(403, { success: false, message: 'No tienes permiso para anular órdenes de compra.' });
+        }
+
+        if (!branch_id) return fail(400, { success: false, message: 'Sucursal no válida.' });
+        if (!password) {
+            return fail(400, { success: false, message: 'La contraseña es requerida para confirmar la anulación masiva.' });
+        }
+
+        const email = locals.session?.user?.email;
+        if (!email) return fail(401, { success: false, message: 'Sesión no válida.' });
+
+        // Confirmación de seguridad: validar contraseña actual del usuario.
+        const { error: authErr } = await locals.supabase.auth.signInWithPassword({ email, password });
+        if (authErr) return fail(401, { success: false, message: 'Contraseña de confirmación incorrecta.' });
+
+        const branch = profile.allowed_branches?.find((b: any) => b.id === branch_id);
+        if (!branch) return fail(403, { success: false, message: 'Sucursal no autorizada.' });
+
+        const canSeeOthers = hasPermission(profile, 'pur_orders', 'others');
+        const userCode = !canSeeOthers ? (profile.profit_user || '').trim().toUpperCase() : '';
+
+        if (!canSeeOthers && !userCode) {
+            return fail(403, { success: false, message: 'Tu perfil no tiene asociado un código de usuario Profit. No puedes anular órdenes de compra.' });
+        }
+
+        const activeFilters: Record<string, string> = {};
+        const doc_num = String(formData.get('doc_num') || '').trim();
+        const co_prov = String(formData.get('co_prov') || '').trim();
+        const search = String(formData.get('search') || '').trim();
+        const status = String(formData.get('status') || '').trim();
+        const fec_d = String(formData.get('fec_d') || '').trim();
+        const fec_h = String(formData.get('fec_h') || '').trim();
+
+        if (doc_num) activeFilters.doc_num = doc_num;
+        if (co_prov) activeFilters.co_prov = co_prov;
+        if (search) activeFilters.search = search;
+        if (status) activeFilters.status = status;
+        if (fec_d) activeFilters.fec_d = fec_d;
+        if (fec_h) activeFilters.fec_h = fec_h;
+        if (userCode) activeFilters.co_us_in = userCode;
+
+        const agentClient = new AgentClient(branch, profile, fetch);
+
+        try {
+            const res: any = await agentClient.anularAllPurchaseOrders(activeFilters, branch_id);
+            if (!res?.success) {
+                return fail(400, { success: false, message: res?.message || 'Error al ejecutar la anulación masiva en Profit Plus.' });
+            }
+
+            const resultsList = Array.isArray(res?.results)
+                ? res.results
+                : [res?.data || res];
+            const anulados = resultsList.reduce((sum: number, r: any) => sum + Number(r?.anulados || 0), 0);
+            const procesados = resultsList.reduce((sum: number, r: any) => sum + Number(r?.procesados || 0), 0);
+            const total = resultsList.reduce(
+                (sum: number, r: any) => sum + Number(r?.total ?? (Number(r?.anulados || 0) + Number(r?.procesados || 0))),
+                0
+            );
+            const voided_docs = resultsList.flatMap((r: any) => Array.isArray(r?.voided_docs) ? r.voided_docs : []);
+            const processed_docs = resultsList.flatMap((r: any) => Array.isArray(r?.processed_docs) ? r.processed_docs : []);
+
+            if (total === 0) {
+                return {
+                    success: true,
+                    message: 'No hay órdenes de compra sin procesar o parcialmente procesadas que coincidan con los filtros aplicados.'
+                };
+            }
+
+            try {
+                await logAction({
+                    uid: profile.id ?? null,
+                    user_email: profile.email ?? 'system',
+                    action: 'VOID',
+                    module: 'ORDENES_COMPRA',
+                    record_id: 'MASIVO',
+                    branch_id: branch_id,
+                    old_data: { filters: activeFilters },
+                    new_data: { batch: true, total, anulados, procesados, voided_docs, processed_docs },
+                    source: 'cloud'
+                });
+            } catch (auditErr) {
+                console.error('[AUDIT] Error:', auditErr);
+            }
+
+            return {
+                success: true,
+                message: `Proceso masivo completado: ${anulados} orden(es) anulada(s) y ${procesados} orden(es) parcial(es) procesada(s).`
+            };
+        } catch (e: any) {
+            return fail(500, { success: false, message: e.message || 'Error interno al comunicarse con el Agente.' });
+        }
     }, 'void')
 };

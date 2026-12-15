@@ -442,6 +442,17 @@ export class AgentClient {
 	}
 
 	/**
+	 * Anula órdenes de compra sin procesar y procesa las parcialmente procesadas según filtros activos (todas las páginas)
+	 */
+	async anularAllPurchaseOrders(filters: Record<string, string> = {}, sedeId?: string) {
+		const query = sedeId ? `?sede=${encodeURIComponent(sedeId)}` : '';
+		return this.request<any>(`/ordenes-compras/anular-todos${query}`, {
+			method: 'POST',
+			body: JSON.stringify(filters)
+		});
+	}
+
+	/**
 	 * Obtiene el listado de notas de recepción
 	 */
 	async getReceivingNotes(filters: Record<string, string> = {}, page = 1, limit = 12) {
