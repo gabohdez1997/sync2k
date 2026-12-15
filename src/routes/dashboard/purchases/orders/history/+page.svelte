@@ -5,7 +5,7 @@
     ChevronLeft, ChevronRight,
     Plus, Clock, MoreVertical, Store,
     Printer, Trash, AlertCircle, FileText, Lock, Loader2, Check,
-    Ban, Building, ShoppingCart, User
+    Ban, Building, ShoppingCart, User, Filter
   } from 'lucide-svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
@@ -47,6 +47,14 @@
   let filterSede = $state('');
   let filterFecD = $state(data.filters?.fec_d || data.filters?.desde || '');
   let filterFecH = $state(data.filters?.fec_h || data.filters?.hasta || '');
+  let filterStatus = $state(data.filters?.status || '');
+
+  const statusFilterOptions = [
+    { value: '0', label: 'Sin procesar' },
+    { value: '1', label: 'Parcial procesada' },
+    { value: '2', label: 'Procesada' },
+    { value: '3', label: 'Anulada' }
+  ];
 
   $effect(() => {
     filterDoc = data.filters?.doc_num || '';
@@ -54,6 +62,7 @@
     filterSede = data.selectedBranchId || '';
     filterFecD = data.filters?.fec_d || data.filters?.desde || '';
     filterFecH = data.filters?.fec_h || data.filters?.hasta || '';
+    filterStatus = data.filters?.status || '';
   });
 
   function applyFilters() {
@@ -63,6 +72,7 @@
     if (filterSede) params.set('branch_id', filterSede);
     if (filterFecD) params.set('fec_d', filterFecD); else params.delete('fec_d');
     if (filterFecH) params.set('fec_h', filterFecH); else params.delete('fec_h');
+    if (filterStatus) params.set('status', filterStatus); else params.delete('status');
     params.set('page', '1');
     goto(`?${params.toString()}`);
   }
@@ -72,6 +82,7 @@
     filterDoc = '';
     filterFecD = '';
     filterFecH = '';
+    filterStatus = '';
     applyFilters();
   }
 
@@ -158,7 +169,7 @@
   </PageHeader>
 
   <!-- SEARCH & FILTERS ROW -->
-  <div class="glass p-4 rounded-3xl border border-white/5 shadow-2xl grid grid-cols-1 md:grid-cols-4 gap-4 items-center relative z-10 mb-8 w-full">
+  <div class="glass p-4 rounded-3xl border border-white/5 shadow-2xl grid grid-cols-1 md:grid-cols-5 gap-4 items-center relative z-20 mb-8 w-full">
     {#if data.branches && data.branches.length > 1}
       <div class="w-full">
         <Combobox
@@ -206,6 +217,19 @@
         title="Fecha Emisión Hasta"
       />
     </div>
+
+    <!-- Status -->
+    <div class="w-full">
+      <Combobox
+        options={statusFilterOptions}
+        bind:value={filterStatus}
+        placeholder="Estatus..."
+        allLabel="Todos los estatus"
+        icon={Filter}
+        class="w-full h-12"
+        onchange={() => applyFilters()}
+      />
+    </div>
   </div>
 
   <!-- MAIN LIST -->
@@ -232,7 +256,7 @@
                 <ShoppingCart size={48} class="mx-auto mb-4 opacity-20 text-text-muted" />
                 <p class="text-xl font-bold">No se encontraron órdenes de compra</p>
                 <p class="text-sm mt-1">Intenta con otros filtros o selecciona otra sede.</p>
-                {#if filterSearch || filterFecD || filterFecH}
+                {#if filterSearch || filterFecD || filterFecH || filterStatus}
                   <button
                     onclick={clearFilters}
                     class="mt-4 px-4 py-2 bg-brand-500/10 hover:bg-brand-500/20 text-brand-500 text-xs font-black rounded-xl transition-all cursor-pointer"
@@ -702,6 +726,12 @@
                 {[filterSearch, filterDoc].filter(Boolean).join(' · ')}
               </p>
             {/if}
+            {#if filterStatus}
+              <p class="text-text-muted leading-relaxed">
+                <span class="font-bold text-amber-700 dark:text-amber-400">Estatus:</span>
+                {statusFilterOptions.find((o) => o.value === filterStatus)?.label || filterStatus}
+              </p>
+            {/if}
             <p class="text-text-muted leading-relaxed">
               <span class="font-bold text-amber-700 dark:text-amber-400">Ámbito de Seguridad:</span>
               {#if data.canSeeOthers}
@@ -743,7 +773,7 @@
           <input type="hidden" name="fec_d" value={filterFecD} />
           <input type="hidden" name="fec_h" value={filterFecH} />
           <input type="hidden" name="co_prov" value={data.filters?.co_prov || ''} />
-          <input type="hidden" name="status" value={data.filters?.status || ''} />
+          <input type="hidden" name="status" value={filterStatus} />
 
           <div class="space-y-2 text-left">
             <label
