@@ -405,7 +405,8 @@
         const newLinesToAdd: any[] = [];
 
         for (const l of incomingRenglones) {
-          const pending = Number(l.cant_pendiente != null ? l.cant_pendiente : l.pendiente);
+          const pending = Number(l.cant_pendiente ?? l.pendiente ?? 0);
+          if (!(pending > 0)) continue;
           const original = Number(l.cant_original != null ? l.cant_original : l.total_art);
 
           // Buscar si este renglón ya está en receiptLines
@@ -1240,7 +1241,7 @@
           </h2>
           <p class="text-text-muted text-sm">
             {selectedOrders.length > 0
-              ? `Selecciona órdenes del mismo proveedor y comprador para agregar o re-importar ítems pendientes (${selectedOrders.length} vinculada${selectedOrders.length > 1 ? 's' : ''})`
+              ? `Selecciona órdenes del mismo proveedor y comprador para agregar ítems pendientes (${selectedOrders.length} vinculada${selectedOrders.length > 1 ? 's' : ''})`
               : "Selecciona una orden de compra con saldo pendiente para recibir"}
           </p>
         </div>
@@ -1257,13 +1258,13 @@
       <div class="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar min-h-[300px] custom-scrollbar">
         {#if primaryOrder}
           <div class="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-start gap-3 text-xs" in:slide>
-            <Filter size={18} class="text-blue-400 shrink-0 mt-0.5" />
+            <Filter size={18} class="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
             <div class="space-y-1">
-              <span class="font-black text-blue-400 uppercase tracking-wider block text-[10px]">
+              <span class="font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider block text-[10px]">
                 Filtro Automático de Órdenes Compatibles
               </span>
               <p class="text-text-base leading-relaxed">
-                Mostrando únicamente órdenes pendientes para el proveedor <strong class="text-white font-bold">{primarySupplier?.prov_des || primarySupplier?.co_prov}</strong> y comprador <strong class="text-blue-300 font-mono font-bold">{getBuyerName(primaryBuyer)}</strong>.
+                Mostrando únicamente órdenes pendientes para el proveedor <strong class="text-text-base font-black">{primarySupplier?.prov_des || primarySupplier?.co_prov}</strong> y comprador <strong class="text-blue-700 dark:text-blue-300 font-mono font-bold">{getBuyerName(primaryBuyer)}</strong>.
               </p>
             </div>
           </div>
@@ -1306,7 +1307,7 @@
               <ImportItemCard
                 docType="ORD"
                 docNum={order.doc_num}
-                statusLabel={isAlreadyLoaded ? 'En Recepción • Re-importar' : (isParcial ? 'Parcial' : 'Sin Procesar')}
+                statusLabel={isAlreadyLoaded ? 'En Recepción' : (isParcial ? 'Parcial' : 'Sin Procesar')}
                 statusClass={isAlreadyLoaded ? 'bg-purple-500/10 text-purple-400 border-purple-500/20' : (isParcial ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' : 'bg-brand-500/10 text-brand-400 border-brand-500/20')}
                 clientName={order.prov_des || order.co_prov}
                 clientRif={order.rif || order.co_prov}

@@ -8,6 +8,9 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = protectLoad('pur_orders', async ({ params, url, locals, fetch }) => {
     const { doc_num } = params;
     const branchId = url.searchParams.get('branch_id');
+    const rawMode = (url.searchParams.get('mode') || 'all').trim().toLowerCase();
+    const printMode: 'all' | 'received' | 'pending' =
+        rawMode === 'received' || rawMode === 'pending' ? rawMode : 'all';
 
     if (!doc_num) {
         throw error(400, 'Falta el número de documento de orden de compra.');
@@ -125,6 +128,7 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ params, u
             order,
             branch,
             settings: settings || {},
+            printMode,
             title: `Orden de Compra ${doc_num}`
         };
 

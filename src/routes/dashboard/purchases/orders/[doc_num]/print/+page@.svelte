@@ -9,9 +9,13 @@
 
     let { data }: { data: PageData } = $props();
     const { order, branch, settings } = data;
+    const printMode: "all" | "received" | "pending" =
+        (data as any).printMode === "received" || (data as any).printMode === "pending"
+            ? (data as any).printMode
+            : "all";
 
     const logoUrl = branch?.logo_url || settings?.app_logo_url;
-    const allItems = order?.renglones || [];
+    const rawItems = order?.renglones || [];
 
     const isUSD =
         (order?.co_mone || "").toUpperCase().includes("US") ||
@@ -48,15 +52,73 @@
             : order?.tasa || 1,
     );
 
+    function getUnitPrice(item: any, inUsd: boolean) {
+        if (inUsd) {
+            return Number(item?.cost_unit_om) > 0
+                ? Number(item.cost_unit_om)
+                : Number(item?.cost_unit || item?.precio || 0) / tasaDoc;
+        }
+        return Number(item?.cost_unit || item?.precio || 0) ||
+            (Number(item?.cost_unit_om || 0) * tasaDoc);
+    }
+
+    const allItems = rawItems
+        .map((item: any) => {
+            const totalQty = Math.max(0, Number(item?.cantidad ?? item?.total_art ?? 0));
+            const pendingQty = Math.max(0, Number(item?.pendiente ?? totalQty));
+            const receivedQty = Math.max(0, totalQty - pendingQty);
+            const displayQty =
+                printMode === "received"
+                    ? receivedQty
+                    : printMode === "pending"
+                        ? pendingQty
+                        : totalQty;
+            return {
+                ...item,
+                totalQty,
+                pendingQty,
+                receivedQty,
+                displayQty,
+            };
+        })
+        .filter((item: any) => {
+            if (printMode === "received") return item.receivedQty > 0;
+            if (printMode === "pending") return item.pendingQty > 0;
+            return true;
+        });
+
+    let calcSubUSD = 0;
+    let calcIvaUSD = 0;
+    let calcSubBS = 0;
+    let calcIvaBS = 0;
+
+    if (printMode !== "all") {
+        for (const item of allItems) {
+            const qty = Number(item.displayQty || 0);
+            const lineUSD = qty * getUnitPrice(item, true);
+            const lineBS = qty * getUnitPrice(item, false);
+            const impRate =
+                item?.porc_imp != null
+                    ? Number(item.porc_imp || 0)
+                    : String(item?.tipo_imp || "").trim() === "1" && rawImp > 0
+                        ? 16
+                        : 0;
+            calcSubUSD += lineUSD;
+            calcIvaUSD += lineUSD * (impRate / 100);
+            calcSubBS += lineBS;
+            calcIvaBS += lineBS * (impRate / 100);
+        }
+    }
+
     // USD Mode
-    const subtotalUSD = rawBruto / tasaDoc;
-    const ivaUSD = rawImp / tasaDoc;
-    const totalUSD = rawNeto / tasaDoc;
+    const subtotalUSD = printMode === "all" ? rawBruto / tasaDoc : calcSubUSD;
+    const ivaUSD = printMode === "all" ? rawImp / tasaDoc : calcIvaUSD;
+    const totalUSD = printMode === "all" ? rawNeto / tasaDoc : subtotalUSD + ivaUSD;
 
     // Bs Mode
-    const subtotalBS = rawBruto;
-    const ivaBS = rawImp;
-    const totalBS = rawNeto;
+    const subtotalBS = printMode === "all" ? rawBruto : calcSubBS;
+    const ivaBS = printMode === "all" ? rawImp : calcIvaBS;
+    const totalBS = printMode === "all" ? rawNeto : subtotalBS + ivaBS;
     const totalUSDRef = totalBS / tasaRef;
 
     // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador y firmas) ---
@@ -167,6 +229,15 @@
                                         : "BOLÍVARES (BS.)"}</strong
                                 >
                             </p>
+                            {#if printMode !== "all"}
+                                <p class="currency-line uppercase text-blue-800 font-bold">
+                                    Vista: <strong>
+                                        {printMode === "received"
+                                            ? "SOLO ARTÍCULOS RECEPCIONADOS"
+                                            : "SOLO ARTÍCULOS PENDIENTES"}
+                                    </strong>
+                                </p>
+                            {/if}
                             <!-- {#if order?.buyer_name || order?.co_us_in}
                                 <p class="currency-line font-medium text-slate-700">
                                     Comprador: <strong class="text-slate-900 font-bold"
@@ -271,46 +342,51 @@
                             </tr>
                         </thead>
                         <tbody>
-                            {#each page.items as item}
-                                {@const unitPrice = isUSD
-                                    ? Number(item.cost_unit_om) > 0
-                                        ? Number(item.cost_unit_om)
-                                        : Number(
-                                              item.cost_unit ||
-                                                  item.precio ||
-                                                  0,
-                                          ) / tasaDoc
-                                    : Number(
-                                          item.cost_unit || item.precio || 0,
-                                      )}
-                                {@const totalLine = isUSD
-                                    ? Number(item.cantidad || 0) * unitPrice
-                                    : Number(item.total_renglon) ||
-                                      Number(item.cantidad || 0) * unitPrice}
+                            {#if page.items.length === 0}
                                 <tr>
-                                    <td class="font-mono">{item.co_art}</td>
-                                    <td class="font-bold uppercase text-left">
-                                        {item.art_des}
-                                    </td>
-                                    <td class="font-mono text-center">
-                                        {item.modelo ? item.modelo.trim() : "-"}
-                                    </td>
-                                    <td>{item.cantidad}</td>
-                                    <td class="font-black"
-                                        >{item.unidad ||
-                                            item.co_uni ||
-                                            "UND"}</td
+                                    <td
+                                        colspan="7"
+                                        class="text-center font-bold py-6 text-slate-500"
                                     >
-                                    <td class="text-right">
-                                        {formatCurrency(unitPrice)}
-                                    </td>
-                                    <td class="text-right font-bold">
-                                        {formatCurrency(totalLine)}
+                                        {printMode === "received"
+                                            ? "No hay artículos recepcionados en esta orden de compra."
+                                            : "No hay artículos pendientes por recepcionar en esta orden de compra."}
                                     </td>
                                 </tr>
-                            {/each}
-                            {#if page.emptyRowsCount > 0}
-                                {#each Array(page.emptyRowsCount) as _}
+                            {:else}
+                                {#each page.items as item}
+                                    {@const unitPrice = getUnitPrice(item, isUSD)}
+                                    {@const displayQty = Number(item.displayQty ?? item.cantidad ?? 0)}
+                                    {@const totalLine =
+                                        printMode === "all" && !isUSD
+                                            ? Number(item.total_renglon) ||
+                                              displayQty * unitPrice
+                                            : displayQty * unitPrice}
+                                    <tr>
+                                        <td class="font-mono">{item.co_art}</td>
+                                        <td class="font-bold uppercase text-left">
+                                            {item.art_des}
+                                        </td>
+                                        <td class="font-mono text-center">
+                                            {item.modelo ? item.modelo.trim() : "-"}
+                                        </td>
+                                        <td>{displayQty}</td>
+                                        <td class="font-black"
+                                            >{item.unidad ||
+                                                item.co_uni ||
+                                                "UND"}</td
+                                        >
+                                        <td class="text-right">
+                                            {formatCurrency(unitPrice)}
+                                        </td>
+                                        <td class="text-right font-bold">
+                                            {formatCurrency(totalLine)}
+                                        </td>
+                                    </tr>
+                                {/each}
+                            {/if}
+                            {#if Math.max(0, page.emptyRowsCount - (page.items.length === 0 ? 1 : 0)) > 0}
+                                {#each Array(Math.max(0, page.emptyRowsCount - (page.items.length === 0 ? 1 : 0))) as _}
                                     <tr class="empty-row"
                                         ><td colspan="7">&nbsp;</td></tr
                                     >

@@ -48,12 +48,19 @@
   let filterFecD = $state(data.filters?.fec_d || data.filters?.desde || '');
   let filterFecH = $state(data.filters?.fec_h || data.filters?.hasta || '');
   let filterStatus = $state(data.filters?.status || '');
+  let pdfMode = $state<'all' | 'received' | 'pending'>('all');
 
   const statusFilterOptions = [
     { value: '0', label: 'Sin procesar' },
     { value: '1', label: 'Parcial procesada' },
     { value: '2', label: 'Procesada' },
     { value: '3', label: 'Anulada' }
+  ];
+
+  const pdfModeOptions = [
+    { value: 'all', label: 'PDF: Orden completa' },
+    { value: 'received', label: 'PDF: Solo recepcionados' },
+    { value: 'pending', label: 'PDF: Solo pendientes' }
   ];
 
   $effect(() => {
@@ -169,7 +176,7 @@
   </PageHeader>
 
   <!-- SEARCH & FILTERS ROW -->
-  <div class="glass p-4 rounded-3xl border border-white/5 shadow-2xl grid grid-cols-1 md:grid-cols-5 gap-4 items-center relative z-20 mb-8 w-full">
+  <div class="glass p-4 rounded-3xl border border-white/5 shadow-2xl grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-4 items-center relative z-20 mb-8 w-full">
     {#if data.branches && data.branches.length > 1}
       <div class="w-full">
         <Combobox
@@ -184,7 +191,7 @@
       </div>
     {/if}
 
-    <div class="w-full {!(data.branches && data.branches.length > 1) ? 'md:col-span-2' : ''}">
+    <div class="w-full {!(data.branches && data.branches.length > 1) ? 'xl:col-span-2' : ''}">
       <SearchBar 
         bind:value={filterSearch} 
         isSearching={isSearching} 
@@ -228,6 +235,19 @@
         icon={Filter}
         class="w-full h-12"
         onchange={() => applyFilters()}
+      />
+    </div>
+
+    <!-- PDF Preview Mode -->
+    <div class="w-full">
+      <Combobox
+        options={pdfModeOptions}
+        bind:value={pdfMode}
+        placeholder="Modo PDF..."
+        icon={Printer}
+        clearable={false}
+        searchable={false}
+        class="w-full h-12"
       />
     </div>
   </div>
@@ -340,10 +360,14 @@
                 <td class="px-6 py-5 text-center whitespace-nowrap">
                   <div class="flex items-center justify-center gap-2">
                     <a
-                      href={`/dashboard/purchases/orders/${encodeURIComponent(order.doc_num)}/print?branch_id=${order.sede_id || order._branch_id || filterSede || data.selectedBranchId}`}
+                      href={`/dashboard/purchases/orders/${encodeURIComponent(order.doc_num)}/print?branch_id=${order.sede_id || order._branch_id || filterSede || data.selectedBranchId}&mode=${pdfMode}`}
                       target="_blank"
                       class="p-2 text-text-muted hover:text-brand-500 hover:bg-brand-500/10 rounded-xl transition-all cursor-pointer flex items-center justify-center"
-                      title="Imprimir / PDF"
+                      title={pdfMode === 'received'
+                        ? 'Imprimir / Ver PDF (Solo artículos recepcionados)'
+                        : pdfMode === 'pending'
+                          ? 'Imprimir / Ver PDF (Solo artículos pendientes)'
+                          : 'Imprimir / Ver PDF (Orden completa)'}
                     >
                       <Printer size={18} />
                     </a>
