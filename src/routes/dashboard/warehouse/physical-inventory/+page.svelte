@@ -29,6 +29,10 @@
     Box,
     X,
     Save,
+    Lock,
+    Unlock,
+    QrCode,
+    AlertTriangle,
   } from "lucide-svelte";
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
@@ -45,7 +49,9 @@
     }
   });
 
-  let activeTab = $state<0 | 1 | 2>(data.selectedAssignment ? 1 : 0);
+  let activeTab = $state<0 | 1 | 2>(0);
+
+  let unlockedAssignmentIds = $state<string[]>([]);
 
   let searchTerm = $state("");
   let isSearching = $state(false);
@@ -53,7 +59,6 @@
   let selectedArticle = $state<any>(null);
   let countQty = $state<string>("1");
   let countNotes = $state<string>("");
-  let selectedProfitLocation = $state<string>("");
   let isSubmittingEntry = $state(false);
 
   // Filtro en Ronda 3 guiada
@@ -77,33 +82,79 @@
   const myEntries = $derived(data.myEntries || []);
   const round3Targets = $derived(data.round3Targets || []);
 
-  const locationOptions = $derived(
-    (data.profitLocations || [])
-      .filter(Boolean)
-      .map((u: any) => {
-        const code = String(u?.co_ubicacion || u?.id || "").trim();
-        const desc = String(
-          u?.des_ubicacion || u?.descripcion || u?.name || code,
-        ).trim();
-        return {
-          value: code,
-          label: desc && desc !== code ? `${code} - ${desc}` : code,
-          desc,
-        };
-      })
-      .filter((o: any) => o.value),
+  const unlockStorageKey = $derived(
+    session?.id ? `inv_unlocked_${session.id}_r${activeRound}` : "",
   );
 
-  const selectedLocationDesc = $derived.by(() => {
-    const found = locationOptions.find(
-      (o: any) => o.value === selectedProfitLocation,
-    );
-    return found?.desc || selectedProfitLocation || "";
+  $effect(() => {
+    if (typeof sessionStorage === "undefined" || !unlockStorageKey) {
+      unlockedAssignmentIds = [];
+      return;
+    }
+    try {
+      const raw = sessionStorage.getItem(unlockStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      unlockedAssignmentIds = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      unlockedAssignmentIds = [];
+    }
   });
 
-  const editLocationDesc = $derived.by(() => {
-    const found = locationOptions.find((o: any) => o.value === editLocation);
-    return found?.desc || editLocation || "";
+  function isAssignmentUnlocked(assign: any): boolean {
+    if (!assign?.id) return false;
+    if (assign.status === "confirmado") return true;
+    return unlockedAssignmentIds.includes(assign.id);
+  }
+
+  function unlockAssignment(assign: any) {
+    if (!assign?.id) return;
+    if (!unlockedAssignmentIds.includes(assign.id)) {
+      const next = [...unlockedAssignmentIds, assign.id];
+      unlockedAssignmentIds = next;
+      if (typeof sessionStorage !== "undefined" && unlockStorageKey) {
+        try {
+          sessionStorage.setItem(unlockStorageKey, JSON.stringify(next));
+        } catch {}
+      }
+    }
+  }
+
+  $effect(() => {
+    if (assignment && !isAssignmentUnlocked(assignment) && activeTab !== 0) {
+      activeTab = 0;
+    }
+  });
+
+  function normalizeQrCode(raw: string): string {
+    return String(raw || "")
+      .trim()
+      .replace(/^UBIC:/i, "")
+      .trim()
+      .toUpperCase();
+  }
+
+  const activeSiteCode = $derived(
+    String(assignment?.site?.code || "").trim().toUpperCase(),
+  );
+  const activeSiteName = $derived(
+    String(assignment?.site?.name || assignment?.site?.code || "").trim(),
+  );
+
+  const selectedArticleLocations = $derived.by(() => {
+    if (!selectedArticle) return [] as string[];
+    return [
+      selectedArticle.co_ubicacion,
+      selectedArticle.co_ubicacion2,
+      selectedArticle.co_ubicacion3,
+    ]
+      .map((u) => String(u || "").trim().toUpperCase())
+      .filter(Boolean);
+  });
+
+  const hasCrossLocationWarning = $derived.by(() => {
+    if (!selectedArticle || !activeSiteCode) return false;
+    if (selectedArticleLocations.length === 0) return false;
+    return !selectedArticleLocations.includes(activeSiteCode);
   });
 
   const allowedDecimalUnitsList = $derived(
@@ -143,6 +194,12 @@
   }
 
   function selectAssignment(assign: any) {
+    if (!isAssignmentUnlocked(assign)) {
+      toast.warning(
+        `Ubicación ${assign?.site?.code || assign?.site?.name || ""} bloqueada. Escanea su QR físico para iniciar el conteo.`,
+      );
+      return;
+    }
     selectedArticle = null;
     searchResults = [];
     searchTerm = "";
@@ -153,9 +210,69 @@
     );
   }
 
+  function handleLocationQrScan(rawCode: string) {
+    const codeUpper = normalizeQrCode(rawCode);
+    if (!codeUpper) return;
+
+    const match = (data.assignments || []).find((a: any) => {
+      const sCode = String(a?.site?.code || "").trim().toUpperCase();
+      const sName = String(a?.site?.name || "").trim().toUpperCase();
+      return sCode === codeUpper || sName === codeUpper;
+    });
+
+    if (!match) {
+      toast.error(
+        `La ubicación "${codeUpper}" no está asignada a tu grupo en la Ronda ${activeRound}.`,
+      );
+      return;
+    }
+
+    if (match.status === "confirmado") {
+      toast.info(
+        `La ubicación ${match.site?.code || match.site?.name} ya fue confirmada y cerrada.`,
+      );
+      selectAssignment(match);
+      return;
+    }
+
+    unlockAssignment(match);
+    toast.success(
+      `Ubicación ${match.site?.code || match.site?.name} desbloqueada. ¡Listo para contar!`,
+    );
+    selectAssignment(match);
+  }
+
   async function runBlindSearch(overrideQuery?: string) {
     const q = (overrideQuery ?? searchTerm).trim();
     if (!q || !session) return;
+
+    // Si el usuario escaneó el QR de una ubicación en el buscador de artículos, interceptarlo para evitar mezclar artículos entre ubicaciones
+    const cleanCode = normalizeQrCode(q);
+    const isExplicitLocPrefix = /^UBIC:/i.test(q);
+    const matchedAssign = (data.assignments || []).find((a: any) => {
+      const sCode = String(a?.site?.code || "").trim().toUpperCase();
+      return sCode && sCode === cleanCode;
+    });
+    const matchesKnownProfitLoc = (data.profitLocations || []).some((u: any) => {
+      const uCode = String(u?.co_ubicacion || u?.id || "").trim().toUpperCase();
+      return uCode && uCode === cleanCode;
+    });
+
+    if (isExplicitLocPrefix || matchedAssign || matchesKnownProfitLoc) {
+      searchTerm = "";
+      if (matchedAssign) {
+        if (matchedAssign.id === assignment?.id) {
+          toast.info(`Ya estás contando dentro de la ubicación ${cleanCode}.`);
+        } else {
+          handleLocationQrScan(cleanCode);
+        }
+      } else {
+        toast.error(
+          `Escaneaste el código de ubicación "${cleanCode}", pero esa ubicación no corresponde a tu grupo en esta ronda.`,
+        );
+      }
+      return;
+    }
 
     if (activeRound === 3) {
       r3Filter = q;
@@ -222,10 +339,6 @@
     selectedArticle = article;
     countQty = activeRound === 3 ? "0" : String(getQtyStep(article));
     countNotes = "";
-    // Recordar la última ubicación Profit seleccionada en el estante; si no hay, sugerir la primera del artículo
-    if (!selectedProfitLocation && article?.co_ubicacion) {
-      selectedProfitLocation = String(article.co_ubicacion).trim();
-    }
   }
 
   function startEditEntry(entry: any) {
@@ -361,14 +474,15 @@
           : 'text-text-muted hover:text-text-base hover:bg-surface-soft'}"
       >
         <MapPin size={16} />
-        <span class="hidden sm:inline">1. Sitio y Grupo</span>
-        <span class="sm:hidden">1. Sitio</span>
+        <span class="hidden sm:inline">1. Ubicación y Grupo</span>
+        <span class="sm:hidden">1. Ubicación</span>
       </button>
 
       <button
         type="button"
-        disabled={!assignment}
-        onclick={() => assignment && (activeTab = 1)}
+        disabled={!assignment || !isAssignmentUnlocked(assignment)}
+        onclick={() =>
+          assignment && isAssignmentUnlocked(assignment) && (activeTab = 1)}
         class="h-12 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 {activeTab ===
         1
           ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/20'
@@ -381,8 +495,9 @@
 
       <button
         type="button"
-        disabled={!assignment}
-        onclick={() => assignment && (activeTab = 2)}
+        disabled={!assignment || !isAssignmentUnlocked(assignment)}
+        onclick={() =>
+          assignment && isAssignmentUnlocked(assignment) && (activeTab = 2)}
         class="h-12 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 {activeTab ===
         2
           ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/20'
@@ -443,17 +558,34 @@
           </div>
         </div>
 
-        <div class="glass p-6 rounded-[32px] border border-white/5 space-y-4">
-          <h2 class="text-lg font-black text-text-base flex items-center gap-2">
-            <MapPin size={20} class="text-brand-500" />
-            Sitios Asignados para Contar (Ronda {activeRound})
-          </h2>
+        <div class="glass p-6 rounded-[32px] border border-white/5 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-black text-text-base flex items-center gap-2">
+                <MapPin size={20} class="text-brand-500" />
+                Ubicaciones Asignadas para Contar (Ronda {activeRound})
+              </h2>
+              <p class="text-xs text-text-muted mt-0.5">
+                Las ubicaciones pendientes permanecen bloqueadas. Escanea el QR físico de la ubicación para desbloquearla e iniciar el conteo.
+              </p>
+            </div>
+
+            {#if data.assignments.length > 0}
+              <div class="flex items-center gap-2 self-start sm:self-auto">
+                <span class="text-xs font-black text-brand-400 uppercase tracking-wider inline-flex items-center gap-1.5">
+                  <QrCode size={15} />
+                  Desbloquear Ubicación
+                </span>
+                <BarcodeScanner onScan={(code) => handleLocationQrScan(code)} />
+              </div>
+            {/if}
+          </div>
 
           {#if data.assignments.length === 0}
             <div class="py-10 text-center space-y-2 text-text-muted">
               <AlertCircle size={32} class="mx-auto opacity-40" />
               <p class="text-sm font-bold">
-                Tu grupo no tiene sitios asignados en la Ronda {activeRound}.
+                Tu grupo no tiene ubicaciones asignadas en la Ronda {activeRound}.
               </p>
             </div>
           {:else}
@@ -461,56 +593,64 @@
               {#each data.assignments as assign}
                 {@const isSelected = assignment?.id === assign.id}
                 {@const isDone = assign.status === "confirmado"}
+                {@const unlocked = isAssignmentUnlocked(assign)}
                 <button
                   type="button"
                   onclick={() => selectAssignment(assign)}
-                  class="text-left p-5 rounded-3xl border transition-all cursor-pointer group {isSelected
+                  class="text-left p-5 rounded-3xl border transition-all cursor-pointer group {isSelected && unlocked
                     ? 'bg-brand-500/15 border-brand-500/50 shadow-lg shadow-brand-500/10'
-                    : 'bg-surface-soft/50 border-border-subtle hover:border-brand-500/30 hover:bg-surface-soft'}"
+                    : unlocked
+                      ? 'bg-surface-soft/50 border-border-subtle hover:border-brand-500/30 hover:bg-surface-soft'
+                      : 'bg-surface-base/60 border-amber-500/20 hover:border-amber-500/40'}"
                 >
                   <div class="flex items-start justify-between gap-2">
                     <div>
                       <span
                         class="text-[10px] font-black uppercase tracking-widest text-brand-400 block"
                       >
-                        {assign.group?.name || "Grupo"}
+                        {assign.group?.name || "Grupo"} · {assign.site?.code}
                       </span>
                       <h3 class="text-lg font-black text-text-base mt-0.5">
                         {assign.site?.name}
                       </h3>
-                      {#if assign.site?.description}
-                        <p class="text-xs text-text-muted mt-1">
-                          {assign.site.description}
-                        </p>
-                      {/if}
                     </div>
                     <span
-                      class="px-2.5 py-1 rounded-xl text-[10px] font-black uppercase border {isDone
+                      class="px-2.5 py-1 rounded-xl text-[10px] font-black uppercase border inline-flex items-center gap-1 {isDone
                         ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                        : assign.status === 'en_progreso'
-                          ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                          : 'bg-surface-base border-border-subtle text-text-muted'}"
+                        : unlocked
+                          ? 'bg-blue-500/10 border-blue-500/30 text-blue-400'
+                          : 'bg-amber-500/10 border-amber-500/30 text-amber-400'}"
                     >
-                      {isDone
-                        ? "Confirmado"
-                        : assign.status === "en_progreso"
-                          ? "En Progreso"
-                          : "Pendiente"}
+                      {#if isDone}
+                        Confirmado
+                      {:else if unlocked}
+                        <Unlock size={11} />
+                        Desbloqueada
+                      {:else}
+                        <Lock size={11} />
+                        Bloqueada
+                      {/if}
                     </span>
                   </div>
 
                   <div
-                    class="mt-4 pt-3 border-t border-border-subtle/40 flex items-center justify-between text-xs font-bold text-brand-400"
+                    class="mt-4 pt-3 border-t border-border-subtle/40 flex items-center justify-between text-xs font-bold {unlocked ? 'text-brand-400' : 'text-amber-400'}"
                   >
                     <span>
                       {isDone
                         ? "Ver registros confirmados"
-                        : "Entrar a contar este sitio"}
+                        : unlocked
+                          ? "Entrar a contar esta ubicación"
+                          : "Escanea el QR físico para desbloquear"}
                     </span>
-                    <ChevronRight
-                      size={16}
-                      class="group-hover:translate-x-1 transition-transform"
-                    />
+                    {#if unlocked}
+                      <ChevronRight
+                        size={16}
+                        class="group-hover:translate-x-1 transition-transform"
+                      />
+                    {:else}
+                      <QrCode size={16} />
+                    {/if}
                   </div>
                 </button>
               {/each}
@@ -520,45 +660,45 @@
       </div>
 
       <!-- TAB 1: CONTEO DE ARTÍCULOS (A CIEGAS) -->
-    {:else if activeTab === 1 && assignment}
+    {:else if activeTab === 1 && assignment && isAssignmentUnlocked(assignment)}
       <div class="space-y-6" in:fade={{ duration: 120 }}>
-        <!-- BANNER CONTEXTO ACTIVO -->
+        <!-- BANNER CONTEXTO ACTIVO (STICKY) -->
         <div
-          class="glass px-5 py-4 rounded-3xl border border-brand-500/20 flex flex-wrap items-center justify-between gap-3"
+          class="sticky top-2 z-20 glass px-5 py-3.5 rounded-3xl border border-brand-500/30 shadow-xl flex flex-wrap items-center justify-between gap-3 backdrop-blur-xl"
         >
           <div class="flex flex-wrap items-center gap-3 text-xs">
             <span
-              class="px-3 py-1.5 rounded-xl bg-brand-500/15 border border-brand-500/30 text-brand-400 font-black uppercase"
+              class="px-3 py-1.5 rounded-xl bg-brand-600 text-white font-black uppercase tracking-wider inline-flex items-center gap-1.5"
             >
-              Ronda {activeRound}
+              <MapPin size={14} />
+              CONTANDO EN: {activeSiteCode}
             </span>
             <span class="font-black text-sm text-text-base">
-              Sitio: <strong class="text-brand-400">
-                {assignment.site?.name}
-              </strong>
+              {activeSiteName}
             </span>
             <span class="text-text-muted">|</span>
             <span class="font-bold text-text-muted">
-              Grupo: <strong class="text-text-base">
-                {assignment.group?.name}
-              </strong>
-            </span>
-            <span class="text-text-muted">|</span>
-            <span class="font-bold text-text-muted">
-              Almacén: <strong class="text-text-base">
-                {session.des_alma || session.co_alma}
-              </strong>
+              Ronda <strong class="text-amber-400">{activeRound}</strong> · {assignment.group?.name}
             </span>
           </div>
 
-          <button
-            type="button"
-            onclick={() => (activeTab = 2)}
-            class="h-10 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 font-black text-xs uppercase flex items-center gap-2 cursor-pointer"
-          >
-            <ShieldCheck size={15} />
-            Ir a Confirmación ({myEntries.length})
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick={() => (activeTab = 0)}
+              class="h-10 px-3.5 rounded-xl bg-surface-soft hover:bg-surface-strong text-text-base border border-border-subtle font-black text-xs uppercase cursor-pointer"
+            >
+              Cambiar
+            </button>
+            <button
+              type="button"
+              onclick={() => (activeTab = 2)}
+              class="h-10 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 font-black text-xs uppercase flex items-center gap-2 cursor-pointer"
+            >
+              <ShieldCheck size={15} />
+              Confirmar ({myEntries.length})
+            </button>
+          </div>
         </div>
 
         {#if assignment.status === "confirmado"}
@@ -912,32 +1052,38 @@
                     <input
                       type="hidden"
                       name="co_ubicacion_profit"
-                      value={selectedProfitLocation}
+                      value={activeSiteCode}
                     />
                     <input
                       type="hidden"
                       name="des_ubicacion_profit"
-                      value={selectedLocationDesc}
+                      value={activeSiteName}
                     />
 
-                    <!-- SELECTOR UBICACIÓN DE PROFIT (PROPUESTA, SIN ACTUALIZAR PROFIT) -->
-                    <div class="space-y-1.5">
-                      <label
-                        class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1"
-                      >
-                        Ubicación física donde se cuenta (Catálogo Profit)
-                      </label>
-                      <Combobox
-                        options={locationOptions}
-                        bind:value={selectedProfitLocation}
-                        placeholder="-- Seleccionar ubicación Profit --"
-                        allLabel="-- Sin ubicación específica --"
-                        icon={MapPin}
-                        portal={true}
-                        buttonClass="h-12 rounded-2xl text-xs bg-surface-base border border-border-bold"
-                        class="w-full"
-                      />
+                    <!-- UBICACIÓN ASOCIADA AUTOMÁTICAMENTE -->
+                    <div class="p-3 rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-between gap-2 text-xs">
+                      <span class="font-bold text-text-muted flex items-center gap-1.5">
+                        <MapPin size={14} class="text-brand-400" />
+                        Ubicación de registro:
+                      </span>
+                      <span class="font-mono font-black text-brand-400">
+                        {activeSiteCode} · {activeSiteName}
+                      </span>
                     </div>
+
+                    {#if hasCrossLocationWarning}
+                      <div class="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-start gap-2.5 text-xs">
+                        <AlertTriangle size={18} class="text-amber-500 shrink-0 mt-0.5" />
+                        <div class="space-y-0.5">
+                          <p class="font-black text-amber-500 uppercase text-[11px]">
+                            ¡Verifica la ubicación física!
+                          </p>
+                          <p class="text-text-base leading-snug">
+                            En Profit este artículo figura en <strong class="font-mono">{selectedArticleLocations.join(", ")}</strong>, pero estás contando en <strong class="font-mono">{activeSiteCode}</strong>. Si está físicamente aquí, puedes registrarlo y se propondrá la nueva ubicación.
+                          </p>
+                        </div>
+                      </div>
+                    {/if}
 
                     <!-- CANTIDAD CONTADA -->
                     <div class="space-y-1.5">
@@ -1238,23 +1384,10 @@
                           </div>
                         {/if}
                       </td>
-                      <td class="px-5 py-3.5 min-w-[200px]">
-                        {#if isEditing}
-                          <Combobox
-                            options={locationOptions}
-                            bind:value={editLocation}
-                            placeholder="-- Sin ubicación --"
-                            allLabel="-- Sin ubicación --"
-                            icon={MapPin}
-                            portal={true}
-                            buttonClass="h-9 rounded-xl text-xs bg-surface-base border border-border-bold"
-                            class="w-full"
-                          />
-                        {:else}
-                          <span class="font-mono text-text-base">
-                            {entry.co_ubicacion_profit || "Sin asignar"}
-                          </span>
-                        {/if}
+                      <td class="px-5 py-3.5">
+                        <span class="px-2.5 py-1 rounded-lg bg-surface-soft border border-border-subtle font-mono text-xs font-bold text-text-base">
+                          {entry.co_ubicacion_profit || activeSiteCode || "Sin asignar"}
+                        </span>
                       </td>
                       <td class="px-5 py-3.5 text-right whitespace-nowrap">
                         {#if isEditing}
@@ -1328,12 +1461,12 @@
                                 <input
                                   type="hidden"
                                   name="co_ubicacion_profit"
-                                  value={editLocation}
+                                  value={entry.co_ubicacion_profit || activeSiteCode}
                                 />
                                 <input
                                   type="hidden"
                                   name="des_ubicacion_profit"
-                                  value={editLocationDesc}
+                                  value={entry.des_ubicacion_profit || activeSiteName}
                                 />
                                 <button
                                   type="submit"

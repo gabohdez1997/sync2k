@@ -8,6 +8,7 @@
   import ConnectionErrorCard from "$lib/components/ui/ConnectionErrorCard.svelte";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import SearchBar from "$lib/components/ui/SearchBar.svelte";
+  import BarcodeScanner from "$lib/components/ui/BarcodeScanner.svelte";
   import { notifyError } from "$lib/utils/errorHandler";
   import {
     ClipboardList,
@@ -35,6 +36,9 @@
     Layers,
     Save,
     X,
+    QrCode,
+    CheckSquare,
+    Square,
   } from "lucide-svelte";
 
   let { data } = $props();
@@ -57,22 +61,39 @@
   let loadingModalWarehouses = $state(false);
 
   // Tab 0 forms
-  let bulkSitesText = $state("");
   let newGroupName = $state("");
   let newGroupDesc = $state("");
   let newGroupIsR3 = $state(false);
   let addMemberUserByGroup = $state<Record<string, string>>({});
 
-  // Tab 1 assignments & Round 3
+  // Tab 1 assignments & Profit locations association
   let r3GroupId = $state("");
   let pendingAssignGroup = $state<Record<string, string>>({});
+  let assignLocSearch = $state("");
+  let assignLocScope = $state<"warehouse" | "all">("warehouse");
+  let selectedBulkLocCodes = $state<string[]>([]);
+  let bulkAssignGroupId = $state("");
+  let isBulkAssigning = $state(false);
 
   // Tab 2 reports & filters
   let reportMode = $state<"full" | "r1_vs_sys" | "r1_r2_vs_sys">("full");
   let filterMode = $state<string>("all");
   let reportSearch = $state("");
+  let reportLinea = $state("");
+  let reportSublinea = $state("");
+  let reportCategoria = $state("");
   let reportPage = $state(1);
-  const reportPageSize = 50;
+  let reportPageSizeStr = $state("50");
+  const reportPageSize = $derived(
+    Math.max(1, parseInt(reportPageSizeStr, 10) || 50),
+  );
+  const pageSizeOptions = [
+    { value: "25", label: "25 por página" },
+    { value: "50", label: "50 por página" },
+    { value: "100", label: "100 por página" },
+    { value: "200", label: "200 por página" },
+    { value: "500", label: "500 por página" },
+  ];
   let expandedArticle = $state<string | null>(null);
 
   // Tab 3 location proposals
@@ -105,7 +126,77 @@
     reportMode;
     filterMode;
     reportSearch;
+    reportLinea;
+    reportSublinea;
+    reportCategoria;
+    reportPageSizeStr;
     reportPage = 1;
+  });
+
+  const lineaOptions = $derived.by(() => {
+    const raw = Array.isArray((data as any).lineas) ? (data as any).lineas : [];
+    if (raw.length > 0) {
+      return raw.map((l: any) => ({
+        value: String(l.co_lin || "").trim(),
+        label: String(l.lin_des || l.co_lin || "").trim(),
+      }));
+    }
+    const map = new Map<string, string>();
+    for (const r of allArticles) {
+      const code = String(r.co_lin || "").trim();
+      if (code && !map.has(code)) {
+        map.set(code, String(r.lin_des || code).trim());
+      }
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([value, label]) => ({ value, label }));
+  });
+
+  const sublineaOptions = $derived.by(() => {
+    const raw = Array.isArray((data as any).sublineas) ? (data as any).sublineas : [];
+    const lin = reportLinea.trim();
+    const filtered = lin
+      ? raw.filter((s: any) => String(s.co_lin || "").trim() === lin)
+      : raw;
+    return filtered.map((s: any) => ({
+      value: String(s.co_subl || "").trim(),
+      label: String(s.subl_des || s.co_subl || "").trim(),
+    }));
+  });
+
+  const categoriaOptions = $derived.by(() => {
+    const allCats = Array.isArray((data as any).categorias) ? (data as any).categorias : [];
+    const lin = reportLinea.trim();
+    let list = allCats;
+    if (lin) {
+      const numericPrefix = String(parseInt(lin, 10));
+      const catsInLine = new Set(
+        allArticles
+          .filter((r: any) => String(r.co_lin || "").trim() === lin && r.co_cat)
+          .map((r: any) => String(r.co_cat).trim()),
+      );
+      const filtered = allCats.filter((c: any) => {
+        const code = String(c.co_cat || "").trim();
+        return (numericPrefix !== "NaN" && code.startsWith(numericPrefix)) || catsInLine.has(code);
+      });
+      if (filtered.length > 0) list = filtered;
+    }
+    return list.map((c: any) => ({
+      value: String(c.co_cat || "").trim(),
+      label: String(c.cat_des || c.co_cat || "").trim(),
+    }));
+  });
+
+  $effect(() => {
+    if (reportLinea) {
+      if (reportSublinea && !sublineaOptions.some((o: any) => o.value === reportSublinea)) {
+        reportSublinea = "";
+      }
+      if (reportCategoria && !categoriaOptions.some((o: any) => o.value === reportCategoria)) {
+        reportCategoria = "";
+      }
+    }
   });
 
   const locationOptions = $derived(
@@ -150,10 +241,101 @@
     return m;
   });
 
+  const siteByCodeMap = $derived.by(() => {
+    const m = new Map<string, any>();
+    for (const s of data.sites || []) {
+      const code = String(s.code || "").trim().toUpperCase();
+      if (code) m.set(code, s);
+    }
+    return m;
+  });
+
+  const hasWarehouseLocMeta = $derived(
+    (data.profitLocations || []).some((u: any) => Boolean(u?.in_warehouse)),
+  );
+
+  const filteredProfitLocationsForAssign = $derived.by(() => {
+    const raw = Array.isArray(data.profitLocations) ? data.profitLocations : [];
+    const q = assignLocSearch.trim().toLowerCase();
+    return raw.filter((u: any) => {
+      if (assignLocScope === "warehouse" && hasWarehouseLocMeta && !u?.in_warehouse) {
+        return false;
+      }
+      if (q) {
+        const hay = `${u.co_ubicacion || u.id || ""} ${u.des_ubicacion || u.descripcion || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  });
+
+  const selectedBulkPayload = $derived.by(() => {
+    const byCode = new Map<string, string>();
+    for (const u of data.profitLocations || []) {
+      const code = String(u?.co_ubicacion || u?.id || "").trim().toUpperCase();
+      if (code) {
+        byCode.set(code, String(u?.des_ubicacion || u?.descripcion || code).trim());
+      }
+    }
+    return selectedBulkLocCodes.map((code) => ({
+      code,
+      name: byCode.get(code) || code,
+    }));
+  });
+
+  function toggleBulkLocCode(code: string) {
+    const upper = code.trim().toUpperCase();
+    if (selectedBulkLocCodes.includes(upper)) {
+      selectedBulkLocCodes = selectedBulkLocCodes.filter((c) => c !== upper);
+    } else {
+      selectedBulkLocCodes = [...selectedBulkLocCodes, upper];
+    }
+  }
+
+  function selectAllVisibleBulkLocs() {
+    const visibleCodes = filteredProfitLocationsForAssign
+      .map((u: any) => String(u?.co_ubicacion || u?.id || "").trim().toUpperCase())
+      .filter(Boolean);
+    const allSelected =
+      visibleCodes.length > 0 &&
+      visibleCodes.every((c: string) => selectedBulkLocCodes.includes(c));
+    if (allSelected) {
+      const visSet = new Set(visibleCodes);
+      selectedBulkLocCodes = selectedBulkLocCodes.filter((c) => !visSet.has(c));
+    } else {
+      selectedBulkLocCodes = Array.from(new Set([...selectedBulkLocCodes, ...visibleCodes]));
+    }
+  }
+
+  function openSessionLocationQRs() {
+    if (!session) return;
+    const codesToPrint =
+      selectedBulkLocCodes.length > 0
+        ? selectedBulkLocCodes
+        : (data.sites || []).map((s: any) => String(s.code || "").trim()).filter(Boolean);
+    const qs = new URLSearchParams({ branch_id: session.branch_id });
+    if (codesToPrint.length > 0) {
+      qs.set("codes", codesToPrint.join(","));
+    }
+    window.open(`/dashboard/warehouse/locations/qr?${qs.toString()}`, "_blank");
+  }
+
   const filteredReportArticles = $derived.by(() => {
     const q = reportSearch.trim().toLowerCase();
+    const fLin = reportLinea.trim().toUpperCase();
+    const fSubl = reportSublinea.trim().toUpperCase();
+    const fCat = reportCategoria.trim().toUpperCase();
     const EPS = 0.0001;
     return allArticles.filter((row: any) => {
+      if (fLin && String(row.co_lin || "").trim().toUpperCase() !== fLin) {
+        return false;
+      }
+      if (fSubl && !String(row.co_art || "").trim().toUpperCase().startsWith(fSubl)) {
+        return false;
+      }
+      if (fCat && String(row.co_cat || "").trim().toUpperCase() !== fCat) {
+        return false;
+      }
       if (q) {
         const hay = `${row.co_art} ${row.art_des} ${row.modelo} ${row.ref} ${row.lin_des} ${row.cat_des}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -315,6 +497,9 @@
       filter: filterMode,
       search: reportSearch.trim(),
     });
+    if (reportLinea.trim()) qs.set("linea", reportLinea.trim());
+    if (reportSublinea.trim()) qs.set("sublinea", reportSublinea.trim());
+    if (reportCategoria.trim()) qs.set("categoria", reportCategoria.trim());
     window.open(`/api/inventory/export?${qs.toString()}`, "_blank");
   }
 
@@ -325,6 +510,9 @@
       filter: filterMode,
       search: reportSearch.trim(),
     });
+    if (reportLinea.trim()) qs.set("linea", reportLinea.trim());
+    if (reportSublinea.trim()) qs.set("sublinea", reportSublinea.trim());
+    if (reportCategoria.trim()) qs.set("categoria", reportCategoria.trim());
     window.open(
       `/dashboard/warehouse/physical-inventory/admin/${encodeURIComponent(session.id)}/print?${qs.toString()}`,
       "_blank",
@@ -507,8 +695,8 @@
           ? 'filter-tab-active'
           : 'filter-tab-inactive'}"
       >
-        <MapPin size={16} />
-        1. Sitios y Grupos
+        <Users size={16} />
+        1. Grupos
       </button>
       <button
         type="button"
@@ -542,71 +730,100 @@
       </button>
     </div>
 
-    <!-- TAB 0: SITIOS Y GRUPOS -->
+    <!-- TAB 0: GRUPOS Y CONTADORES -->
     {#if activeTab === 0}
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" in:fade={{ duration: 120 }}>
-        <!-- PANEL SITIOS -->
-        <div class="glass p-6 rounded-[32px] border border-white/5 space-y-5">
-          <div class="flex items-center justify-between">
+      <div class="glass p-6 rounded-[32px] border border-white/5 space-y-5" in:fade={{ duration: 120 }}>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
             <h2 class="text-lg font-black text-text-base flex items-center gap-2">
-              <MapPin size={20} class="text-brand-500" />
-              Sitios de Conteo ({data.sites.length})
+              <Users size={20} class="text-emerald-500" />
+              Grupos y Contadores ({data.groups.length})
             </h2>
+            <p class="text-xs text-text-muted mt-0.5">
+              Crea los grupos de conteo y asocia los contadores. Las ubicaciones de Profit se asignan en la pestaña <strong class="text-text-base">2. Asignaciones y Rondas</strong>.
+            </p>
           </div>
+        </div>
 
-          <form
-            method="POST"
-            action="?/createSites"
-            use:enhance={() => {
-              return async ({ result }) => {
-                if (result.type === "success") {
-                  toast.success((result.data as any)?.message || "Sitio(s) guardado(s).");
-                  bulkSitesText = "";
-                  await invalidateAll();
-                } else if (result.type === "failure") {
-                  toast.error((result.data as any)?.message || "Error guardando sitio.");
-                }
-              };
-            }}
-            class="space-y-3"
-          >
-            <input type="hidden" name="session_id" value={session.id} />
-            <label for="bulk-sites" class="text-[10px] font-black uppercase tracking-widest text-text-muted block">
-              Agregar Sitio(s) (puedes escribir varios separados por línea o coma)
+        <form
+          method="POST"
+          action="?/createGroup"
+          use:enhance={() => {
+            return async ({ result }) => {
+              if (result.type === "success") {
+                toast.success((result.data as any)?.message || "Grupo creado.");
+                newGroupName = "";
+                newGroupDesc = "";
+                newGroupIsR3 = false;
+                await invalidateAll();
+              } else if (result.type === "failure") {
+                toast.error((result.data as any)?.message || "Error creando grupo.");
+              }
+            };
+          }}
+          class="p-4 rounded-2xl bg-surface-base/60 border border-border-subtle space-y-3"
+        >
+          <input type="hidden" name="session_id" value={session.id} />
+          <input type="hidden" name="is_round3_group" value={newGroupIsR3 ? "true" : "false"} />
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input
+              type="text"
+              name="name"
+              bind:value={newGroupName}
+              placeholder="Ej: Grupo A"
+              required
+              class="h-11 px-4 rounded-xl bg-surface-base border border-border-bold text-xs font-bold text-text-base"
+            />
+            <input
+              type="text"
+              name="description"
+              bind:value={newGroupDesc}
+              placeholder="Descripción opcional"
+              class="h-11 px-4 rounded-xl bg-surface-base border border-border-subtle text-xs font-semibold text-text-base"
+            />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-text-muted cursor-pointer">
+              <input type="checkbox" bind:checked={newGroupIsR3} class="h-4 w-4 accent-purple-500" />
+              Grupo exclusivo de 3er Conteo (Desempate)
             </label>
-            <textarea
-              id="bulk-sites"
-              name="bulk_names"
-              rows="3"
-              bind:value={bulkSitesText}
-              placeholder="Planta Baja - Estante A&#10;Primer Piso - Pasillo 1&#10;Patio Exterior"
-              class="w-full p-3.5 rounded-2xl bg-surface-base border border-border-bold text-xs font-bold text-text-base focus:outline-none focus:border-brand-500"
-            ></textarea>
             <button
               type="submit"
-              disabled={!bulkSitesText.trim()}
-              class="h-11 px-5 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-black text-xs uppercase flex items-center gap-2 cursor-pointer disabled:opacity-40"
+              disabled={!newGroupName.trim()}
+              class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase flex items-center gap-2 cursor-pointer disabled:opacity-40"
             >
-              <Plus size={16} />
-              Guardar Sitio(s)
+              <Plus size={15} />
+              Crear Grupo
             </button>
-          </form>
+          </div>
+        </form>
 
-          <div class="space-y-2 max-h-96 overflow-y-auto pr-1">
-            {#each data.sites as site}
-              <div class="p-3.5 rounded-2xl bg-surface-base/60 border border-border-subtle flex items-center justify-between gap-3">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {#each data.groups as grp}
+            {@const grpMembers = (data.members || []).filter((m: any) => m.group_id === grp.id)}
+            <div class="p-4 rounded-2xl bg-surface-base/60 border border-border-subtle space-y-3">
+              <div class="flex items-center justify-between">
                 <div>
-                  <span class="text-[10px] font-mono font-bold text-brand-400">{site.code}</span>
-                  <div class="text-sm font-black text-text-base">{site.name}</div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-black text-text-base">{grp.name}</span>
+                    {#if grp.is_round3_group}
+                      <span class="px-2 py-0.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-[10px] font-black text-purple-400 uppercase">
+                        Ronda 3
+                      </span>
+                    {/if}
+                  </div>
+                  {#if grp.description}
+                    <p class="text-[11px] text-text-muted">{grp.description}</p>
+                  {/if}
                 </div>
                 {#if data.canDelete}
                   <form
                     method="POST"
-                    action="?/deleteSite"
+                    action="?/deleteGroup"
                     use:enhance={() => {
                       return async ({ result }) => {
                         if (result.type === "success") {
-                          toast.success("Sitio eliminado.");
+                          toast.success("Grupo eliminado.");
                           await invalidateAll();
                         } else if (result.type === "failure") {
                           toast.error((result.data as any)?.message || "No se pudo eliminar.");
@@ -614,197 +831,253 @@
                       };
                     }}
                   >
-                    <input type="hidden" name="site_id" value={site.id} />
+                    <input type="hidden" name="group_id" value={grp.id} />
                     <button
                       type="submit"
                       class="p-2 rounded-xl bg-surface-soft hover:bg-red-500/15 text-text-muted hover:text-red-400 cursor-pointer"
-                      title="Eliminar sitio"
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={14} />
                     </button>
                   </form>
                 {/if}
               </div>
-            {/each}
-          </div>
-        </div>
 
-        <!-- PANEL GRUPOS Y USUARIOS -->
-        <div class="glass p-6 rounded-[32px] border border-white/5 space-y-5">
-          <h2 class="text-lg font-black text-text-base flex items-center gap-2">
-            <Users size={20} class="text-emerald-500" />
-            Grupos y Contadores ({data.groups.length})
-          </h2>
-
-          <form
-            method="POST"
-            action="?/createGroup"
-            use:enhance={() => {
-              return async ({ result }) => {
-                if (result.type === "success") {
-                  toast.success((result.data as any)?.message || "Grupo creado.");
-                  newGroupName = "";
-                  newGroupDesc = "";
-                  newGroupIsR3 = false;
-                  await invalidateAll();
-                } else if (result.type === "failure") {
-                  toast.error((result.data as any)?.message || "Error creando grupo.");
-                }
-              };
-            }}
-            class="p-4 rounded-2xl bg-surface-base/60 border border-border-subtle space-y-3"
-          >
-            <input type="hidden" name="session_id" value={session.id} />
-            <input type="hidden" name="is_round3_group" value={newGroupIsR3 ? "true" : "false"} />
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                name="name"
-                bind:value={newGroupName}
-                placeholder="Ej: Grupo A"
-                required
-                class="h-11 px-4 rounded-xl bg-surface-base border border-border-bold text-xs font-bold text-text-base"
-              />
-              <input
-                type="text"
-                name="description"
-                bind:value={newGroupDesc}
-                placeholder="Descripción opcional"
-                class="h-11 px-4 rounded-xl bg-surface-base border border-border-subtle text-xs font-semibold text-text-base"
-              />
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <label class="inline-flex items-center gap-2 text-xs font-bold text-text-muted cursor-pointer">
-                <input type="checkbox" bind:checked={newGroupIsR3} class="h-4 w-4 accent-purple-500" />
-                Grupo exclusivo de 3er Conteo (Desempate)
-              </label>
-              <button
-                type="submit"
-                disabled={!newGroupName.trim()}
-                class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase flex items-center gap-2 cursor-pointer disabled:opacity-40"
-              >
-                <Plus size={15} />
-                Crear Grupo
-              </button>
-            </div>
-          </form>
-
-          <div class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
-            {#each data.groups as grp}
-              {@const grpMembers = (data.members || []).filter((m: any) => m.group_id === grp.id)}
-              <div class="p-4 rounded-2xl bg-surface-base/60 border border-border-subtle space-y-3">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <span class="text-sm font-black text-text-base">{grp.name}</span>
-                      {#if grp.is_round3_group}
-                        <span class="px-2 py-0.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-[10px] font-black text-purple-400 uppercase">
-                          Ronda 3
-                        </span>
-                      {/if}
-                    </div>
-                    {#if grp.description}
-                      <p class="text-[11px] text-text-muted">{grp.description}</p>
-                    {/if}
-                  </div>
-                  {#if data.canDelete}
-                    <form
-                      method="POST"
-                      action="?/deleteGroup"
-                      use:enhance={() => {
-                        return async ({ result }) => {
-                          if (result.type === "success") {
-                            toast.success("Grupo eliminado.");
-                            await invalidateAll();
-                          } else if (result.type === "failure") {
-                            toast.error((result.data as any)?.message || "No se pudo eliminar.");
-                          }
-                        };
-                      }}
-                    >
-                      <input type="hidden" name="group_id" value={grp.id} />
-                      <button
-                        type="submit"
-                        class="p-2 rounded-xl bg-surface-soft hover:bg-red-500/15 text-text-muted hover:text-red-400 cursor-pointer"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </form>
-                  {/if}
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-                  {#each grpMembers as mem}
-                    <form
-                      method="POST"
-                      action="?/removeGroupMember"
-                      use:enhance={() => {
-                        return async ({ result }) => {
-                          if (result.type === "success") await invalidateAll();
-                        };
-                      }}
-                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-soft border border-border-subtle text-[11px] font-bold"
-                    >
-                      <input type="hidden" name="member_id" value={mem.id} />
-                      <span>{mem.user_name}</span>
-                      <button type="submit" class="text-text-muted hover:text-red-400 cursor-pointer">
-                        <X size={12} />
-                      </button>
-                    </form>
-                  {/each}
-                  {#if grpMembers.length === 0}
-                    <span class="text-[11px] text-text-muted italic">Sin usuarios asociados</span>
-                  {/if}
-                </div>
-
-                <form
-                  method="POST"
-                  action="?/addGroupMember"
-                  use:enhance={() => {
-                    return async ({ result }) => {
-                      if (result.type === "success") {
-                        toast.success((result.data as any)?.message || "Usuario agregado.");
-                        addMemberUserByGroup[grp.id] = "";
-                        await invalidateAll();
-                      } else if (result.type === "failure") {
-                        toast.error((result.data as any)?.message || "Error asignando usuario.");
-                      }
-                    };
-                  }}
-                  class="flex items-center gap-2 pt-1"
-                >
-                  <input type="hidden" name="session_id" value={session.id} />
-                  <input type="hidden" name="group_id" value={grp.id} />
-                  <input type="hidden" name="user_id" value={addMemberUserByGroup[grp.id] || ""} />
-                  <div class="flex-1">
-                    <Combobox
-                      options={userOptions}
-                      value={addMemberUserByGroup[grp.id] || ""}
-                      placeholder="Agregar contador al grupo..."
-                      icon={Users}
-                      portal={true}
-                      buttonClass="h-10 rounded-xl text-xs bg-surface-base border border-border-subtle"
-                      class="w-full"
-                      onchange={(v) => (addMemberUserByGroup = { ...addMemberUserByGroup, [grp.id]: v })}
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={!addMemberUserByGroup[grp.id]}
-                    class="h-10 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black uppercase cursor-pointer disabled:opacity-40"
+              <div class="flex flex-wrap gap-2">
+                {#each grpMembers as mem}
+                  <form
+                    method="POST"
+                    action="?/removeGroupMember"
+                    use:enhance={() => {
+                      return async ({ result }) => {
+                        if (result.type === "success") await invalidateAll();
+                      };
+                    }}
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-soft border border-border-subtle text-[11px] font-bold"
                   >
-                    Asociar
-                  </button>
-                </form>
+                    <input type="hidden" name="member_id" value={mem.id} />
+                    <span>{mem.user_name}</span>
+                    <button type="submit" class="text-text-muted hover:text-red-400 cursor-pointer">
+                      <X size={12} />
+                    </button>
+                  </form>
+                {/each}
+                {#if grpMembers.length === 0}
+                  <span class="text-[11px] text-text-muted italic">Sin usuarios asociados</span>
+                {/if}
               </div>
-            {/each}
-          </div>
+
+              <form
+                method="POST"
+                action="?/addGroupMember"
+                use:enhance={() => {
+                  return async ({ result }) => {
+                    if (result.type === "success") {
+                      toast.success((result.data as any)?.message || "Usuario agregado.");
+                      addMemberUserByGroup[grp.id] = "";
+                      await invalidateAll();
+                    } else if (result.type === "failure") {
+                      toast.error((result.data as any)?.message || "Error asignando usuario.");
+                    }
+                  };
+                }}
+                class="flex items-center gap-2 pt-1"
+              >
+                <input type="hidden" name="session_id" value={session.id} />
+                <input type="hidden" name="group_id" value={grp.id} />
+                <input type="hidden" name="user_id" value={addMemberUserByGroup[grp.id] || ""} />
+                <div class="flex-1">
+                  <Combobox
+                    options={userOptions}
+                    value={addMemberUserByGroup[grp.id] || ""}
+                    placeholder="Agregar contador al grupo..."
+                    icon={Users}
+                    portal={true}
+                    buttonClass="h-10 rounded-xl text-xs bg-surface-base border border-border-subtle"
+                    class="w-full"
+                    onchange={(v) => (addMemberUserByGroup = { ...addMemberUserByGroup, [grp.id]: v })}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={!addMemberUserByGroup[grp.id]}
+                  class="h-10 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black uppercase cursor-pointer disabled:opacity-40"
+                >
+                  Asociar
+                </button>
+              </form>
+            </div>
+          {/each}
         </div>
       </div>
 
     <!-- TAB 1: ASIGNACIONES E INTERCAMBIO -->
     {:else if activeTab === 1}
       <div class="space-y-6" in:fade={{ duration: 120 }}>
+        <!-- PANEL ASOCIAR UBICACIONES DE PROFIT A GRUPO -->
+        <div class="glass p-6 rounded-[32px] border border-white/5 space-y-4 relative z-30">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-black text-text-base flex items-center gap-2">
+                <MapPin size={18} class="text-brand-500" />
+                Asociar Ubicaciones de Profit Plus a Grupo ({data.profitLocations?.length || 0} en sede)
+              </h2>
+              <p class="text-xs text-text-muted mt-0.5">
+                Selecciona una o varias ubicaciones de Profit y asígnalas a un grupo para iniciar el 1er conteo (los contadores las desbloquearán escaneando su QR).
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onclick={openSessionLocationQRs}
+              class="h-10 px-4 rounded-xl bg-surface-soft hover:bg-brand-500/15 text-text-base hover:text-brand-400 border border-border-subtle text-xs font-black uppercase flex items-center gap-2 cursor-pointer shrink-0"
+            >
+              <QrCode size={15} />
+              Imprimir QR ({selectedBulkLocCodes.length > 0 ? selectedBulkLocCodes.length : data.sites.length})
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+            <div class="lg:col-span-5">
+              <SearchBar
+                bind:value={assignLocSearch}
+                placeholder="Buscar ubicación Profit por código o descripción..."
+                compact={true}
+              />
+            </div>
+
+            <div class="lg:col-span-3">
+              <div class="filter-tabs h-10 w-full">
+                <button
+                  type="button"
+                  onclick={() => (assignLocScope = "warehouse")}
+                  class="filter-tab h-full py-0 text-[11px] flex-1 {assignLocScope === 'warehouse' ? 'filter-tab-active' : 'filter-tab-inactive'}"
+                >
+                  Almacén {session.co_alma}
+                </button>
+                <button
+                  type="button"
+                  onclick={() => (assignLocScope = "all")}
+                  class="filter-tab h-full py-0 text-[11px] flex-1 {assignLocScope === 'all' ? 'filter-tab-active' : 'filter-tab-inactive'}"
+                >
+                  Toda la sede
+                </button>
+              </div>
+            </div>
+
+            <form
+              method="POST"
+              action="?/bulkAssignLocations"
+              use:enhance={() => {
+                isBulkAssigning = true;
+                return async ({ result }) => {
+                  isBulkAssigning = false;
+                  if (result.type === "success") {
+                    toast.success((result.data as any)?.message || "Ubicaciones asignadas.");
+                    selectedBulkLocCodes = [];
+                    await invalidateAll();
+                  } else if (result.type === "failure") {
+                    toast.error((result.data as any)?.message || "No se pudieron asignar.");
+                  }
+                };
+              }}
+              class="lg:col-span-4 flex items-center gap-2"
+            >
+              <input type="hidden" name="session_id" value={session.id} />
+              <input type="hidden" name="round_number" value="1" />
+              <input type="hidden" name="group_id" value={bulkAssignGroupId} />
+              <input type="hidden" name="locations_json" value={JSON.stringify(selectedBulkPayload)} />
+              <div class="flex-1">
+                <Combobox
+                  options={groupOptions}
+                  bind:value={bulkAssignGroupId}
+                  placeholder="Seleccionar Grupo..."
+                  icon={Users}
+                  portal={true}
+                  buttonClass="h-10 rounded-xl text-xs bg-surface-base border border-border-bold"
+                  class="w-full"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isBulkAssigning || !bulkAssignGroupId || selectedBulkLocCodes.length === 0}
+                class="h-10 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black uppercase flex items-center gap-1.5 cursor-pointer disabled:opacity-40 shrink-0"
+              >
+                {#if isBulkAssigning}
+                  <Loader2 size={14} class="animate-spin" />
+                {:else}
+                  <Plus size={14} />
+                {/if}
+                Asignar ({selectedBulkLocCodes.length})
+              </button>
+            </form>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-3">
+              <button
+                type="button"
+                onclick={selectAllVisibleBulkLocs}
+                class="px-3 py-1.5 rounded-xl bg-surface-soft hover:bg-surface-strong border border-border-subtle text-xs font-bold text-text-base cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <CheckSquare size={14} class="text-brand-400" />
+                Seleccionar / Quitar visibles ({filteredProfitLocationsForAssign.length})
+              </button>
+              {#if selectedBulkLocCodes.length > 0}
+                <button
+                  type="button"
+                  onclick={() => (selectedBulkLocCodes = [])}
+                  class="text-xs text-text-muted hover:text-red-400 font-bold cursor-pointer"
+                >
+                  Limpiar selección
+                </button>
+              {/if}
+            </div>
+            {#if assignLocScope === "warehouse" && !hasWarehouseLocMeta}
+              <span class="text-[11px] text-amber-400 font-semibold">
+                Este almacén no tiene artículos con ubicación previa en Profit; mostrando todas las de la sede.
+              </span>
+            {/if}
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 max-h-64 overflow-y-auto pr-1">
+            {#each filteredProfitLocationsForAssign as loc}
+              {@const locCode = String(loc?.co_ubicacion || loc?.id || "").trim().toUpperCase()}
+              {@const locDesc = String(loc?.des_ubicacion || loc?.descripcion || locCode).trim()}
+              {@const isChecked = selectedBulkLocCodes.includes(locCode)}
+              {@const existingSite = siteByCodeMap.get(locCode)}
+              {@const existingR1 = existingSite ? assignmentMap.get(`${existingSite.id}::1`) : null}
+              <button
+                type="button"
+                onclick={() => toggleBulkLocCode(locCode)}
+                class="text-left p-3 rounded-2xl border transition-all cursor-pointer flex items-start gap-2.5 {isChecked
+                  ? 'bg-brand-500/15 border-brand-500/50'
+                  : 'bg-surface-base/60 border-border-subtle hover:border-brand-500/30'}"
+              >
+                <span class="mt-0.5 text-brand-400 shrink-0">
+                  {#if isChecked}
+                    <CheckSquare size={16} />
+                  {:else}
+                    <Square size={16} class="text-text-muted" />
+                  {/if}
+                </span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="font-mono text-xs font-black text-brand-400">{locCode}</span>
+                    {#if existingR1}
+                      <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px] font-black uppercase">
+                        {groupNameMap.get(existingR1.group_id) || 'Asignada'}
+                      </span>
+                    {:else if Number(loc.art_count || 0) > 0}
+                      <span class="text-[10px] font-bold text-text-muted">{loc.art_count} art.</span>
+                    {/if}
+                  </div>
+                  <p class="text-[11px] font-bold text-text-base truncate mt-0.5">{locDesc}</p>
+                </div>
+              </button>
+            {/each}
+          </div>
+        </div>
+
         <div class="glass p-5 rounded-3xl border border-white/5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-20">
           <form
             method="POST"
@@ -874,7 +1147,7 @@
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="bg-surface-soft/50 border-b border-border-subtle text-[10px] font-black uppercase tracking-wider text-text-muted">
-                  <th class="px-5 py-4">Sitio</th>
+                  <th class="px-5 py-4">Ubicación Profit</th>
                   <th class="px-5 py-4">Ronda 1 (1er Conteo)</th>
                   <th class="px-5 py-4">Ronda 2 (2do Conteo — Grupo Distinto)</th>
                   <th class="px-5 py-4">Ronda 3 (Desempate)</th>
@@ -882,10 +1155,47 @@
               </thead>
               <tbody class="divide-y divide-border-subtle/40 text-xs font-semibold">
                 {#each data.sites as site}
+                  {@const r1Assign = assignmentMap.get(`${site.id}::1`)}
+                  {@const r2Assign = assignmentMap.get(`${site.id}::2`)}
+                  {@const r3Assign = assignmentMap.get(`${site.id}::3`)}
+                  {@const hasAnyEntries = Boolean(
+                    (r1Assign && data.assignmentStats?.[r1Assign.id]?.entries) ||
+                    (r2Assign && data.assignmentStats?.[r2Assign.id]?.entries) ||
+                    (r3Assign && data.assignmentStats?.[r3Assign.id]?.entries)
+                  )}
                   <tr>
                     <td class="px-5 py-4 font-black text-text-base whitespace-nowrap">
-                      <span class="text-[10px] font-mono text-brand-400 block">{site.code}</span>
-                      {site.name}
+                      <div class="flex items-center justify-between gap-2">
+                        <div>
+                          <span class="text-[10px] font-mono text-brand-400 block">{site.code}</span>
+                          {site.name}
+                        </div>
+                        {#if data.canDelete && !hasAnyEntries}
+                          <form
+                            method="POST"
+                            action="?/deleteSite"
+                            use:enhance={() => {
+                              return async ({ result }) => {
+                                if (result.type === "success") {
+                                  toast.success("Ubicación quitada de la jornada.");
+                                  await invalidateAll();
+                                } else if (result.type === "failure") {
+                                  toast.error((result.data as any)?.message || "No se pudo quitar.");
+                                }
+                              };
+                            }}
+                          >
+                            <input type="hidden" name="site_id" value={site.id} />
+                            <button
+                              type="submit"
+                              class="p-1.5 rounded-lg bg-surface-soft hover:bg-red-500/15 text-text-muted hover:text-red-400 cursor-pointer"
+                              title="Quitar ubicación de la jornada"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </form>
+                        {/if}
+                      </div>
                     </td>
 
                     {#each [1, 2, 3] as rNum}
@@ -1033,7 +1343,7 @@
             </div>
           </div>
 
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="space-y-3">
             <div class="flex flex-wrap items-center gap-1.5">
               {#each [
                 { id: "all", label: "Todos" },
@@ -1056,12 +1366,56 @@
               {/each}
             </div>
 
-            <div class="w-full md:w-72">
-              <SearchBar
-                bind:value={reportSearch}
-                placeholder="Filtrar por código, descripción, ref..."
-                compact={true}
-              />
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+              <div class="flex items-center gap-2 lg:col-span-4">
+                <SearchBar
+                  bind:value={reportSearch}
+                  placeholder="Filtrar por código, descripción, ref..."
+                  className="flex-1"
+                  compact={true}
+                />
+                <BarcodeScanner
+                  onScan={(code) => {
+                    reportSearch = code;
+                  }}
+                />
+              </div>
+
+              <div class="lg:col-span-3">
+                <Combobox
+                  options={lineaOptions}
+                  bind:value={reportLinea}
+                  placeholder="Líneas (Todas)"
+                  allLabel="Líneas (Todas)"
+                  portal={true}
+                  buttonClass="h-10"
+                  class="w-full"
+                />
+              </div>
+
+              <div class="lg:col-span-3">
+                <Combobox
+                  options={sublineaOptions}
+                  bind:value={reportSublinea}
+                  placeholder="Sublíneas (Todas)"
+                  allLabel="Sublíneas (Todas)"
+                  portal={true}
+                  buttonClass="h-10"
+                  class="w-full"
+                />
+              </div>
+
+              <div class="lg:col-span-2">
+                <Combobox
+                  options={categoriaOptions}
+                  bind:value={reportCategoria}
+                  placeholder="Categorías (Todas)"
+                  allLabel="Categorías (Todas)"
+                  portal={true}
+                  buttonClass="h-10"
+                  class="w-full"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -1094,7 +1448,30 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-border-subtle/40 text-xs font-semibold">
-                {#each reportPageRows as row}
+                {#if reportPageRows.length === 0}
+                  <tr>
+                    <td colspan="12" class="px-6 py-16 text-center text-text-muted">
+                      <Package size={36} class="mx-auto mb-3 opacity-30" />
+                      <p class="font-bold text-sm">No se encontraron artículos con los filtros aplicados</p>
+                      {#if reportSearch || reportLinea || reportSublinea || reportCategoria || filterMode !== "all"}
+                        <button
+                          type="button"
+                          onclick={() => {
+                            reportSearch = "";
+                            reportLinea = "";
+                            reportSublinea = "";
+                            reportCategoria = "";
+                            filterMode = "all";
+                          }}
+                          class="mt-3 px-4 py-2 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 text-xs font-black cursor-pointer"
+                        >
+                          Limpiar filtros
+                        </button>
+                      {/if}
+                    </td>
+                  </tr>
+                {:else}
+                  {#each reportPageRows as row}
                   {@const badge = getStatusMeta(row.status)}
                   {@const isExpanded = expandedArticle === row.co_art}
                   <tr class="hover:bg-surface-soft/30">
@@ -1193,15 +1570,28 @@
                     </tr>
                   {/if}
                 {/each}
+                {/if}
               </tbody>
             </table>
           </div>
 
-          {#if reportTotalPages > 1}
-            <div class="px-6 py-4 bg-surface-soft/40 border-t border-border-subtle flex items-center justify-between">
-              <p class="text-[10px] font-black uppercase tracking-widest text-text-muted">
-                Página {reportPage} de {reportTotalPages} ({formatNum(filteredReportArticles.length, 0)} artículos)
-              </p>
+          <div class="px-6 py-4 bg-surface-soft/40 border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p class="text-[10px] font-black uppercase tracking-widest text-text-muted">
+              Página {reportPage} de {reportTotalPages} ({formatNum(filteredReportArticles.length, 0)} artículos)
+            </p>
+            <div class="flex items-center gap-3 self-end sm:self-auto">
+              <div class="w-40">
+                <Combobox
+                  options={pageSizeOptions}
+                  bind:value={reportPageSizeStr}
+                  clearable={false}
+                  searchable={false}
+                  direction="up"
+                  portal={true}
+                  buttonClass="h-9 text-xs"
+                  class="w-full"
+                />
+              </div>
               <div class="flex items-center gap-2">
                 <button
                   type="button"
@@ -1221,7 +1611,7 @@
                 </button>
               </div>
             </div>
-          {/if}
+          </div>
         </div>
       </div>
 

@@ -27,6 +27,9 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 	const reportMode = (url.searchParams.get('report') || 'full').trim();
 	const filterMode = (url.searchParams.get('filter') || 'all').trim();
 	const search = (url.searchParams.get('search') || '').trim();
+	const linea = (url.searchParams.get('linea') || '').trim();
+	const sublinea = (url.searchParams.get('sublinea') || '').trim();
+	const categoria = (url.searchParams.get('categoria') || '').trim();
 
 	if (!sessionId) {
 		throw error(400, 'Debe especificar el ID de la jornada (session_id).');
@@ -44,7 +47,11 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 	}
 
 	const { report } = await loadSessionReconciliation(supabaseAdmin, sessionId, false);
-	const filteredRows = filterReconciliationArticles(report.articles, filterMode, reportMode, search);
+	const filteredRows = filterReconciliationArticles(report.articles, filterMode, reportMode, search, {
+		linea,
+		sublinea,
+		categoria
+	});
 	const diffOnlyRows = report.articles.filter((a) => a.status !== 'EXACTO');
 
 	const wb = XLSX.utils.book_new();

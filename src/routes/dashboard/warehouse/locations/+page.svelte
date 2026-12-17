@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { page } from "$app/stores";
-  import { goto } from "$app/navigation";
+  import { goto, invalidateAll } from "$app/navigation";
   import { fade } from "svelte/transition";
   import {
     Package,
@@ -20,6 +20,9 @@
     Printer,
     Save,
     Check,
+    Pencil,
+    QrCode,
+    Loader2,
   } from "lucide-svelte";
   import { toast } from "svelte-sonner";
   import Combobox from "$lib/components/ui/Combobox.svelte";
@@ -33,6 +36,81 @@
 
   // Permisos CRUD del usuario para esta sección
   const canUpdate = data.crud?.update ?? false;
+  const canCreate = data.crud?.create ?? false;
+
+  // Pestaña activa: 'articles' (Asignar a Artículos y Etiquetas) | 'master' (Maestro de Ubicaciones y QR)
+  let locationTab = $state<'articles' | 'master'>(
+    $page.url.searchParams.get('tab') === 'master' ? 'master' : 'articles'
+  );
+  let masterLocSearch = $state('');
+  let selectedLocCodes = $state(new Set<string>());
+  let locModalOpen = $state(false);
+  let locModalMode = $state<'create' | 'edit'>('create');
+  let locFormCode = $state('');
+  let locFormDesc = $state('');
+  let isSavingLocMaster = $state(false);
+
+  const masterLocationsList = $derived(
+    (data.context?.ubicaciones || []).map((u: any) => ({
+      co_ubicacion: String(u?.co_ubicacion || u?.id || '').trim(),
+      des_ubicacion: String(u?.des_ubicacion || u?.descripcion || u?.co_ubicacion || '').trim()
+    })).filter((u: any) => u.co_ubicacion)
+  );
+
+  const filteredMasterLocations = $derived.by(() => {
+    const q = masterLocSearch.trim().toLowerCase();
+    if (!q) return masterLocationsList;
+    return masterLocationsList.filter((u: any) =>
+      `${u.co_ubicacion} ${u.des_ubicacion}`.toLowerCase().includes(q)
+    );
+  });
+
+  const allMasterSelected = $derived(
+    filteredMasterLocations.length > 0 &&
+    filteredMasterLocations.every((u: any) => selectedLocCodes.has(u.co_ubicacion))
+  );
+
+  function toggleMasterLocation(code: string) {
+    const next = new Set(selectedLocCodes);
+    if (next.has(code)) next.delete(code);
+    else next.add(code);
+    selectedLocCodes = next;
+  }
+
+  function toggleAllMasterLocations() {
+    const next = new Set(selectedLocCodes);
+    if (allMasterSelected) {
+      filteredMasterLocations.forEach((u: any) => next.delete(u.co_ubicacion));
+    } else {
+      filteredMasterLocations.forEach((u: any) => next.add(u.co_ubicacion));
+    }
+    selectedLocCodes = next;
+  }
+
+  function openCreateLocationModal() {
+    locModalMode = 'create';
+    locFormCode = '';
+    locFormDesc = '';
+    locModalOpen = true;
+  }
+
+  function openEditLocationModal(loc: { co_ubicacion: string; des_ubicacion: string }) {
+    locModalMode = 'edit';
+    locFormCode = loc.co_ubicacion;
+    locFormDesc = loc.des_ubicacion;
+    locModalOpen = true;
+  }
+
+  function handlePrintLocationQRs(codesOverride?: string[]) {
+    const branchToUse = selectedBranch || data.context?.branchId || '';
+    const url = new URL($page.url.origin + '/dashboard/warehouse/locations/qr');
+    if (branchToUse) url.searchParams.set('branch_id', branchToUse);
+    const list = codesOverride ?? Array.from(selectedLocCodes);
+    if (list.length > 0) {
+      url.searchParams.set('codes', list.join(','));
+    }
+    window.open(url.toString(), '_blank');
+  }
 
   $effect(() => {
     if (data.branches) {
@@ -556,40 +634,224 @@
 <div class="flex flex-col gap-8" in:fade>
   <PageHeader title="Ubicaciones y Etiquetas" icon={MapPin}>
     {#snippet actions()}
-      <Combobox
-        options={[
-          { value: "standard", label: "Etiquetas Estándar" },
-          { value: "small", label: "Etiquetas Pequeñas (6x3)" },
-        ]}
-        bind:value={selectedPrintFormat}
-        icon={Printer}
-        compact={true}
-        clearable={false}
-        searchable={false}
-        class="min-w-[180px]"
-      />
-
-      <button
-        onclick={() => handlePrintLabels(selectedPrintFormat)}
-        class="header-btn-primary group"
-        title={selectedCodes.size > 0
-          ? `Imprimir ${totalSelectedLabels} etiqueta(s) de ${selectedCodes.size} artículo(s) seleccionado(s)`
-          : "Imprimir todas las etiquetas filtradas (hasta 500)"}
-      >
-        <Printer
-          size={16}
-          class="text-white group-hover:scale-110 transition-transform"
+      {#if locationTab === 'articles'}
+        <Combobox
+          options={[
+            { value: "standard", label: "Etiquetas Estándar" },
+            { value: "small", label: "Etiquetas Pequeñas (6x3)" },
+          ]}
+          bind:value={selectedPrintFormat}
+          icon={Printer}
+          compact={true}
+          clearable={false}
+          searchable={false}
+          class="min-w-[180px]"
         />
-        <span>Imprimir</span>
-        {#if selectedCodes.size > 0}
-          <span
-            class="bg-white/20 text-white text-xs font-black px-2 py-0.5 rounded-full"
-            >{totalSelectedLabels}</span
+
+        <button
+          onclick={() => handlePrintLabels(selectedPrintFormat)}
+          class="header-btn-primary group"
+          title={selectedCodes.size > 0
+            ? `Imprimir ${totalSelectedLabels} etiqueta(s) de ${selectedCodes.size} artículo(s) seleccionado(s)`
+            : "Imprimir todas las etiquetas filtradas (hasta 500)"}
+        >
+          <Printer
+            size={16}
+            class="text-white group-hover:scale-110 transition-transform"
+          />
+          <span>Imprimir</span>
+          {#if selectedCodes.size > 0}
+            <span
+              class="bg-white/20 text-white text-xs font-black px-2 py-0.5 rounded-full"
+              >{totalSelectedLabels}</span
+            >
+          {/if}
+        </button>
+      {:else}
+        {#if canCreate}
+          <button
+            type="button"
+            onclick={openCreateLocationModal}
+            class="header-btn-primary"
           >
+            <Plus size={16} />
+            Nueva Ubicación
+          </button>
         {/if}
-      </button>
+
+        <button
+          type="button"
+          onclick={() => handlePrintLocationQRs()}
+          class="header-btn-secondary"
+          title={selectedLocCodes.size > 0
+            ? `Imprimir QR de ${selectedLocCodes.size} ubicación(es) seleccionada(s)`
+            : "Imprimir QR de todas las ubicaciones de la sucursal"}
+        >
+          <QrCode size={16} />
+          <span>Imprimir QR</span>
+          {#if selectedLocCodes.size > 0}
+            <span class="bg-brand-500/20 text-brand-400 text-xs font-black px-2 py-0.5 rounded-full">
+              {selectedLocCodes.size}
+            </span>
+          {/if}
+        </button>
+      {/if}
     {/snippet}
   </PageHeader>
+
+  <!-- SELECTOR DE MODO / PESTAÑAS -->
+  <div class="filter-tabs w-full sm:w-fit">
+    <button
+      type="button"
+      onclick={() => (locationTab = 'articles')}
+      class="filter-tab {locationTab === 'articles' ? 'filter-tab-active' : 'filter-tab-inactive'}"
+    >
+      <Package size={16} />
+      Asignar a Artículos y Etiquetas
+    </button>
+    <button
+      type="button"
+      onclick={() => (locationTab = 'master')}
+      class="filter-tab {locationTab === 'master' ? 'filter-tab-active' : 'filter-tab-inactive'}"
+    >
+      <QrCode size={16} />
+      Maestro de Ubicaciones y QR ({masterLocationsList.length})
+    </button>
+  </div>
+
+  {#if locationTab === 'master'}
+    <!-- MAESTRO DE UBICACIONES PROFIT + IMPRESIÓN QR -->
+    <div class="glass p-6 rounded-3xl border border-white/5 shadow-2xl space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        {#if data.branches && data.branches.length > 0}
+          <div class="md:col-span-4">
+            <Combobox
+              options={data.branches.map((b: any) => ({
+                value: b.id,
+                label: b.name,
+              }))}
+              bind:value={selectedBranch}
+              placeholder="Sucursal..."
+              icon={Store}
+              class="w-full"
+              onchange={() => {
+                selectedLocCodes = new Set();
+                handleSearch();
+              }}
+            />
+          </div>
+        {/if}
+        <div class={data.branches && data.branches.length > 0 ? "md:col-span-8" : "md:col-span-12"}>
+          <SearchBar
+            bind:value={masterLocSearch}
+            placeholder="Buscar ubicación por código o descripción..."
+            compact={true}
+          />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            onclick={toggleAllMasterLocations}
+            class="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer
+              {allMasterSelected
+              ? 'bg-brand-500/20 border-brand-500/40 text-brand-400'
+              : 'bg-surface-raised border-border-subtle text-text-muted hover:text-text-base'}"
+          >
+            {#if allMasterSelected}
+              <CheckSquare size={15} />
+              Deseleccionar visibles
+            {:else}
+              <Square size={15} />
+              Seleccionar visibles
+            {/if}
+          </button>
+          {#if selectedLocCodes.size > 0}
+            <span class="text-xs font-black text-brand-400">
+              {selectedLocCodes.size} ubicación(es) seleccionada(s)
+            </span>
+            <button
+              type="button"
+              onclick={() => (selectedLocCodes = new Set())}
+              class="text-xs text-text-muted hover:text-red-400 flex items-center gap-1 cursor-pointer"
+            >
+              <X size={12} /> Limpiar
+            </button>
+          {/if}
+        </div>
+        <span class="text-[11px] font-bold text-text-muted">
+          Mostrando {filteredMasterLocations.length} de {masterLocationsList.length} ubicaciones en Profit Plus
+        </span>
+      </div>
+
+      {#if filteredMasterLocations.length === 0}
+        <div class="py-16 text-center text-text-muted space-y-2 border border-dashed border-border-subtle rounded-2xl">
+          <MapPin size={40} class="mx-auto opacity-30" />
+          <p class="font-bold text-sm">No se encontraron ubicaciones</p>
+        </div>
+      {:else}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          {#each filteredMasterLocations as loc}
+            {@const isChecked = selectedLocCodes.has(loc.co_ubicacion)}
+            <div
+              class="p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 {isChecked
+                ? 'bg-brand-500/10 border-brand-500/40'
+                : 'bg-surface-base/60 border-border-subtle hover:border-brand-500/25'}"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <button
+                  type="button"
+                  onclick={() => toggleMasterLocation(loc.co_ubicacion)}
+                  class="flex items-start gap-2.5 text-left min-w-0 flex-1 cursor-pointer"
+                >
+                  <span class="mt-0.5 text-brand-400 shrink-0">
+                    {#if isChecked}
+                      <CheckSquare size={17} />
+                    {:else}
+                      <Square size={17} class="text-text-muted" />
+                    {/if}
+                  </span>
+                  <div class="min-w-0">
+                    <span class="font-mono text-sm font-black text-brand-400 block">
+                      {loc.co_ubicacion}
+                    </span>
+                    <span class="text-xs font-bold text-text-base line-clamp-2">
+                      {loc.des_ubicacion}
+                    </span>
+                  </div>
+                </button>
+              </div>
+
+              <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-border-subtle/50">
+                {#if canUpdate}
+                  <button
+                    type="button"
+                    onclick={() => openEditLocationModal(loc)}
+                    class="px-2.5 py-1.5 rounded-xl bg-surface-soft hover:bg-amber-500/15 text-text-muted hover:text-amber-400 border border-border-subtle text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    title="Editar descripción en Profit"
+                  >
+                    <Pencil size={12} />
+                    Editar
+                  </button>
+                {/if}
+                <button
+                  type="button"
+                  onclick={() => handlePrintLocationQRs([loc.co_ubicacion])}
+                  class="px-2.5 py-1.5 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 border border-brand-500/25 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                  title="Imprimir etiqueta QR de esta ubicación"
+                >
+                  <QrCode size={12} />
+                  QR
+                </button>
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else}
 
   <!-- SEARCH & FILTERS SECTION -->
   <div
@@ -1079,5 +1341,122 @@
       </div>
     {/if}
   {/if}
+  {/if}
 </div>
+
+<!-- MODAL CREAR / EDITAR UBICACIÓN PROFIT -->
+{#if locModalOpen}
+  <div class="fixed inset-0 z-[70] flex items-center justify-center p-4">
+    <div
+      class="absolute inset-0 bg-black/60 backdrop-blur-sm"
+      onclick={() => !isSavingLocMaster && (locModalOpen = false)}
+      onkeydown={(e) => e.key === "Escape" && !isSavingLocMaster && (locModalOpen = false)}
+      role="button"
+      tabindex="-1"
+    ></div>
+
+    <div class="bg-surface-raised w-full max-w-md rounded-[32px] border border-border-bold shadow-2xl relative z-10 overflow-hidden text-text-base p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="h-10 w-10 rounded-2xl bg-brand-500/15 text-brand-400 flex items-center justify-center">
+            <MapPin size={20} />
+          </div>
+          <div>
+            <h2 class="text-lg font-black">
+              {locModalMode === 'create' ? 'Nueva Ubicación Profit' : `Editar Ubicación ${locFormCode}`}
+            </h2>
+            <p class="text-[11px] text-text-muted">Se sincroniza directamente con saUbicacion</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick={() => (locModalOpen = false)}
+          class="p-2 rounded-full hover:bg-surface-soft text-text-muted cursor-pointer"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      <form
+        method="POST"
+        action={locModalMode === 'create' ? '?/createLocation' : '?/updateLocation'}
+        use:enhance={() => {
+          isSavingLocMaster = true;
+          return async ({ result }) => {
+            isSavingLocMaster = false;
+            if (result.type === 'success') {
+              toast.success((result.data as any)?.message || 'Ubicación guardada.');
+              locModalOpen = false;
+              await invalidateAll();
+            } else if (result.type === 'failure') {
+              toast.error((result.data as any)?.message || 'Error guardando ubicación.');
+            } else {
+              toast.error('Error guardando ubicación.');
+            }
+          };
+        }}
+        class="space-y-4"
+      >
+        <input type="hidden" name="branchId" value={selectedBranch || data.context?.branchId || ''} />
+
+        <div class="space-y-1.5">
+          <label for="loc-code-input" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1">
+            Código de Ubicación (máx. 6 caracteres)
+          </label>
+          <input
+            id="loc-code-input"
+            type="text"
+            name="co_ubicacion"
+            bind:value={locFormCode}
+            maxlength="6"
+            required
+            readonly={locModalMode === 'edit'}
+            placeholder="Ej: SP02AV"
+            class="w-full h-12 px-4 rounded-2xl bg-surface-base border border-border-bold font-mono text-sm font-black uppercase text-text-base read-only:opacity-60"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="loc-desc-input" class="text-[10px] font-black uppercase tracking-widest text-text-muted ml-1">
+            Descripción
+          </label>
+          <input
+            id="loc-desc-input"
+            type="text"
+            name="des_ubicacion"
+            bind:value={locFormDesc}
+            maxlength="60"
+            required
+            placeholder="Ej: Pasillo 2 - Estante A Vertical"
+            class="w-full h-12 px-4 rounded-2xl bg-surface-base border border-border-bold text-sm font-bold text-text-base"
+          />
+        </div>
+
+        <div class="flex gap-3 pt-2">
+          <button
+            type="button"
+            onclick={() => (locModalOpen = false)}
+            disabled={isSavingLocMaster}
+            class="flex-1 h-12 rounded-2xl bg-surface-soft border border-border-subtle font-bold text-text-muted hover:text-text-base cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={isSavingLocMaster || !locFormCode.trim() || !locFormDesc.trim()}
+            class="flex-1 h-12 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-black flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+          >
+            {#if isSavingLocMaster}
+              <Loader2 size={16} class="animate-spin" />
+              Guardando...
+            {:else}
+              <Save size={16} />
+              Guardar
+            {/if}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+{/if}
 

@@ -268,8 +268,8 @@ export const actions: Actions = {
 		const coUni = String(fd.get('co_uni') || 'UND').trim();
 		const desUni = String(fd.get('des_uni') || coUni || 'UND').trim();
 		const campo7 = String(fd.get('campo7') || '').trim();
-		const coUbicacionProfit = String(fd.get('co_ubicacion_profit') || '').trim();
-		const desUbicacionProfit = String(fd.get('des_ubicacion_profit') || '').trim();
+		let coUbicacionProfit = String(fd.get('co_ubicacion_profit') || '').trim().toUpperCase();
+		let desUbicacionProfit = String(fd.get('des_ubicacion_profit') || '').trim();
 		const notes = String(fd.get('notes') || '').trim().slice(0, 250);
 		const qty = Number(fd.get('qty'));
 
@@ -280,6 +280,16 @@ export const actions: Actions = {
 		const access = await verifyAssignmentAccess(supabaseAdmin, assignmentId, profile.id);
 		if (!access.ok) {
 			return fail(access.status, { message: access.error });
+		}
+
+		if (!coUbicacionProfit || !desUbicacionProfit) {
+			const { data: siteRow } = await supabaseAdmin
+				.from('inventory_sites')
+				.select('code, name')
+				.eq('id', access.assign.site_id)
+				.maybeSingle();
+			if (!coUbicacionProfit) coUbicacionProfit = String(siteRow?.code || '').trim().toUpperCase();
+			if (!desUbicacionProfit) desUbicacionProfit = String(siteRow?.name || coUbicacionProfit).trim();
 		}
 
 		const minQty = access.activeRound === 3 ? 0 : 0.00001;
@@ -356,7 +366,7 @@ export const actions: Actions = {
 
 		const { data: entry, error: fetchErr } = await supabaseAdmin
 			.from('inventory_count_entries')
-			.select('id, assignment_id, round_number, user_id, status')
+			.select('id, assignment_id, round_number, user_id, status, co_ubicacion_profit, des_ubicacion_profit')
 			.eq('id', entryId)
 			.single();
 
@@ -384,8 +394,8 @@ export const actions: Actions = {
 			.from('inventory_count_entries')
 			.update({
 				qty,
-				co_ubicacion_profit: coUbicacionProfit,
-				des_ubicacion_profit: desUbicacionProfit,
+				co_ubicacion_profit: coUbicacionProfit || entry.co_ubicacion_profit || '',
+				des_ubicacion_profit: desUbicacionProfit || entry.des_ubicacion_profit || '',
 				updated_at: new Date().toISOString()
 			})
 			.eq('id', entryId);

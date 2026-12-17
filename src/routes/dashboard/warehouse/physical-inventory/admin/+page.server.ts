@@ -48,9 +48,12 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ u
 	const selectedBranchObj =
 		branches.find((b) => b.id === selectedBranchId) || branches[0] || null;
 
-	// Almacenes y ubicaciones Profit de la sucursal activa/seleccionada
+	// Almacenes, ubicaciones y catálogos de clasificación Profit de la sucursal activa/seleccionada
 	let warehouses: any[] = [];
 	let profitLocations: any[] = [];
+	let lineas: any[] = [];
+	let sublineas: any[] = [];
+	let categorias: any[] = [];
 	let agentWarning: string | null = branches.length === 0 ? 'No hay sucursales con agente configurado.' : null;
 
 	const catalogBranch = selectedSession
@@ -91,12 +94,20 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ u
 				profile,
 				fetch
 			);
-			const ubicRes = (await agentClient.request<any>(
-				`/ubicaciones?sede_id=${encodeURIComponent(catalogBranch.id)}`
-			)) as any;
+			const ubicQs = new URLSearchParams({ sede_id: catalogBranch.id });
+			if (selectedSession?.co_alma) ubicQs.set('co_alma', selectedSession.co_alma);
+			const [ubicRes, lineasRes, sublineasRes, categoriasRes] = (await Promise.all([
+				agentClient.request<any>(`/ubicaciones?${ubicQs.toString()}`),
+				agentClient.request<any>('/catalogos/lineas').catch(() => ({ data: [] })),
+				agentClient.request<any>('/catalogos/sublineas').catch(() => ({ data: [] })),
+				agentClient.request<any>('/catalogos/categorias').catch(() => ({ data: [] }))
+			])) as any[];
 			const ubicErr = getAgentError(ubicRes);
 			if (ubicErr && !agentWarning) agentWarning = ubicErr;
 			profitLocations = ubicRes?.data || ubicRes?.items || (Array.isArray(ubicRes) ? ubicRes : []);
+			lineas = lineasRes?.data || lineasRes?.items || (Array.isArray(lineasRes) ? lineasRes : []);
+			sublineas = sublineasRes?.data || sublineasRes?.items || (Array.isArray(sublineasRes) ? sublineasRes : []);
+			categorias = categoriasRes?.data || categoriasRes?.items || (Array.isArray(categoriasRes) ? categoriasRes : []);
 		} catch (e: any) {
 			console.warn('[PHYSICAL ADMIN] Error cargando ubicaciones Profit:', e);
 			if (!agentWarning) agentWarning = e?.message || 'No se pudo conectar con el agente de la sucursal.';
@@ -159,6 +170,9 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ u
 		selectedBranchId,
 		warehouses,
 		profitLocations,
+		lineas,
+		sublineas,
+		categorias,
 		users,
 		sessions,
 		selectedSession,
@@ -548,6 +562,118 @@ export const actions: Actions = {
 
 		if (upsErr) return fail(500, { message: upsErr.message });
 		return { success: true, message: `Asignación de Ronda ${roundNumber} guardada.` };
+	}, 'update'),
+
+	bulkAssignLocations: protectAction('inv_physical_admin', async ({ request, fetch }) => {
+		const supabaseAdmin = getSupabaseAdmin(fetch);
+		const fd = await request.formData();
+		const sessionId = String(fd.get('session_id') || '').trim();
+		const groupId = String(fd.get('group_id') || '').trim();
+		const roundNumber = parseInt(String(fd.get('round_number') || '1'), 10) || 1;
+		const locationsRaw = String(fd.get('locations_json') || '[]');
+
+		if (!sessionId || !groupId || ![1, 2, 3].includes(roundNumber)) {
+			return fail(400, { message: 'Selecciona la jornada y un grupo válido.' });
+		}
+
+		let parsedLocs: Array<{ code?: string; name?: string }> = [];
+		try {
+			parsedLocs = JSON.parse(locationsRaw);
+		} catch {
+			return fail(400, { message: 'Formato inválido de ubicaciones seleccionadas.' });
+		}
+
+		const normalizedLocs = parsedLocs
+			.map((l) => ({
+				code: String(l?.code || '').trim().toUpperCase(),
+				name: String(l?.name || l?.code || '').trim()
+			}))
+			.filter((l) => l.code);
+
+		if (normalizedLocs.length === 0) {
+			return fail(400, { message: 'Selecciona al menos una ubicación de Profit Plus.' });
+		}
+
+		// Cargar ubicaciones existentes en la jornada
+		const { data: existingSites, error: sitesErr } = await supabaseAdmin
+			.from('inventory_sites')
+			.select('id, code, name, sort_order')
+			.eq('session_id', sessionId);
+
+		if (sitesErr) return fail(500, { message: sitesErr.message });
+
+		const siteByCode = new Map<string, any>();
+		let maxOrder = 0;
+		for (const s of existingSites || []) {
+			const c = String(s.code || '').trim().toUpperCase();
+			if (c) siteByCode.set(c, s);
+			if (Number(s.sort_order || 0) > maxOrder) maxOrder = Number(s.sort_order || 0);
+		}
+
+		const toInsert: any[] = [];
+		for (const loc of normalizedLocs) {
+			if (!siteByCode.has(loc.code)) {
+				maxOrder += 1;
+				toInsert.push({
+					session_id: sessionId,
+					code: loc.code,
+					name: loc.name || loc.code,
+					description: 'Ubicación Profit Plus',
+					sort_order: maxOrder
+				});
+			}
+		}
+
+		if (toInsert.length > 0) {
+			const { data: insertedSites, error: insSitesErr } = await supabaseAdmin
+				.from('inventory_sites')
+				.insert(toInsert)
+				.select('id, code, name, sort_order');
+
+			if (insSitesErr) return fail(500, { message: insSitesErr.message });
+			for (const s of insertedSites || []) {
+				siteByCode.set(String(s.code || '').trim().toUpperCase(), s);
+			}
+		}
+
+		const siteIds = normalizedLocs
+			.map((l) => siteByCode.get(l.code)?.id)
+			.filter(Boolean);
+
+		if (roundNumber === 2 && siteIds.length > 0) {
+			const { data: r1Assigns } = await supabaseAdmin
+				.from('inventory_assignments')
+				.select('site_id, group_id')
+				.eq('session_id', sessionId)
+				.eq('round_number', 1)
+				.in('site_id', siteIds);
+
+			const conflict = (r1Assigns || []).find((a: any) => a.group_id === groupId);
+			if (conflict) {
+				return fail(400, {
+					message: 'En el 2do conteo el grupo asignado debe ser distinto al de Ronda 1 en todas las ubicaciones seleccionadas.'
+				});
+			}
+		}
+
+		const nowIso = new Date().toISOString();
+		const upsertRows = siteIds.map((siteId: string) => ({
+			session_id: sessionId,
+			round_number: roundNumber,
+			site_id: siteId,
+			group_id: groupId,
+			updated_at: nowIso
+		}));
+
+		const { error: upsErr } = await supabaseAdmin
+			.from('inventory_assignments')
+			.upsert(upsertRows, { onConflict: 'session_id,round_number,site_id' });
+
+		if (upsErr) return fail(500, { message: upsErr.message });
+		return {
+			success: true,
+			message: `${siteIds.length} ubicación(es) asociada(s) al grupo en Ronda ${roundNumber}.`
+		};
 	}, 'update'),
 
 	swapRound2Assignments: protectAction('inv_physical_admin', async ({ request, fetch }) => {

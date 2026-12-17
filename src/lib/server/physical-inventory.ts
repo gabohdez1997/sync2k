@@ -99,7 +99,9 @@ export interface ReconciliationArticleRow {
   ref: string;
   co_uni: string;
   des_uni: string;
+  co_lin: string;
   lin_des: string;
+  co_cat: string;
   cat_des: string;
   campo7: string;
   stock_act: number;
@@ -307,7 +309,9 @@ export function buildReconciliationReport(params: {
     ref: string;
     co_uni: string;
     des_uni: string;
+    co_lin: string;
     lin_des: string;
+    co_cat: string;
     cat_des: string;
     campo7: string;
     bySite: Map<string, SiteRoundAccum>;
@@ -336,7 +340,9 @@ export function buildReconciliationReport(params: {
         ref: normCode(snap?.ref || fallback?.ref || ''),
         co_uni: normCode(snap?.co_uni || fallback?.co_uni || 'UND'),
         des_uni: normCode(snap?.des_uni || fallback?.des_uni || snap?.co_uni || fallback?.co_uni || 'UND'),
+        co_lin: normCode(snap?.co_lin || ''),
         lin_des: normCode(snap?.lin_des || ''),
+        co_cat: normCode(snap?.co_cat || ''),
         cat_des: normCode(snap?.cat_des || ''),
         campo7: normCode(snap?.campo7 || fallback?.campo7 || ''),
         bySite: new Map(),
@@ -682,7 +688,9 @@ export function buildReconciliationReport(params: {
       ref: acc.ref,
       co_uni: acc.co_uni,
       des_uni: acc.des_uni,
+      co_lin: acc.co_lin,
       lin_des: acc.lin_des,
+      co_cat: acc.co_cat,
       cat_des: acc.cat_des,
       campo7: acc.campo7,
       stock_act: stockAct,
@@ -747,10 +755,24 @@ export function filterReconciliationArticles(
   articles: ReconciliationArticleRow[],
   filterMode: string = 'all',
   reportMode: string = 'full',
-  search: string = ''
+  search: string = '',
+  extraFilters?: { linea?: string; sublinea?: string; categoria?: string }
 ): ReconciliationArticleRow[] {
   const q = search.trim().toLowerCase();
+  const fLinea = String(extraFilters?.linea || '').trim().toUpperCase();
+  const fSublinea = String(extraFilters?.sublinea || '').trim().toUpperCase();
+  const fCategoria = String(extraFilters?.categoria || '').trim().toUpperCase();
+
   return articles.filter((row) => {
+    if (fLinea && String(row.co_lin || '').trim().toUpperCase() !== fLinea) {
+      return false;
+    }
+    if (fSublinea && !String(row.co_art || '').trim().toUpperCase().startsWith(fSublinea)) {
+      return false;
+    }
+    if (fCategoria && String(row.co_cat || '').trim().toUpperCase() !== fCategoria) {
+      return false;
+    }
     if (q) {
       const haystack = `${row.co_art} ${row.art_des} ${row.modelo} ${row.ref} ${row.lin_des} ${row.cat_des}`.toLowerCase();
       if (!haystack.includes(q)) return false;

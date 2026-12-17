@@ -338,5 +338,153 @@ export const actions: Actions = {
 			console.error('[ASSIGN LOCATIONS] Error:', err);
 			return fail(500, { error: `Error interno: ${err.message}` });
 		}
-	})
+	}),
+
+	createLocation: protectAction('sec_articles', async ({ request, locals, fetch }) => {
+		const fd = await request.formData();
+		const branchId = String(fd.get('branchId') || fd.get('branch_id') || '').trim();
+		const coUbicacion = String(fd.get('co_ubicacion') || '').trim().toUpperCase().replace(/\s+/g, '');
+		const desUbicacion = String(fd.get('des_ubicacion') || '').trim();
+
+		if (!branchId || !coUbicacion || !desUbicacion) {
+			return fail(400, { message: 'Sucursal, código (máx. 6 caracteres) y descripción son obligatorios.' });
+		}
+		if (coUbicacion.length > 6) {
+			return fail(400, { message: 'El código de ubicación en Profit Plus no puede superar los 6 caracteres.' });
+		}
+
+		const userProfile = locals.profile;
+		if (!userProfile) return fail(401, { message: 'Sesión inválida o expirada.' });
+
+		const allowedBranchIds = (userProfile.allowed_branches as any[] || []).map(b => typeof b === 'object' ? b.id : b);
+		if (allowedBranchIds.length > 0 && !allowedBranchIds.includes(branchId)) {
+			return fail(403, { message: 'No tienes permiso para operar en esta sede.' });
+		}
+
+		try {
+			const { data: dbBranch, error: branchErr } = await supabaseAdmin
+				.from('branches')
+				.select('id, name, agent_url, agent_token, profit_branch_codes')
+				.eq('id', branchId)
+				.single();
+
+			if (branchErr || !dbBranch?.agent_url) {
+				return fail(400, { message: 'Sucursal sin configuración de agente.' });
+			}
+
+			let verifiedCoSucu = '01';
+			if (Array.isArray(dbBranch.profit_branch_codes) && dbBranch.profit_branch_codes.length > 0) {
+				const def = dbBranch.profit_branch_codes.find((c: any) => c.is_default);
+				verifiedCoSucu = def ? def.code : dbBranch.profit_branch_codes[0].code;
+			}
+
+			const agentClient = new AgentClient(
+				{ slug: dbBranch.id, agent_url: dbBranch.agent_url as string, agent_api_key: dbBranch.agent_token },
+				userProfile,
+				fetch
+			);
+
+			const res = (await agentClient.request('/ubicaciones', {
+				method: 'POST',
+				body: JSON.stringify({
+					id: coUbicacion,
+					descripcion: desUbicacion,
+					sede: branchId,
+					co_sucu: verifiedCoSucu
+				})
+			})) as any;
+
+			if (!res?.success) {
+				return fail(400, { message: res?.message || res?.error || 'No se pudo crear la ubicación en Profit Plus.' });
+			}
+
+			await logAction({
+				uid: userProfile.id ?? null,
+				user_email: userProfile.email ?? 'system',
+				action: 'CREATE',
+				module: 'UBICACIONES',
+				record_id: coUbicacion,
+				branch_id: branchId,
+				old_data: null,
+				new_data: { co_ubicacion: coUbicacion, des_ubicacion: desUbicacion },
+				source: 'cloud'
+			});
+
+			return { success: true, message: `Ubicación ${coUbicacion} creada correctamente.` };
+		} catch (err: any) {
+			return fail(500, { message: err?.message || 'Error creando ubicación.' });
+		}
+	}, 'create'),
+
+	updateLocation: protectAction('sec_articles', async ({ request, locals, fetch }) => {
+		const fd = await request.formData();
+		const branchId = String(fd.get('branchId') || fd.get('branch_id') || '').trim();
+		const coUbicacion = String(fd.get('co_ubicacion') || '').trim().toUpperCase();
+		const desUbicacion = String(fd.get('des_ubicacion') || '').trim();
+
+		if (!branchId || !coUbicacion || !desUbicacion) {
+			return fail(400, { message: 'Sucursal, código y descripción son obligatorios.' });
+		}
+
+		const userProfile = locals.profile;
+		if (!userProfile) return fail(401, { message: 'Sesión inválida o expirada.' });
+
+		const allowedBranchIds = (userProfile.allowed_branches as any[] || []).map(b => typeof b === 'object' ? b.id : b);
+		if (allowedBranchIds.length > 0 && !allowedBranchIds.includes(branchId)) {
+			return fail(403, { message: 'No tienes permiso para operar en esta sede.' });
+		}
+
+		try {
+			const { data: dbBranch, error: branchErr } = await supabaseAdmin
+				.from('branches')
+				.select('id, name, agent_url, agent_token, profit_branch_codes')
+				.eq('id', branchId)
+				.single();
+
+			if (branchErr || !dbBranch?.agent_url) {
+				return fail(400, { message: 'Sucursal sin configuración de agente.' });
+			}
+
+			let verifiedCoSucu = '01';
+			if (Array.isArray(dbBranch.profit_branch_codes) && dbBranch.profit_branch_codes.length > 0) {
+				const def = dbBranch.profit_branch_codes.find((c: any) => c.is_default);
+				verifiedCoSucu = def ? def.code : dbBranch.profit_branch_codes[0].code;
+			}
+
+			const agentClient = new AgentClient(
+				{ slug: dbBranch.id, agent_url: dbBranch.agent_url as string, agent_api_key: dbBranch.agent_token },
+				userProfile,
+				fetch
+			);
+
+			const res = (await agentClient.request(`/ubicaciones/${encodeURIComponent(coUbicacion)}`, {
+				method: 'PUT',
+				body: JSON.stringify({
+					descripcion: desUbicacion,
+					sede: branchId,
+					co_sucu: verifiedCoSucu
+				})
+			})) as any;
+
+			if (!res?.success) {
+				return fail(400, { message: res?.message || res?.error || 'No se pudo actualizar la ubicación en Profit Plus.' });
+			}
+
+			await logAction({
+				uid: userProfile.id ?? null,
+				user_email: userProfile.email ?? 'system',
+				action: 'UPDATE',
+				module: 'UBICACIONES',
+				record_id: coUbicacion,
+				branch_id: branchId,
+				old_data: null,
+				new_data: { co_ubicacion: coUbicacion, des_ubicacion: desUbicacion },
+				source: 'cloud'
+			});
+
+			return { success: true, message: `Ubicación ${coUbicacion} actualizada correctamente.` };
+		} catch (err: any) {
+			return fail(500, { message: err?.message || 'Error actualizando ubicación.' });
+		}
+	}, 'update')
 };

@@ -14,6 +14,9 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ p
 	const reportMode = (url.searchParams.get('report') || 'full').trim();
 	const filterMode = (url.searchParams.get('filter') || 'all').trim();
 	const search = (url.searchParams.get('search') || '').trim();
+	const linea = (url.searchParams.get('linea') || '').trim();
+	const sublinea = (url.searchParams.get('sublinea') || '').trim();
+	const categoria = (url.searchParams.get('categoria') || '').trim();
 
 	if (!session_id) {
 		throw error(400, 'ID de jornada requerido.');
@@ -40,7 +43,11 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ p
 	} catch {}
 
 	const { sites, report } = await loadSessionReconciliation(supabaseAdmin, session_id, false);
-	const rows = filterReconciliationArticles(report.articles, filterMode, reportMode, search);
+	const rows = filterReconciliationArticles(report.articles, filterMode, reportMode, search, {
+		linea,
+		sublinea,
+		categoria
+	});
 
 	return {
 		session,
