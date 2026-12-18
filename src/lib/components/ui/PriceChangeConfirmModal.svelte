@@ -52,21 +52,34 @@
   let broadcast = $state(true);
   let selectedCodes = $state<string[]>([]);
 
+  const uniqueChanges = $derived.by(() => {
+    const byCode = new Map<string, PriceChange>();
+    for (const c of changes || []) {
+      const key = String(c?.co_art || "").trim();
+      if (!key) continue;
+      const prev = byCode.get(key);
+      if (!prev || Number(c?.costo_nuevo_usd || 0) > Number(prev?.costo_nuevo_usd || 0)) {
+        byCode.set(key, { ...c, co_art: key });
+      }
+    }
+    return Array.from(byCode.values());
+  });
+
   $effect(() => {
-    if (open && changes.length > 0) {
+    if (open && uniqueChanges.length > 0) {
       // Por defecto seleccionar todos los artículos detectados
-      selectedCodes = changes.map((c) => c.co_art);
+      selectedCodes = uniqueChanges.map((c) => c.co_art);
     }
   });
 
-  const allSelected = $derived(changes.length > 0 && selectedCodes.length === changes.length);
+  const allSelected = $derived(uniqueChanges.length > 0 && selectedCodes.length === uniqueChanges.length);
   const selectedCount = $derived(selectedCodes.length);
 
   function toggleAll() {
     if (allSelected) {
       selectedCodes = [];
     } else {
-      selectedCodes = changes.map((c) => c.co_art);
+      selectedCodes = uniqueChanges.map((c) => c.co_art);
     }
   }
 
@@ -80,7 +93,7 @@
 
   function handleConfirm(update: boolean) {
     if (loading) return;
-    const itemsToUpdate = update ? changes.filter((c) => selectedCodes.includes(c.co_art)) : [];
+    const itemsToUpdate = update ? uniqueChanges.filter((c) => selectedCodes.includes(c.co_art)) : [];
     onconfirm({
       updatePrices: update && itemsToUpdate.length > 0,
       broadcast,
@@ -130,7 +143,7 @@
             <div class="flex items-center gap-3">
               <h2 class="text-xl md:text-2xl font-black tracking-tight text-text-base">{title}</h2>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                {changes.length} {changes.length === 1 ? 'artículo' : 'artículos'}
+                {uniqueChanges.length} {uniqueChanges.length === 1 ? 'artículo' : 'artículos'}
               </span>
             </div>
             <p class="text-text-muted text-xs md:text-sm mt-0.5">
@@ -161,7 +174,7 @@
 
         <div class="flex items-center gap-3 shrink-0 self-end sm:self-auto">
           <span class="text-xs font-bold text-text-muted">
-            <strong class="text-brand-400">{selectedCount}</strong> de {changes.length} seleccionados
+            <strong class="text-brand-400">{selectedCount}</strong> de {uniqueChanges.length} seleccionados
           </span>
           <button
             type="button"
@@ -175,7 +188,7 @@
 
       <!-- Scrollable Content -->
       <div class="flex-1 overflow-y-auto p-6 space-y-4 no-scrollbar custom-scrollbar">
-        {#each changes as item (item.co_art)}
+        {#each uniqueChanges as item (item.co_art)}
           {@const isUp = item.costo_nuevo_usd >= item.costo_anterior_usd}
           {@const isSelected = selectedCodes.includes(item.co_art)}
           <div
@@ -321,7 +334,7 @@
               <span>
                 {selectedCount === 0
                   ? 'Ningún artículo seleccionado'
-                  : (selectedCount === changes.length ? 'Sí, Actualizar Precios' : `Sí, Actualizar (${selectedCount} de ${changes.length})`)}
+                  : (selectedCount === uniqueChanges.length ? 'Sí, Actualizar Precios' : `Sí, Actualizar (${selectedCount} de ${uniqueChanges.length})`)}
               </span>
             {/if}
           </button>

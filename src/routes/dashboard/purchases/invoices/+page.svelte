@@ -488,19 +488,30 @@
       }
     }
 
-    // 1. Pre-verificar cambios de precio antes de asentar la factura
+    // 1. Pre-verificar cambios de precio antes de asentar la factura (deduplicado por artículo)
     isCheckingPrices = true;
     try {
+      const itemsByArt = new Map<string, { co_art: string; art_des: string; nuevo_costo_usd: number }>();
+      for (const l of activeLines) {
+        const key = String(l.co_art || "").trim();
+        if (!key) continue;
+        const costo = Number(l.costo_usd || 0);
+        const prev = itemsByArt.get(key);
+        if (!prev || costo > prev.nuevo_costo_usd) {
+          itemsByArt.set(key, {
+            co_art: key,
+            art_des: l.art_des,
+            nuevo_costo_usd: costo
+          });
+        }
+      }
+
       const checkRes = await fetch("/api/agent/articles/preview-price-changes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           branch_id: filterSede,
-          items: activeLines.map((l) => ({
-            co_art: l.co_art,
-            art_des: l.art_des,
-            nuevo_costo_usd: Number(l.costo_usd)
-          }))
+          items: Array.from(itemsByArt.values())
         })
       });
 
@@ -957,7 +968,7 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border-subtle text-xs">
-                  {#each invoiceLines as line, idx (line.co_art + line.doc_num_reception + idx)}
+                  {#each invoiceLines as line, idx (`${line.co_art}|${line.doc_num_reception}|${line.reng_num_reception}|${idx}`)}
                     <tr class="hover:bg-surface-soft/60 transition-colors {line.checked ? '' : 'opacity-40'}">
                       <td class="px-6 py-4 text-center">
                         <input
@@ -1310,7 +1321,7 @@
               <p class="font-bold">No se encontraron recepciones pendientes</p>
             </div>
           {:else}
-            {#each foundReceptions as reception (reception.doc_num + (reception.sede_id || ""))}
+            {#each foundReceptions as reception, idx (`${reception.doc_num}|${reception.sede_id || ""}|${idx}`)}
               {@const isParcial = String(reception.status).trim() === "1"}
               {@const docTasa = Number(reception.tasa || 1) > 1 ? Number(reception.tasa) : Number(activeTasa || 1)}
               {@const rawUsd = Number(reception.total_neto) / docTasa}
