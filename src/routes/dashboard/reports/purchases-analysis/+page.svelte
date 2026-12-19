@@ -593,6 +593,17 @@
         }).format(val);
     }
 
+    function formatLastEntryDate(val?: string | null): string {
+        if (!val) return "";
+        const raw = String(val).trim().slice(0, 10);
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+        if (match) {
+            return `${match[3]}/${match[2]}/${match[1]}`;
+        }
+        const parsed = dayjs(val);
+        return parsed.isValid() ? parsed.format("DD/MM/YYYY") : "";
+    }
+
     function exportToExcel() {
         if (!items || items.length === 0) {
             toast.warning("No hay datos para exportar.");
@@ -639,6 +650,7 @@
                     "Cant. Máx en 1 Doc",
                     "Cant. Mín en 1 Doc",
                     "Pedir Recomendado",
+                    "Fecha Último Ingreso",
                     "Costo Actual (USD)",
                     "Inversión Est. (USD)",
                     "Estado de Stock"
@@ -672,6 +684,7 @@
                     Number(item.cant_max_doc) || 0,
                     Number(item.cant_min_doc) || 0,
                     Number(cantReponer),
+                    formatLastEntryDate(item.fecha_ultimo_ingreso),
                     Number(Number(item.costo_actual || 0).toFixed(2)),
                     costoInversion,
                     alertInfo.label || ""
@@ -701,6 +714,7 @@
                 { wch: 20 }, // Cant. Máx Doc
                 { wch: 20 }, // Cant. Mín Doc
                 { wch: 18 }, // Pedir Recomendado
+                { wch: 20 }, // Fecha Último Ingreso
                 { wch: 18 }, // Costo
                 { wch: 20 }, // Inversión
                 { wch: 22 }  // Estado
@@ -1666,6 +1680,34 @@
                                 >Pedir Sugerido</th
                             >
                             <th
+                                class="px-4 py-4 text-xs font-bold uppercase tracking-widest text-text-muted text-center whitespace-nowrap"
+                            >
+                                <div
+                                    class="relative group/tooltip inline-flex items-center gap-1 cursor-help justify-center"
+                                >
+                                    <span>Últ. Ingreso</span>
+                                    <div
+                                        class="absolute top-full right-0 mt-2 hidden group-hover/tooltip:block bg-surface-raised border border-border-subtle p-3 rounded-2xl text-xs font-normal text-text-base shadow-2xl z-40 pointer-events-none transition-all w-64 text-left whitespace-normal"
+                                    >
+                                        <p
+                                            class="font-bold text-text-base mb-1"
+                                        >
+                                            Fecha de Último Ingreso
+                                        </p>
+                                        <p
+                                            class="text-[11px] text-text-muted leading-relaxed"
+                                        >
+                                            Fecha del último ingreso registrado
+                                            por Recepción de Compras o Ajuste de
+                                            Entrada.
+                                        </p>
+                                        <div
+                                            class="absolute bottom-full right-4 border-4 border-transparent border-b-border-subtle"
+                                        ></div>
+                                    </div>
+                                </div>
+                            </th>
+                            <th
                                 class="px-4 py-4 text-xs font-bold uppercase tracking-widest text-text-muted text-right"
                                 >Inversión Est.</th
                             >
@@ -1779,6 +1821,33 @@
                                         >
                                             Cubierto
                                         </span>
+                                    {/if}
+                                </td>
+                                <td
+                                    class="px-4 py-3.5 text-center whitespace-nowrap"
+                                >
+                                    {#if item.fecha_ultimo_ingreso}
+                                        <div class="flex flex-col items-center leading-tight">
+                                            <span
+                                                class="font-mono text-xs font-semibold text-text-base"
+                                            >
+                                                {formatLastEntryDate(
+                                                    item.fecha_ultimo_ingreso,
+                                                )}
+                                            </span>
+                                            {#if item.tipo_ultimo_ingreso}
+                                                <span
+                                                    class="text-[10px] text-text-muted mt-0.5"
+                                                >
+                                                    {item.tipo_ultimo_ingreso ===
+                                                    "AJUSTE_ENT"
+                                                        ? "Ajuste Ent."
+                                                        : "Recepción"}
+                                                </span>
+                                            {/if}
+                                        </div>
+                                    {:else}
+                                        <span class="text-xs text-text-muted">—</span>
                                     {/if}
                                 </td>
                                 <td
