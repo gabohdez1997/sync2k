@@ -1090,6 +1090,17 @@
                       <Eye size={18} />
                     </button>
 
+                    <!-- Imprimir PDF -->
+                    <a
+                      href={`/dashboard/cash/payments/${encodeURIComponent(p.cob_num)}/print?branch_id=${encodeURIComponent(data.selectedBranchId)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="p-2 text-text-muted hover:text-blue-500 hover:bg-blue-500/10 rounded-xl transition-all cursor-pointer inline-flex items-center justify-center"
+                      title="Emitir Reporte PDF"
+                    >
+                      <Printer size={18} />
+                    </a>
+
                     <!-- Editar -->
                     {#if data.canEdit && !p.anulado}
                       <button 
@@ -1974,14 +1985,27 @@
           >
             Cerrar
           </button>
-          {#if data.canEdit && detailData && (detailData.anulado === false || detailData.anulado === 0 || String(detailData.anulado).trim() === '0' || String(detailData.anulado).trim().toLowerCase() === 'false')}
-            <button
-              onclick={startEditing}
-              class="px-6 py-3 rounded-xl font-bold bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 border border-brand-500/30 transition-all text-sm cursor-pointer flex items-center gap-1.5"
-            >
-              Editar Cobro
-            </button>
-          {/if}
+          <div class="flex items-center gap-2">
+            {#if detailData}
+              <a
+                href={`/dashboard/cash/payments/${encodeURIComponent(detailData.cob_num)}/print?branch_id=${encodeURIComponent(data.selectedBranchId)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-5 py-3 rounded-xl font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 transition-all text-sm cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <Printer size={15} />
+                Imprimir PDF
+              </a>
+            {/if}
+            {#if data.canEdit && detailData && (detailData.anulado === false || detailData.anulado === 0 || String(detailData.anulado).trim() === '0' || String(detailData.anulado).trim().toLowerCase() === 'false')}
+              <button
+                onclick={startEditing}
+                class="px-6 py-3 rounded-xl font-bold bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 border border-brand-500/30 transition-all text-sm cursor-pointer flex items-center gap-1.5"
+              >
+                Editar Cobro
+              </button>
+            {/if}
+          </div>
         {/if}
       </div>
     </div>
