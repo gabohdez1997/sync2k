@@ -12,6 +12,7 @@ export type CRUD = {
   void?: boolean;
   others: boolean;
   authorize?: boolean;
+  read_authorized_only?: boolean;
 };
 
 export type Profile = {
@@ -97,9 +98,12 @@ export function hasPermission(
     return false;
   }
 
-  // "authorize" jamás se hereda por nombre de rol (ni Administrador/Root): debe estar activo explícitamente en el módulo.
+  // "authorize" y "read_authorized_only" jamás se heredan por nombre de rol (ni Administrador/Root): deben estar activos explícitamente en el módulo.
   if (action === 'authorize') {
     return profile.permissions[optionId]?.authorize === true;
+  }
+  if (action === 'read_authorized_only') {
+    return profile.permissions[optionId]?.read_authorized_only === true;
   }
 
   const isAdmin = profile.roles?.some((r: any) => 

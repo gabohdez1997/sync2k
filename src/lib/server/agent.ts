@@ -422,6 +422,21 @@ export class AgentClient {
 	}
 
 	/**
+	 * Autoriza una orden de compra pendiente en Profit Plus
+	 */
+	async authorizePurchaseOrder(
+		doc_num: string,
+		payload: { auth_by: string; auth_at: string },
+		sedeId?: string
+	) {
+		const query = sedeId ? `?sede=${encodeURIComponent(sedeId)}` : '';
+		return this.request<any>(`/ordenes-compras/${encodeURIComponent(doc_num)}/authorize${query}`, {
+			method: 'POST',
+			body: JSON.stringify(payload)
+		});
+	}
+
+	/**
 	 * Elimina una orden de compra
 	 */
 	async deletePurchaseOrder(doc_num: string, sedeId?: string) {

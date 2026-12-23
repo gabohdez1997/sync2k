@@ -5,6 +5,7 @@ export interface PermissionFlags {
   delete?: boolean;
   void?: boolean;
   authorize?: boolean;
+  read_authorized_only?: boolean;
   others?: boolean;
 }
 
@@ -17,6 +18,7 @@ export interface PermissionOption {
   hasVoid?: boolean;
   hasOthers?: boolean;
   hasAuthorize?: boolean;
+  hasReadAuthorizedOnly?: boolean;
 }
 
 export interface PermissionGroup {
@@ -77,7 +79,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { id: 'pur_sublines', label: 'Sub-Líneas' },
       { id: 'pur_categories', label: 'Categorías' },
       { id: 'pur_margins', label: 'Márgenes y Precios' },
-      { id: 'pur_orders', label: 'Órdenes de Compra', hasVoid: true, hasOthers: true },
+      { id: 'pur_orders', label: 'Órdenes de Compra', hasVoid: true, hasOthers: true, hasAuthorize: true, hasReadAuthorizedOnly: true },
       { id: 'pur_invoices', label: 'Facturas de Compra', hasOthers: true, hasVoid: true, excludeUpdate: true },
       { id: 'pur_documents', label: 'Documentos de Compra', hasOthers: true, hasVoid: true, excludeUpdate: true },
       { id: 'pur_payments', label: 'Pagos a Proveedores', hasOthers: true, hasVoid: true, hasAuthorize: true },
@@ -141,6 +143,7 @@ export function createEmptyPermissions(): RolePermissionsMap {
         delete: false,
         void: false,
         authorize: false,
+        read_authorized_only: false,
         others: false,
       };
     }
@@ -164,6 +167,7 @@ export function createFullPermissions(): RolePermissionsMap {
           delete: true,
           void: Boolean(opt.hasVoid),
           authorize: Boolean(opt.hasAuthorize),
+          read_authorized_only: false,
           others: Boolean(opt.hasOthers),
         };
       }
@@ -196,6 +200,7 @@ export function normalizePermissions(raw: unknown): RolePermissionsMap {
         delete: Boolean(f.delete),
         void: Boolean(f.void),
         authorize: Boolean(f.authorize),
+        read_authorized_only: Boolean(f.read_authorized_only),
         others: Boolean(f.others),
       };
     }

@@ -2,6 +2,10 @@ import { protectLoad, protectAction } from '$lib/server/permissions';
 import { AgentClient } from '$lib/server/agent';
 import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
+import {
+    notifyPurchaseOrderAuthorized,
+    clearNotificationsForEntity
+} from '$lib/server/notifications';
 import { fail } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
@@ -38,12 +42,14 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
     const canUpdate = hasPermission(profile, 'pur_orders', 'update');
     const canDelete = hasPermission(profile, 'pur_orders', 'delete');
     const canVoid   = hasPermission(profile, 'pur_orders', 'void');
-    const canSeeOthers = hasPermission(profile, 'pur_orders', 'others');
+    const canAuthorize = hasPermission(profile, 'pur_orders', 'authorize');
+    const readAuthorizedOnly = hasPermission(profile, 'pur_orders', 'read_authorized_only') && !canAuthorize;
+    const canSeeOthers = hasPermission(profile, 'pur_orders', 'others') || canAuthorize;
+    const currentProfitUser = (profile.profit_user || '').trim().toUpperCase();
 
     let co_us_in = '';
     if (!canSeeOthers) {
-        const userCode = (profile.profit_user || '').trim().toUpperCase();
-        co_us_in = userCode || '__NO_USER__';
+        co_us_in = currentProfitUser || '__NO_USER__';
     }
 
     const queryParams = new URLSearchParams({
@@ -57,6 +63,7 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
         fec_h
     });
     if (co_us_in) queryParams.set('co_us_in', co_us_in);
+    if (readAuthorizedOnly) queryParams.set('only_authorized', 'true');
 
     try {
         const res = await agentClient.getPurchaseOrders(Object.fromEntries(queryParams), parseInt(page), parseInt(limit));
@@ -71,6 +78,9 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
                 canUpdate,
                 canDelete,
                 canVoid,
+                canAuthorize,
+                readAuthorizedOnly,
+                currentProfitUser,
                 filters: { doc_num, co_prov, search, status, fec_d, fec_h }
             };
         }
@@ -89,7 +99,10 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
             canUpdate,
             canDelete,
             canVoid,
+            canAuthorize,
+            readAuthorizedOnly,
             canSeeOthers,
+            currentProfitUser,
             filters: { doc_num, co_prov, search, status, fec_d, fec_h }
         };
     } catch (e: any) {
@@ -102,6 +115,9 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
             canUpdate,
             canDelete,
             canVoid,
+            canAuthorize,
+            readAuthorizedOnly,
+            currentProfitUser,
             filters: { doc_num, co_prov, search, status, fec_d, fec_h }
         };
     }
@@ -191,6 +207,12 @@ export const actions = {
                 } catch (auditErr) {
                     console.error('[AUDIT] Error:', auditErr);
                 }
+
+                await clearNotificationsForEntity({
+                    entityType: 'purchase_order',
+                    entityId: doc_num,
+                    branchId: branch_id
+                });
 
                 return { success: true, message: res.message || `Orden de compra ${doc_num} eliminada exitosamente.` };
             } else {
@@ -284,6 +306,12 @@ export const actions = {
                 } catch (auditErr) {
                     console.error('[AUDIT] Error:', auditErr);
                 }
+
+                await clearNotificationsForEntity({
+                    entityType: 'purchase_order',
+                    entityId: doc_num,
+                    branchId: branch_id
+                });
 
                 return { success: true, message: res.message || `Orden de compra ${doc_num} anulada exitosamente.` };
             } else {
@@ -385,6 +413,18 @@ export const actions = {
                 console.error('[AUDIT] Error:', auditErr);
             }
 
+            if (Array.isArray(voided_docs) && voided_docs.length > 0) {
+                await Promise.allSettled(
+                    voided_docs.map((d: string) =>
+                        clearNotificationsForEntity({
+                            entityType: 'purchase_order',
+                            entityId: String(d).trim(),
+                            branchId: branch_id
+                        })
+                    )
+                );
+            }
+
             return {
                 success: true,
                 message: `Proceso masivo completado: ${anulados} orden(es) anulada(s) y ${procesados} orden(es) parcial(es) procesada(s).`
@@ -392,5 +432,91 @@ export const actions = {
         } catch (e: any) {
             return fail(500, { success: false, message: e.message || 'Error interno al comunicarse con el Agente.' });
         }
-    }, 'void')
+    }, 'void'),
+
+    authorizeOrder: protectAction('pur_orders', async ({ request, locals, fetch }) => {
+        const formData = await request.formData();
+        const doc_num = String(formData.get('doc_num') || '').trim();
+        const branch_id = String(formData.get('branch_id') || '').trim();
+        const password = String(formData.get('password') || '');
+        const profile = (locals as any).profile;
+
+        if (!hasPermission(profile, 'pur_orders', 'authorize')) {
+            return fail(403, { success: false, message: 'No tienes permiso para autorizar órdenes de compra.' });
+        }
+        if (!doc_num || !branch_id) {
+            return fail(400, { success: false, message: 'Faltan datos de la orden de compra.' });
+        }
+        if (!password) {
+            return fail(400, { success: false, message: 'Debe ingresar su contraseña para confirmar la autorización.' });
+        }
+
+        const email = profile?.email;
+        if (!email) {
+            return fail(401, { success: false, message: 'Sesión inválida.' });
+        }
+
+        const { error: authErr } = await locals.supabase.auth.signInWithPassword({ email, password });
+        if (authErr) {
+            return fail(401, { success: false, message: 'Contraseña de confirmación incorrecta.' });
+        }
+
+        const branch = profile.allowed_branches?.find((b: any) => b.id === branch_id);
+        if (!branch) {
+            return fail(403, { success: false, message: 'Sucursal no autorizada.' });
+        }
+
+        const agentClient = new AgentClient(branch, profile, fetch);
+        const now = new Date();
+        const pad2 = (n: number) => String(n).padStart(2, '0');
+        const authAt = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+        const authBy = String(profile.profit_user || profile.full_name || profile.email || 'API').trim().substring(0, 60);
+
+        try {
+            const res: any = await agentClient.authorizePurchaseOrder(
+                doc_num,
+                { auth_by: authBy, auth_at: authAt },
+                branch_id
+            );
+
+            if (!res?.success) {
+                return fail(400, { success: false, message: res?.message || 'Error al autorizar la orden en Profit Plus.' });
+            }
+
+            const resultObj = Array.isArray(res?.results) ? res.results[0] : (res?.data || res);
+
+            try {
+                await logAction({
+                    uid: profile.id ?? null,
+                    user_email: profile.email ?? 'system',
+                    action: 'AUTHORIZE',
+                    module: 'ORDENES_COMPRA',
+                    record_id: doc_num,
+                    branch_id,
+                    old_data: { auth_status: 'PENDIENTE' },
+                    new_data: { auth_status: 'AUTORIZADA', auth_by: authBy, auth_at: authAt },
+                    source: 'cloud'
+                });
+            } catch (auditErr) {
+                console.error('[AUDIT] Error registrando autorización OC:', auditErr);
+            }
+
+            await notifyPurchaseOrderAuthorized({
+                docNum: doc_num,
+                branchId: branch_id,
+                providerName: resultObj?.prov_des || resultObj?.co_prov,
+                authorizerName: profile.full_name || authBy,
+                authorizerUserId: profile.id,
+                creatorProfitUser: resultObj?.co_us_in || null,
+                autoAuthorized: false
+            });
+
+            return {
+                success: true,
+                message: `Orden de Compra ${doc_num} autorizada correctamente.`
+            };
+        } catch (e: any) {
+            return fail(500, { success: false, message: e.message || 'Error interno al autorizar la orden.' });
+        }
+    }, 'read')
 };

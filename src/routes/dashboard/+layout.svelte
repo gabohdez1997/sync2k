@@ -69,6 +69,7 @@
   } from "lucide-svelte";
   import { slide, fade } from "svelte/transition";
   import { onMount } from "svelte";
+  import { goto, afterNavigate } from "$app/navigation";
 
   let { data, children }: { data: LayoutData; children: any } = $props();
 
@@ -116,13 +117,136 @@
     }
   }
 
+  let notifications = $state<any[]>([]);
+  let unreadNotificationsCount = $state(0);
+  let loadingNotifications = $state(false);
+
+  async function loadNotifications(showSpinner = false) {
+    if (showSpinner) loadingNotifications = true;
+    try {
+      const res = await fetch("/api/notifications?limit=25");
+      if (res.ok) {
+        const json = await res.json();
+        notifications = Array.isArray(json?.notifications) ? json.notifications : [];
+        unreadNotificationsCount = Number(json?.unreadCount || 0);
+      }
+    } catch {
+      // Silencioso para no interrumpir la navegación
+    } finally {
+      if (showSpinner) loadingNotifications = false;
+    }
+  }
+
+  async function markAllNotificationsRead() {
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markAll: true }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        notifications = Array.isArray(json?.notifications) ? json.notifications : [];
+        unreadNotificationsCount = Number(json?.unreadCount || 0);
+      }
+    } catch {}
+  }
+
+  async function openNotification(n: any) {
+    if (n && !n.is_read) {
+      try {
+        const res = await fetch("/api/notifications", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: n.id }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          notifications = Array.isArray(json?.notifications) ? json.notifications : [];
+          unreadNotificationsCount = Number(json?.unreadCount || 0);
+        }
+      } catch {}
+    }
+    notificationsOpen = false;
+    if (n?.link) {
+      goto(n.link);
+    }
+  }
+
+  function formatNotificationTime(iso?: string) {
+    if (!iso) return "";
+    const diffMs = Date.now() - new Date(iso).getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return "Ahora";
+    if (diffMin < 60) return `Hace ${diffMin} min`;
+    const diffHrs = Math.floor(diffMin / 60);
+    if (diffHrs < 24) return `Hace ${diffHrs} h`;
+    const diffDays = Math.floor(diffHrs / 24);
+    if (diffDays === 1) return "Ayer";
+    return `Hace ${diffDays} d`;
+  }
+
+  async function deleteNotification(e: Event, id: string) {
+    e.stopPropagation();
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        notifications = Array.isArray(json?.notifications) ? json.notifications : [];
+        unreadNotificationsCount = Number(json?.unreadCount || 0);
+      }
+    } catch {}
+  }
+
+  async function clearAllNotifications() {
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deleteAll: true }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        notifications = Array.isArray(json?.notifications) ? json.notifications : [];
+        unreadNotificationsCount = Number(json?.unreadCount || 0);
+      }
+    } catch {}
+  }
+
+  afterNavigate(() => {
+    loadNotifications(false);
+  });
+
   onMount(() => {
     if (!currentTasa) {
       loadTasa();
     }
+    loadNotifications(false);
     // Refrescar periódicamente cada 5 minutos
     const interval = setInterval(loadTasa, 5 * 60 * 1000);
-    return () => clearInterval(interval);
+    // Refrescar notificaciones cada 8 segundos cuando la pestaña esté visible
+    const notifInterval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadNotifications(false);
+      }
+    }, 8 * 1000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        loadNotifications(false);
+      }
+    };
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+    return () => {
+      clearInterval(interval);
+      clearInterval(notifInterval);
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+    };
   });
 
   function formatTasa(val: number | null): string {
@@ -888,12 +1012,18 @@
             e.stopPropagation();
             userMenuOpen = false;
             notificationsOpen = !notificationsOpen;
+            if (notificationsOpen) loadNotifications(notifications.length === 0);
           }}
           aria-label="Notificaciones"
           title="Notificaciones"
           class="relative h-9 w-9 rounded-full bg-surface-raised border border-border-subtle shadow-xs flex items-center justify-center text-text-muted hover:text-text-base hover:border-brand-500/40 transition-all cursor-pointer"
         >
           <Bell size={17} />
+          {#if unreadNotificationsCount > 0}
+            <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center shadow-sm">
+              {unreadNotificationsCount > 99 ? "99+" : unreadNotificationsCount}
+            </span>
+          {/if}
         </button>
 
         <button
@@ -921,19 +1051,83 @@
         tabindex="-1"
         transition:fade={{ duration: 120 }}
       >
-        <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-border-subtle">
+        <div class="flex items-center justify-between pb-2.5 mb-2 border-b border-border-subtle">
           <span class="text-sm font-bold text-text-base flex items-center gap-2">
             <Bell size={15} class="text-brand-500" />
             Notificaciones
+            {#if unreadNotificationsCount > 0}
+              <span class="px-1.5 py-0.5 rounded-full bg-red-500/15 text-red-500 text-[10px] font-black">
+                {unreadNotificationsCount}
+              </span>
+            {/if}
           </span>
-          <span class="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-            Al día
-          </span>
+          <div class="flex items-center gap-2.5">
+            {#if unreadNotificationsCount > 0}
+              <button
+                type="button"
+                onclick={markAllNotificationsRead}
+                class="text-[10px] font-bold text-brand-500 hover:underline cursor-pointer"
+              >
+                Marcar leídas
+              </button>
+            {/if}
+            {#if notifications.length > 0}
+              <button
+                type="button"
+                onclick={clearAllNotifications}
+                class="text-[10px] font-bold text-red-500 hover:underline cursor-pointer"
+              >
+                Vaciar
+              </button>
+            {:else if unreadNotificationsCount === 0}
+              <span class="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                Al día
+              </span>
+            {/if}
+          </div>
         </div>
-        <div class="py-5 text-center space-y-1">
-          <p class="text-sm font-medium text-text-base">No tienes notificaciones pendientes.</p>
-          <p class="text-xs text-text-muted">Aquí verás avisos y alertas del sistema.</p>
-        </div>
+        {#if loadingNotifications && notifications.length === 0}
+          <div class="py-5 text-center text-xs text-text-muted">Cargando notificaciones...</div>
+        {:else if notifications.length === 0}
+          <div class="py-5 text-center space-y-1">
+            <p class="text-sm font-medium text-text-base">No tienes notificaciones pendientes.</p>
+            <p class="text-xs text-text-muted">Aquí verás avisos y alertas del sistema.</p>
+          </div>
+        {:else}
+          <div class="max-h-72 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
+            {#each notifications as n (n.id)}
+              <div
+                class="group relative w-full text-left p-2.5 pr-8 rounded-xl border transition-all {n.is_read
+                  ? 'bg-transparent border-transparent hover:bg-surface-soft/70 opacity-75'
+                  : 'bg-brand-500/5 border-brand-500/20 hover:bg-brand-500/10'}"
+              >
+                <button
+                  type="button"
+                  onclick={() => openNotification(n)}
+                  class="w-full text-left cursor-pointer"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <p class="text-xs font-bold text-text-base leading-snug">{n.title}</p>
+                    {#if !n.is_read}
+                      <span class="h-2 w-2 rounded-full bg-brand-500 shrink-0 mt-1"></span>
+                    {/if}
+                  </div>
+                  <p class="text-[11px] text-text-muted mt-0.5 leading-snug">{n.message}</p>
+                  <p class="text-[10px] text-text-muted/70 mt-1 font-medium">{formatNotificationTime(n.created_at)}</p>
+                </button>
+                <button
+                  type="button"
+                  onclick={(e) => deleteNotification(e, n.id)}
+                  title="Eliminar notificación"
+                  aria-label="Eliminar notificación"
+                  class="absolute top-2 right-2 h-5 w-5 rounded-md flex items-center justify-center text-text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            {/each}
+          </div>
+        {/if}
       </div>
     {/if}
   </div>
@@ -1385,36 +1579,106 @@
               e.stopPropagation();
               userMenuOpen = false;
               notificationsOpen = !notificationsOpen;
+              if (notificationsOpen) loadNotifications(notifications.length === 0);
             }}
             aria-label="Notificaciones"
             title="Notificaciones"
-            class="h-10 w-10 rounded-full bg-surface-raised border border-border-subtle shadow-xs flex items-center justify-center text-text-muted hover:text-text-base hover:border-brand-500/40 transition-all cursor-pointer"
+            class="relative h-10 w-10 rounded-full bg-surface-raised border border-border-subtle shadow-xs flex items-center justify-center text-text-muted hover:text-text-base hover:border-brand-500/40 transition-all cursor-pointer"
           >
             <Bell size={18} />
+            {#if unreadNotificationsCount > 0}
+              <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center shadow-sm">
+                {unreadNotificationsCount > 99 ? "99+" : unreadNotificationsCount}
+              </span>
+            {/if}
           </button>
 
           {#if notificationsOpen}
             <div
-              class="absolute right-0 top-12 w-80 bg-surface-raised border border-border-bold rounded-2xl shadow-xl p-4 z-50"
+              class="absolute right-0 top-12 w-96 bg-surface-raised border border-border-bold rounded-2xl shadow-xl p-4 z-50"
               onclick={(e) => e.stopPropagation()}
               onkeydown={(e) => e.stopPropagation()}
               role="dialog"
               tabindex="-1"
               transition:fade={{ duration: 120 }}
             >
-              <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-border-subtle">
+              <div class="flex items-center justify-between pb-2.5 mb-2 border-b border-border-subtle">
                 <span class="text-sm font-bold text-text-base flex items-center gap-2">
                   <Bell size={15} class="text-brand-500" />
                   Notificaciones
+                  {#if unreadNotificationsCount > 0}
+                    <span class="px-1.5 py-0.5 rounded-full bg-red-500/15 text-red-500 text-[10px] font-black">
+                      {unreadNotificationsCount}
+                    </span>
+                  {/if}
                 </span>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                  Al día
-                </span>
+                <div class="flex items-center gap-2.5">
+                  {#if unreadNotificationsCount > 0}
+                    <button
+                      type="button"
+                      onclick={markAllNotificationsRead}
+                      class="text-[10px] font-bold text-brand-500 hover:underline cursor-pointer"
+                    >
+                      Marcar leídas
+                    </button>
+                  {/if}
+                  {#if notifications.length > 0}
+                    <button
+                      type="button"
+                      onclick={clearAllNotifications}
+                      class="text-[10px] font-bold text-red-500 hover:underline cursor-pointer"
+                    >
+                      Vaciar
+                    </button>
+                  {:else if unreadNotificationsCount === 0}
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                      Al día
+                    </span>
+                  {/if}
+                </div>
               </div>
-              <div class="py-5 text-center space-y-1">
-                <p class="text-sm font-medium text-text-base">No tienes notificaciones pendientes.</p>
-                <p class="text-xs text-text-muted">Aquí verás avisos y alertas del sistema.</p>
-              </div>
+              {#if loadingNotifications && notifications.length === 0}
+                <div class="py-5 text-center text-xs text-text-muted">Cargando notificaciones...</div>
+              {:else if notifications.length === 0}
+                <div class="py-5 text-center space-y-1">
+                  <p class="text-sm font-medium text-text-base">No tienes notificaciones pendientes.</p>
+                  <p class="text-xs text-text-muted">Aquí verás avisos y alertas del sistema.</p>
+                </div>
+              {:else}
+                <div class="max-h-80 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
+                  {#each notifications as n (n.id)}
+                    <div
+                      class="group relative w-full text-left p-2.5 pr-8 rounded-xl border transition-all {n.is_read
+                        ? 'bg-transparent border-transparent hover:bg-surface-soft/70 opacity-75'
+                        : 'bg-brand-500/5 border-brand-500/20 hover:bg-brand-500/10'}"
+                    >
+                      <button
+                        type="button"
+                        onclick={() => openNotification(n)}
+                        class="w-full text-left cursor-pointer"
+                      >
+                        <div class="flex items-start justify-between gap-2">
+                          <p class="text-xs font-bold text-text-base leading-snug">{n.title}</p>
+                          {#if !n.is_read}
+                            <span class="h-2 w-2 rounded-full bg-brand-500 shrink-0 mt-1"></span>
+                          {/if}
+                        </div>
+                        <p class="text-[11px] text-text-muted mt-0.5 leading-snug">{n.message}</p>
+                        <p class="text-[10px] text-text-muted/70 mt-1 font-medium">{formatNotificationTime(n.created_at)}</p>
+                      </button>
+                      <button
+                        type="button"
+                        onclick={(e) => deleteNotification(e, n.id)}
+                        title="Eliminar notificación"
+                        aria-label="Eliminar notificación"
+                        class="absolute top-2 right-2 h-5 w-5 rounded-md flex items-center justify-center text-text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
             </div>
           {/if}
         </div>

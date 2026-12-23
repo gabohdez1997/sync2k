@@ -4,6 +4,10 @@ import { hasPermission } from '$lib/server/auth';
 import { logAction } from '$lib/server/audit';
 import { getActiveBranches } from '$lib/server/branches';
 import { assertWarehousesAllowed, filterAllowedWarehouses } from '$lib/server/warehousePermissions';
+import {
+	notifyPurchaseOrderPendingAuthorization,
+	notifyPurchaseOrderAuthorized
+} from '$lib/server/notifications';
 import { supabaseAdmin } from '$lib/server/supabase';
 import { redirect, fail, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -103,13 +107,11 @@ export const load: PageServerLoad = protectLoad('pur_orders', async ({ url, loca
 				if (oRes.success && oRes.data) {
 					const o = Array.isArray(oRes.data) ? oRes.data[0] : oRes.data;
 					if (!o?.anulado && String(o?.status ?? '').trim() === '0') {
-						const canSeeOthers = hasPermission(profile, 'pur_orders', 'others');
-						if (!canSeeOthers) {
-							const userCode = (profile.profit_user || '').trim().toUpperCase();
-							const orderUser = (o.co_us_in || '').trim().toUpperCase();
-							if (!userCode || (orderUser && orderUser !== userCode)) {
-								throw redirect(303, '/dashboard/purchases/orders/history');
-							}
+						const userCode = (profile.profit_user || '').trim().toUpperCase();
+						const orderUser = (o.co_us_in || '').trim().toUpperCase();
+						// Solo el creador de la orden de compra puede editarla
+						if (!userCode || !orderUser || orderUser !== userCode) {
+							throw redirect(303, '/dashboard/purchases/orders/history');
 						}
 						preloadedOrder = o;
 					}
@@ -250,6 +252,22 @@ export const actions: Actions = {
 			const isEdit = !!orderData?.doc_num;
 			if (isEdit && !hasPermission(profile, 'pur_orders', 'update')) return fail(403, { message: 'Sin permiso para actualizar órdenes de compra' });
 			if (!isEdit && !hasPermission(profile, 'pur_orders', 'create')) return fail(403, { message: 'Sin permiso para crear órdenes de compra' });
+
+			// Al editar, solo el creador de la orden puede modificarla
+			if (isEdit) {
+				const existingRes = await agentClient.getPurchaseOrder(String(orderData.doc_num), branchId);
+				const existingOrder = Array.isArray(existingRes?.data)
+					? existingRes.data.find((x: any) => x && !x.error)
+					: existingRes?.data;
+				if (!existingOrder) {
+					return fail(404, { message: 'No se encontró la orden de compra a editar.' });
+				}
+				const userCode = (profile.profit_user || '').trim().toUpperCase();
+				const creatorCode = (existingOrder.co_us_in || '').trim().toUpperCase();
+				if (!userCode || !creatorCode || creatorCode !== userCode) {
+					return fail(403, { message: 'Solo el creador de la orden de compra puede editarla.' });
+				}
+			}
 			
 			if (!orderData.renglones || !Array.isArray(orderData.renglones) || orderData.renglones.length === 0) {
 				return fail(400, { message: 'La orden debe tener al menos un artículo.' });
@@ -281,10 +299,19 @@ export const actions: Actions = {
 				}
 			}
 
+			const isAuthorizer = hasPermission(profile, 'pur_orders', 'authorize');
+			const now = new Date();
+			const pad2 = (n: number) => String(n).padStart(2, '0');
+			const nowAuthStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+			const authorizerLabel = String(profile.profit_user || profile.full_name || profile.email || 'API').trim().substring(0, 60);
+
 			const enrichedOrderData = { 
 				...orderData, 
 				co_cta_ingr_egr: "02", 
-				isUSD: orderData.showUSD 
+				isUSD: orderData.showUSD,
+				campo1: isAuthorizer ? 'AUTORIZADA' : 'PENDIENTE',
+				campo2: isAuthorizer ? authorizerLabel : null,
+				campo3: isAuthorizer ? nowAuthStr : null
 			};
 			
 			const res: any = await agentClient.savePurchaseOrder(enrichedOrderData, branchId);
@@ -315,14 +342,46 @@ export const actions: Actions = {
 							co_prov: enrichedOrderData.co_prov,
 							total: calculatedTotal, 
 							items: orderData.renglones?.length,
-							isUSD: enrichedOrderData.isUSD 
+							isUSD: enrichedOrderData.isUSD,
+							auth_status: enrichedOrderData.campo1
 						},
 						source: 'cloud'
 					});
 				} catch (auditErr) {
 					console.error('[AUDIT] Error registrando auditoría de orden de compra:', auditErr);
 				}
-				return { success: true, message: 'Orden de compra guardada', doc_num: finalDocNum };
+
+				// Notificaciones según estatus de autorización
+				if (isAuthorizer) {
+					await notifyPurchaseOrderAuthorized({
+						docNum: String(finalDocNum),
+						branchId,
+						providerName: orderData.prov_des || orderData.co_prov,
+						authorizerName: profile.full_name || profile.profit_user || profile.email || undefined,
+						authorizerUserId: profile.id,
+						creatorProfitUser: profile.profit_user,
+						autoAuthorized: true
+					});
+				} else {
+					await notifyPurchaseOrderPendingAuthorization({
+						docNum: String(finalDocNum),
+						branchId,
+						providerName: orderData.prov_des || orderData.co_prov,
+						creatorName: profile.full_name || profile.profit_user || profile.email || undefined,
+						creatorUserId: profile.id,
+						isEdit
+					});
+				}
+
+				return {
+					success: true,
+					message: isAuthorizer
+						? 'Orden de compra guardada y autorizada'
+						: isEdit
+							? 'Orden de compra actualizada (pendiente de re-autorización)'
+							: 'Orden de compra guardada (pendiente de autorización)',
+					doc_num: finalDocNum
+				};
 			}
 			return fail(400, { message: res.message || 'Error en Profit' });
 		} catch (e: any) { return fail(500, { message: e.message }); }

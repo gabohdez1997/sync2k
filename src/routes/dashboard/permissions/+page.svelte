@@ -124,7 +124,14 @@
         { id: "pur_sublines", label: "Sub-Líneas" },
         { id: "pur_categories", label: "Categorías" },
         { id: "pur_margins", label: "Márgenes y Precios" },
-        { id: "pur_orders", label: "Órdenes de Compra", hasVoid: true, hasOthers: true },
+        {
+          id: "pur_orders",
+          label: "Órdenes de Compra",
+          hasVoid: true,
+          hasOthers: true,
+          hasAuthorize: true,
+          hasReadAuthorizedOnly: true,
+        },
         {
           id: "pur_invoices",
           label: "Facturas de Compra",
@@ -350,6 +357,7 @@
         void: boolean;
         others: boolean;
         authorize: boolean;
+        read_authorized_only: boolean;
       }
     >
   >({});
@@ -384,6 +392,7 @@
           void: false,
           others: false,
           authorize: false,
+          read_authorized_only: false,
         };
       }),
     );
@@ -461,6 +470,7 @@
           void: role.permissions[optId].void ?? false,
           others: role.permissions[optId].others ?? false,
           authorize: role.permissions[optId].authorize ?? false,
+          read_authorized_only: role.permissions[optId].read_authorized_only ?? false,
         };
       }
     }
@@ -506,14 +516,21 @@
     if (action === "void") return !!opt.hasVoid;
     if (action === "others") return !!opt.hasOthers;
     if (action === "authorize") return !!opt.hasAuthorize;
+    if (action === "read_authorized_only") return !!opt.hasReadAuthorizedOnly;
     return false;
   }
 
   function handleCheckboxChange(optionId: string, action: string) {
     if (action !== "read") {
       const p = rolePermissions[optionId];
-      if (p.create || p.update || p.delete || p.others || p.void || p.authorize) {
+      if (p.create || p.update || p.delete || p.others || p.void || p.authorize || p.read_authorized_only) {
         rolePermissions[optionId].read = true;
+      }
+      if (action === "read_authorized_only" && p.read_authorized_only) {
+        rolePermissions[optionId].authorize = false;
+      }
+      if (action === "authorize" && p.authorize) {
+        rolePermissions[optionId].read_authorized_only = false;
       }
     }
   }
@@ -906,13 +923,19 @@
                   >Terceros</th
                 >
                 <th
+                  class="px-3 py-3.5 text-xs font-bold uppercase tracking-wider text-text-muted text-center border-b border-border-subtle sticky top-0 z-30 bg-surface-raised shadow-[0_1px_0_0_var(--border-color)]"
+                  title="Permite autorizar documentos u operaciones según el módulo"
+                >
+                  Autorizar
+                </th>
+                <th
                   class="px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-text-muted text-center border-b border-border-subtle sticky top-0 z-30 bg-surface-raised shadow-[0_1px_0_0_var(--border-color)]"
-                  title="Permite autorizar con clave la edición de montos en Cotizaciones, Pedidos, Cobros y Pagos"
+                  title="Restringe la lectura únicamente a documentos ya autorizados"
                 >
                   <div class="flex flex-col items-center leading-tight">
-                    <span>Autorizar</span>
+                    <span>Solo</span>
                     <span class="text-[9px] font-semibold tracking-normal opacity-80"
-                      >Montos</span
+                      >Autoriz.</span
                     >
                   </div>
                 </th>
@@ -926,7 +949,7 @@
                   onclick={() => toggleCategory(category.id)}
                 >
                   <td
-                    colspan="8"
+                    colspan="9"
                     class="px-5 py-3 border-b border-border-subtle sticky left-0 bg-surface-raised/95 backdrop-blur-sm z-10"
                   >
                     <div class="flex items-center justify-between">
@@ -969,7 +992,7 @@
                         >
                       </td>
 
-                      {#each ["read", "create", "update", "delete", "void", "others", "authorize"] as action}
+                      {#each ["read", "create", "update", "delete", "void", "others", "authorize", "read_authorized_only"] as action}
                         <td
                           class="px-3 py-4 text-center border-b border-border-subtle"
                         >
