@@ -51,6 +51,7 @@ export interface InventorySiteRow {
 export interface InventoryGroupRow {
   id: string;
   name: string;
+  description?: string;
   is_round3_group?: boolean;
 }
 
@@ -883,7 +884,7 @@ export async function loadSessionReconciliation(
       .order('name', { ascending: true }),
     supabaseAdmin
       .from('inventory_groups')
-      .select('id, name, is_round3_group')
+      .select('id, name, description, is_round3_group')
       .eq('session_id', sessionId)
       .order('name', { ascending: true }),
     supabaseAdmin
