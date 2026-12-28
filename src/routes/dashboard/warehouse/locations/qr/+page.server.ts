@@ -61,7 +61,8 @@ export const load: PageServerLoad = protectLoad('sec_articles', async ({ url, lo
 				co_ubicacion: String(u?.co_ubicacion || u?.id || '').trim(),
 				des_ubicacion: String(u?.des_ubicacion || u?.descripcion || u?.co_ubicacion || '').trim()
 			}))
-			.filter((u: any) => u.co_ubicacion);
+			.filter((u: any) => u.co_ubicacion)
+			.sort((a: any, b: any) => a.co_ubicacion.localeCompare(b.co_ubicacion, undefined, { numeric: true, sensitivity: 'base' }));
 
 		const locations =
 			selectedSet.size > 0

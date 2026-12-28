@@ -58,7 +58,9 @@
     (data.context?.ubicaciones || []).map((u: any) => ({
       co_ubicacion: String(u?.co_ubicacion || u?.id || '').trim(),
       des_ubicacion: String(u?.des_ubicacion || u?.descripcion || u?.co_ubicacion || '').trim()
-    })).filter((u: any) => u.co_ubicacion)
+    }))
+      .filter((u: any) => u.co_ubicacion)
+      .sort((a: any, b: any) => a.co_ubicacion.localeCompare(b.co_ubicacion, undefined, { numeric: true, sensitivity: 'base' }))
   );
 
   const filteredMasterLocations = $derived.by(() => {
@@ -255,10 +257,13 @@
   });
 
   const ubicacionesOptions = $derived(
-    (ubicacionesList || []).filter(Boolean).map((u: any) => ({
-      value: String(u?.co_ubicacion || u?.id || ''),
-      label: `${u?.co_ubicacion || u?.id || ''} - ${u?.des_ubicacion || u?.descripcion || u?.name || u?.co_ubicacion || u?.id || ''}`,
-    })),
+    (ubicacionesList || [])
+      .filter(Boolean)
+      .map((u: any) => ({
+        value: String(u?.co_ubicacion || u?.id || '').trim(),
+        label: `${u?.co_ubicacion || u?.id || ''} - ${u?.des_ubicacion || u?.descripcion || u?.name || u?.co_ubicacion || u?.id || ''}`,
+      }))
+      .sort((a: any, b: any) => a.value.localeCompare(b.value, undefined, { numeric: true, sensitivity: 'base' })),
   );
 
   const warehouseOptions = $derived(
