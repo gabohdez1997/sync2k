@@ -18,6 +18,7 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ p
 	const sublinea = (url.searchParams.get('sublinea') || '').trim();
 	const categoria = (url.searchParams.get('categoria') || '').trim();
 	const ubicacion = (url.searchParams.get('ubicacion') || '').trim();
+	const groupId = (url.searchParams.get('group_id') || '').trim();
 
 	if (!session_id) {
 		throw error(400, 'ID de jornada requerido.');
@@ -54,6 +55,7 @@ export const load: PageServerLoad = protectLoad('inv_physical_admin', async ({ p
 		sublinea,
 		categoria,
 		ubicacion,
+		groupId,
 		siteCodeById
 	});
 

@@ -124,6 +124,7 @@ export interface ReconciliationArticleRow {
   current_profit_locations: string[];
   proposed_locations: ProposedLocationSummary[];
   has_location_proposal: boolean;
+  counted_group_ids: string[];
   site_breakdown: SiteBreakdownRow[];
 }
 
@@ -316,6 +317,7 @@ export function buildReconciliationReport(params: {
     campo7: string;
     bySite: Map<string, SiteRoundAccum>;
     propLocs: Map<string, { code: string; desc: string; count: number; sites: Set<string> }>;
+    groupIds: Set<string>;
     r1Sum: number;
     r1Has: boolean;
     r2Sum: number;
@@ -347,6 +349,7 @@ export function buildReconciliationReport(params: {
         campo7: normCode(snap?.campo7 || fallback?.campo7 || ''),
         bySite: new Map(),
         propLocs: new Map(),
+        groupIds: new Set(),
         r1Sum: 0,
         r1Has: false,
         r2Sum: 0,
@@ -372,6 +375,7 @@ export function buildReconciliationReport(params: {
     const siteId = entry.site_id;
     const siteName = siteMap.get(siteId)?.name || 'Sitio';
     const groupName = groupMap.get(entry.group_id)?.name || 'Grupo';
+    if (entry.group_id) acc.groupIds.add(entry.group_id);
     const locCode = normCode(entry.co_ubicacion_profit);
     const locDesc = normCode(entry.des_ubicacion_profit);
 
@@ -713,6 +717,7 @@ export function buildReconciliationReport(params: {
       current_profit_locations: currentProfitLocations,
       proposed_locations: proposedLocations,
       has_location_proposal: hasLocationProposal,
+      counted_group_ids: [...acc.groupIds],
       site_breakdown: siteBreakdown
     };
 
@@ -761,6 +766,7 @@ export function filterReconciliationArticles(
     sublinea?: string;
     categoria?: string;
     ubicacion?: string;
+    groupId?: string;
     siteCodeById?: Map<string, string>;
   }
 ): ReconciliationArticleRow[] {
@@ -769,6 +775,7 @@ export function filterReconciliationArticles(
   const fSublinea = String(extraFilters?.sublinea || '').trim().toUpperCase();
   const fCategoria = String(extraFilters?.categoria || '').trim().toUpperCase();
   const fUbic = String(extraFilters?.ubicacion || '').trim().toUpperCase();
+  const fGroup = String(extraFilters?.groupId || '').trim();
   const siteCodeById = extraFilters?.siteCodeById;
 
   return articles.filter((row) => {
@@ -779,6 +786,9 @@ export function filterReconciliationArticles(
       return false;
     }
     if (fCategoria && String(row.co_cat || '').trim().toUpperCase() !== fCategoria) {
+      return false;
+    }
+    if (fGroup && !(row.counted_group_ids || []).includes(fGroup)) {
       return false;
     }
     if (fUbic) {

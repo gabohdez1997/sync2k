@@ -31,6 +31,7 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 	const sublinea = (url.searchParams.get('sublinea') || '').trim();
 	const categoria = (url.searchParams.get('categoria') || '').trim();
 	const ubicacion = (url.searchParams.get('ubicacion') || '').trim();
+	const groupId = (url.searchParams.get('group_id') || '').trim();
 
 	if (!sessionId) {
 		throw error(400, 'Debe especificar el ID de la jornada (session_id).');
@@ -58,6 +59,7 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 		sublinea,
 		categoria,
 		ubicacion,
+		groupId,
 		siteCodeById
 	});
 	const diffOnlyRows = report.articles.filter((a) => a.status !== 'EXACTO');

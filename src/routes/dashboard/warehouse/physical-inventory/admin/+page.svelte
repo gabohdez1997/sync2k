@@ -83,6 +83,7 @@
   let reportSublinea = $state("");
   let reportCategoria = $state("");
   let reportUbicacion = $state("");
+  let reportGroupId = $state("");
   let reportPage = $state(1);
   let reportPageSizeStr = $state("50");
   const reportPageSize = $derived(
@@ -131,6 +132,7 @@
     reportSublinea;
     reportCategoria;
     reportUbicacion;
+    reportGroupId;
     reportPageSizeStr;
     reportPage = 1;
   });
@@ -482,6 +484,7 @@
     const fSubl = reportSublinea.trim().toUpperCase();
     const fCat = reportCategoria.trim().toUpperCase();
     const fUbic = reportUbicacion.trim().toUpperCase();
+    const fGroup = reportGroupId.trim();
     const EPS = 0.0001;
     return allArticles.filter((row: any) => {
       if (fLin && String(row.co_lin || "").trim().toUpperCase() !== fLin) {
@@ -491,6 +494,9 @@
         return false;
       }
       if (fCat && String(row.co_cat || "").trim().toUpperCase() !== fCat) {
+        return false;
+      }
+      if (fGroup && !(row.counted_group_ids || []).includes(fGroup)) {
         return false;
       }
       if (fUbic) {
@@ -682,6 +688,7 @@
     if (reportSublinea.trim()) qs.set("sublinea", reportSublinea.trim());
     if (reportCategoria.trim()) qs.set("categoria", reportCategoria.trim());
     if (reportUbicacion.trim()) qs.set("ubicacion", reportUbicacion.trim());
+    if (reportGroupId.trim()) qs.set("group_id", reportGroupId.trim());
     window.open(`/api/inventory/export?${qs.toString()}`, "_blank");
   }
 
@@ -696,6 +703,7 @@
     if (reportSublinea.trim()) qs.set("sublinea", reportSublinea.trim());
     if (reportCategoria.trim()) qs.set("categoria", reportCategoria.trim());
     if (reportUbicacion.trim()) qs.set("ubicacion", reportUbicacion.trim());
+    if (reportGroupId.trim()) qs.set("group_id", reportGroupId.trim());
     window.open(
       `/dashboard/warehouse/physical-inventory/admin/${encodeURIComponent(session.id)}/print?${qs.toString()}`,
       "_blank",
@@ -1654,7 +1662,7 @@
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
-              <div class="flex items-center gap-2 lg:col-span-4">
+              <div class="flex items-center gap-2 lg:col-span-6">
                 <SearchBar
                   bind:value={reportSearch}
                   placeholder="Filtrar por código, descripción, ref..."
@@ -1668,7 +1676,7 @@
                 />
               </div>
 
-              <div class="lg:col-span-2">
+              <div class="lg:col-span-3">
                 <Combobox
                   options={reportUbicacionOptions}
                   bind:value={reportUbicacion}
@@ -1681,7 +1689,20 @@
                 />
               </div>
 
-              <div class="lg:col-span-2">
+              <div class="lg:col-span-3">
+                <Combobox
+                  options={groupOptions}
+                  bind:value={reportGroupId}
+                  placeholder="Grupos (Todos)"
+                  allLabel="Grupos (Todos)"
+                  icon={Users}
+                  portal={true}
+                  buttonClass="h-10"
+                  class="w-full"
+                />
+              </div>
+
+              <div class="lg:col-span-4">
                 <Combobox
                   options={lineaOptions}
                   bind:value={reportLinea}
@@ -1693,7 +1714,7 @@
                 />
               </div>
 
-              <div class="lg:col-span-2">
+              <div class="lg:col-span-4">
                 <Combobox
                   options={sublineaOptions}
                   bind:value={reportSublinea}
@@ -1705,7 +1726,7 @@
                 />
               </div>
 
-              <div class="lg:col-span-2">
+              <div class="lg:col-span-4">
                 <Combobox
                   options={categoriaOptions}
                   bind:value={reportCategoria}
@@ -1753,7 +1774,7 @@
                     <td colspan="12" class="px-6 py-16 text-center text-text-muted">
                       <Package size={36} class="mx-auto mb-3 opacity-30" />
                       <p class="font-bold text-sm">No se encontraron artículos con los filtros aplicados</p>
-                      {#if reportSearch || reportLinea || reportSublinea || reportCategoria || reportUbicacion || filterMode !== "all"}
+                      {#if reportSearch || reportLinea || reportSublinea || reportCategoria || reportUbicacion || reportGroupId || filterMode !== "all"}
                         <button
                           type="button"
                           onclick={() => {
@@ -1762,6 +1783,7 @@
                             reportSublinea = "";
                             reportCategoria = "";
                             reportUbicacion = "";
+                            reportGroupId = "";
                             filterMode = "all";
                           }}
                           class="mt-3 px-4 py-2 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 text-xs font-black cursor-pointer"
