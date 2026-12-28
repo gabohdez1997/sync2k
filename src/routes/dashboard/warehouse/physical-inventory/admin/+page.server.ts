@@ -682,12 +682,17 @@ export const actions: Actions = {
 		const sessionId = String(fd.get('session_id') || '').trim();
 		if (!sessionId) return fail(400, { message: 'Jornada requerida.' });
 
-		const [{ data: r1List }, { data: siteList }, { data: groupList }] = await Promise.all([
+		const [{ data: r1List }, { data: r2List }, { data: siteList }, { data: groupList }] = await Promise.all([
 			supabaseAdmin
 				.from('inventory_assignments')
 				.select('site_id, group_id')
 				.eq('session_id', sessionId)
 				.eq('round_number', 1),
+			supabaseAdmin
+				.from('inventory_assignments')
+				.select('site_id, group_id, status')
+				.eq('session_id', sessionId)
+				.eq('round_number', 2),
 			supabaseAdmin
 				.from('inventory_sites')
 				.select('id, sort_order, name')
@@ -720,20 +725,71 @@ export const actions: Actions = {
 			return fail(400, { message: 'Se necesitan al menos 2 grupos distintos para intercambiar los sitios en Ronda 2.' });
 		}
 
-		const rows = activeSites.map((s: any, idx: number) => {
-			const g1 = r1BySite.get(s.id)!;
-			// Buscar siguiente grupo distinto en el anillo de rotación
-			let chosen = candidatePool[(idx + 1) % candidatePool.length];
-			if (chosen === g1) {
-				chosen = candidatePool.find((gid: string) => gid !== g1) || chosen;
+		const r2Count = new Map<string, number>();
+		for (const gid of candidatePool) r2Count.set(gid, 0);
+
+		const lockedR2Sites = new Set<string>();
+		for (const row of r2List || []) {
+			const status = String(row.status || 'pendiente').toLowerCase();
+			if (status !== 'pendiente') {
+				lockedR2Sites.add(row.site_id);
+				if (row.group_id) {
+					r2Count.set(String(row.group_id), (r2Count.get(String(row.group_id)) || 0) + 1);
+				}
 			}
+		}
+
+		const sitesToAssign = activeSites.filter((s: any) => !lockedR2Sites.has(s.id));
+		if (sitesToAssign.length === 0) {
+			return fail(400, { message: 'Todos los sitios de Ronda 2 ya están iniciados o confirmados.' });
+		}
+
+		// Agrupar sitios pendientes por grupo de R1 e intercalar por rebanada (slice)
+		const buckets = new Map<string, any[]>();
+		for (const s of sitesToAssign) {
+			const g1 = String(r1BySite.get(s.id)!);
+			if (!buckets.has(g1)) buckets.set(g1, []);
+			buckets.get(g1)!.push(s);
+		}
+		const bucketOrder = [
+			...candidatePool.filter((gid) => buckets.has(gid)),
+			...[...buckets.keys()].filter((gid) => !candidatePool.includes(gid))
+		];
+		const maxLen = Math.max(...bucketOrder.map((gid) => buckets.get(gid)!.length));
+		const interleaved: Array<{ site: any; g1: string; sliceIdx: number }> = [];
+		for (let sliceIdx = 0; sliceIdx < maxLen; sliceIdx++) {
+			for (const g1 of bucketOrder) {
+				const arr = buckets.get(g1)!;
+				if (sliceIdx < arr.length) {
+					interleaved.push({ site: arr[sliceIdx], g1, sliceIdx });
+				}
+			}
+		}
+
+		const nowIso = new Date().toISOString();
+		const rows = interleaved.map(({ site, g1, sliceIdx }) => {
+			const r1Idx = candidatePool.indexOf(g1);
+			const startOffset = ((r1Idx >= 0 ? r1Idx : 0) + 1 + sliceIdx) % candidatePool.length;
+
+			const eligible: Array<{ gid: string; count: number; rotDist: number }> = [];
+			for (let i = 0; i < candidatePool.length; i++) {
+				const gid = candidatePool[i];
+				if (gid === g1) continue;
+				const rotDist = (i - startOffset + candidatePool.length) % candidatePool.length;
+				eligible.push({ gid, count: r2Count.get(gid) || 0, rotDist });
+			}
+			eligible.sort((a, b) => a.count - b.count || a.rotDist - b.rotDist);
+
+			const chosen = eligible[0]?.gid || candidatePool.find((gid) => gid !== g1)!;
+			r2Count.set(chosen, (r2Count.get(chosen) || 0) + 1);
+
 			return {
 				session_id: sessionId,
 				round_number: 2,
-				site_id: s.id,
+				site_id: site.id,
 				group_id: chosen,
 				status: 'pendiente',
-				updated_at: new Date().toISOString()
+				updated_at: nowIso
 			};
 		});
 
@@ -742,9 +798,13 @@ export const actions: Actions = {
 			.upsert(rows, { onConflict: 'session_id,round_number,site_id' });
 
 		if (upsErr) return fail(500, { message: upsErr.message });
+		const preservedNote =
+			lockedR2Sites.size > 0
+				? ` (${lockedR2Sites.size} sitio(s) ya iniciados/confirmados se conservaron sin cambios.)`
+				: '';
 		return {
 			success: true,
-			message: `Intercambio automático generado para ${rows.length} sitio(s) en Ronda 2.`
+			message: `Intercambio equilibrado generado para ${rows.length} sitio(s) en Ronda 2.${preservedNote}`
 		};
 	}, 'update'),
 
