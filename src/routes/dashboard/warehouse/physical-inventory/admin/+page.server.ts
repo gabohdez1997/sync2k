@@ -7,6 +7,7 @@ import { getBranchById, getActiveBranches } from '$lib/server/branches';
 import { logAction } from '$lib/server/audit';
 import { assertWarehousesAllowed, filterAllowedWarehouses } from '$lib/server/warehousePermissions';
 import {
+	fetchAllRows,
 	insertInChunks,
 	loadSessionReconciliation
 } from '$lib/server/physical-inventory';
@@ -305,6 +306,152 @@ export const actions: Actions = {
 			return fail(500, { message: err?.message || 'Error guardando snapshot de inventario.' });
 		}
 	}, 'create'),
+
+	refreshSnapshot: protectAction('inv_physical_admin', async ({ request, locals, fetch }) => {
+		const profile = (locals as any).profile;
+		const supabaseAdmin = getSupabaseAdmin(fetch);
+		const fd = await request.formData();
+
+		const sessionId = String(fd.get('session_id') || '').trim();
+		const rawScope = String(fd.get('scope') || 'all').trim();
+		const scope: 'all' | 'uncounted_only' = rawScope === 'uncounted_only' ? 'uncounted_only' : 'all';
+
+		if (!sessionId) {
+			return fail(400, { message: 'Debe indicar la jornada de inventario.' });
+		}
+
+		const { data: session, error: sessErr } = await supabaseAdmin
+			.from('inventory_sessions')
+			.select('*')
+			.eq('id', sessionId)
+			.single();
+
+		if (sessErr || !session) {
+			return fail(404, { message: 'Jornada de inventario no encontrada.' });
+		}
+		if (session.status === 'cerrada') {
+			return fail(400, { message: 'No se puede actualizar la foto de una jornada cerrada.' });
+		}
+
+		const warehouseErr = assertWarehousesAllowed(profile, [session.co_alma]);
+		if (warehouseErr) {
+			return fail(403, { message: warehouseErr });
+		}
+
+		const branch = await getBranchById(session.branch_id, profile?.allowed_branches || [], fetch);
+		if (!branch || !branch.agent_url) {
+			return fail(400, { message: 'Sucursal inválida o sin agente configurado.' });
+		}
+
+		const agentClient = new AgentClient(
+			{
+				slug: branch.id,
+				agent_url: branch.agent_url,
+				agent_api_key: branch.agent_token
+			},
+			profile,
+			fetch
+		);
+
+		const snapRes = (await agentClient.request<any>(
+			`/inventario-fisico/snapshot?sede=${encodeURIComponent(branch.id)}&co_alma=${encodeURIComponent(session.co_alma)}`
+		)) as any;
+
+		if (!snapRes?.success || !Array.isArray(snapRes.data)) {
+			return fail(500, {
+				message: snapRes?.message || 'No se pudo obtener la foto actualizada desde Profit Plus.'
+			});
+		}
+
+		const nowIso = snapRes.taken_at || new Date().toISOString();
+		const snapRows = snapRes.data
+			.map((r: any) => ({
+				session_id: sessionId,
+				co_art: String(r.co_art || '').trim(),
+				art_des: String(r.art_des || r.co_art || '').trim(),
+				modelo: String(r.modelo || '').trim(),
+				ref: String(r.ref || '').trim(),
+				co_uni: String(r.co_uni || 'UND').trim(),
+				des_uni: String(r.des_uni || r.co_uni || 'UND').trim(),
+				co_lin: String(r.co_lin || '').trim(),
+				lin_des: String(r.lin_des || '').trim(),
+				co_cat: String(r.co_cat || '').trim(),
+				cat_des: String(r.cat_des || '').trim(),
+				campo7: String(r.campo7 || '').trim(),
+				stock_act: Number(r.stock_act || 0),
+				stock_des: Number(r.stock_des || 0),
+				co_ubicacion: String(r.co_ubicacion || '').trim(),
+				co_ubicacion2: String(r.co_ubicacion2 || '').trim(),
+				co_ubicacion3: String(r.co_ubicacion3 || '').trim()
+			}))
+			.filter((r: any) => r.co_art);
+
+		let rowsToUpsert = snapRows;
+		let preservedCount = 0;
+
+		if (scope === 'uncounted_only') {
+			const countedEntries = await fetchAllRows<any>(() =>
+				supabaseAdmin
+					.from('inventory_count_entries')
+					.select('co_art')
+					.eq('session_id', sessionId)
+			);
+			const countedSet = new Set(
+				(countedEntries || [])
+					.map((e: any) => String(e.co_art || '').trim().toUpperCase())
+					.filter(Boolean)
+			);
+			rowsToUpsert = snapRows.filter((r: any) => !countedSet.has(r.co_art.toUpperCase()));
+			preservedCount = snapRows.length - rowsToUpsert.length;
+		}
+
+		try {
+			const CHUNK_SIZE = 500;
+			for (let i = 0; i < rowsToUpsert.length; i += CHUNK_SIZE) {
+				const chunk = rowsToUpsert.slice(i, i + CHUNK_SIZE);
+				const { error: upsErr } = await supabaseAdmin
+					.from('inventory_system_snapshots')
+					.upsert(chunk, { onConflict: 'session_id,co_art' });
+				if (upsErr) throw new Error(upsErr.message);
+			}
+
+			const { error: sessUpdErr } = await supabaseAdmin
+				.from('inventory_sessions')
+				.update({
+					snapshot_taken_at: nowIso,
+					snapshot_count: snapRows.length,
+					updated_at: nowIso
+				})
+				.eq('id', sessionId);
+
+			if (sessUpdErr) throw new Error(sessUpdErr.message);
+
+			await logAction({
+				uid: profile?.id ?? null,
+				user_email: profile?.email ?? 'system',
+				action: 'UPDATE',
+				module: 'TOMA_FISICA_ADMIN',
+				record_id: sessionId,
+				branch_id: branch.id,
+				new_data: {
+					scope,
+					updated_rows: rowsToUpsert.length,
+					preserved_counted: preservedCount,
+					total_catalog: snapRows.length
+				},
+				source: 'cloud'
+			});
+
+			const msg =
+				scope === 'uncounted_only'
+					? `Foto actualizada para ${rowsToUpsert.length} artículo(s) no contados (${preservedCount} ya contados se conservaron).`
+					: `Foto del sistema actualizada para todo el catálogo (${rowsToUpsert.length} artículos).`;
+
+			return { success: true, message: msg };
+		} catch (err: any) {
+			return fail(500, { message: err?.message || 'Error actualizando la foto de inventario.' });
+		}
+	}, 'update'),
 
 	updateSessionStatus: protectAction('inv_physical_admin', async ({ request, locals, fetch }) => {
 		const profile = (locals as any).profile;

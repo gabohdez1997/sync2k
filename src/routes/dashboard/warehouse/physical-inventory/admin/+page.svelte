@@ -39,6 +39,7 @@
     QrCode,
     CheckSquare,
     Square,
+    RefreshCw,
   } from "lucide-svelte";
 
   let { data } = $props();
@@ -52,6 +53,9 @@
 
   let activeTab = $state<0 | 1 | 2 | 3>(2);
   let createModalOpen = $state(false);
+  let refreshSnapshotModalOpen = $state(false);
+  let refreshSnapshotScope = $state<"all" | "uncounted_only">("all");
+  let isRefreshingSnapshot = $state(false);
   let newBranchId = $state(data.selectedBranchId || "");
   let newCoAlma = $state(data.warehouses?.[0]?.co_alma || "");
   let newName = $state(`Inventario Anual ${dayjs().format("YYYY")}`);
@@ -788,10 +792,29 @@
             · {session.branch_name} ({session.des_alma || session.co_alma})
           </span>
         </div>
-        <p class="text-xs text-text-muted">
-          Foto del sistema tomada: <strong>{dayjs(session.snapshot_taken_at).format("DD/MM/YYYY hh:mm A")}</strong>
-          ({formatNum(session.snapshot_count, 0)} artículos en catálogo)
-        </p>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+          <p>
+            Foto del sistema tomada: <strong>{dayjs(session.snapshot_taken_at).format("DD/MM/YYYY hh:mm A")}</strong>
+            ({formatNum(session.snapshot_count, 0)} artículos en catálogo)
+          </p>
+          {#if data.canUpdate && session.status !== "cerrada"}
+            <button
+              type="button"
+              onclick={() => {
+                const hasCounts = Boolean(
+                  (summary?.counted_r1_skus || 0) > 0 || (summary?.counted_r2_skus || 0) > 0,
+                );
+                refreshSnapshotScope = hasCounts ? "uncounted_only" : "all";
+                refreshSnapshotModalOpen = true;
+              }}
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 border border-brand-500/25 text-[10px] font-black uppercase cursor-pointer transition-colors"
+              title="Actualizar existencias ACT/DES desde Profit Plus sin borrar grupos ni conteos"
+            >
+              <RefreshCw size={12} />
+              Actualizar Foto
+            </button>
+          {/if}
+        </div>
       </div>
 
       {#if data.canUpdate}
@@ -2344,6 +2367,119 @@
             {/if}
           </button>
         </div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+{#if refreshSnapshotModalOpen && session}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4" transition:fade>
+    <div
+      class="absolute inset-0 bg-black/60 backdrop-blur-sm"
+      onclick={() => !isRefreshingSnapshot && (refreshSnapshotModalOpen = false)}
+      onkeydown={(e) => e.key === "Escape" && !isRefreshingSnapshot && (refreshSnapshotModalOpen = false)}
+      role="button"
+      tabindex="-1"
+    ></div>
+
+    <div class="bg-surface-raised w-full max-w-lg rounded-[32px] border border-border-bold shadow-2xl relative z-10 overflow-hidden text-text-base p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="h-10 w-10 rounded-2xl bg-brand-500/15 text-brand-400 flex items-center justify-center">
+            <RefreshCw size={20} />
+          </div>
+          <div>
+            <h2 class="text-lg font-black">Actualizar Foto del Sistema</h2>
+            <p class="text-[11px] text-text-muted">{session.branch_name} ({session.des_alma || session.co_alma})</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick={() => (refreshSnapshotModalOpen = false)}
+          disabled={isRefreshingSnapshot}
+          class="p-2 rounded-full hover:bg-surface-soft text-text-muted cursor-pointer disabled:opacity-40"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      <p class="text-xs text-text-muted leading-relaxed">
+        Vuelve a consultar <strong>Stock Actual (ACT)</strong>, <strong>Por Despachar (DES)</strong> y ubicaciones actuales en Profit Plus.
+        No se borran grupos, asignaciones ni registros de conteo.
+      </p>
+
+      <div class="space-y-2.5">
+        <button
+          type="button"
+          onclick={() => (refreshSnapshotScope = "all")}
+          class="w-full text-left p-4 rounded-2xl border transition-all cursor-pointer {refreshSnapshotScope === 'all'
+            ? 'bg-brand-500/10 border-brand-500/40'
+            : 'bg-surface-base border-border-subtle hover:border-brand-500/25'}"
+        >
+          <p class="text-xs font-black text-text-base">Todo el catálogo</p>
+          <p class="text-[11px] text-text-muted mt-0.5">
+            Recomendado justo al cerrar tienda o antes de empezar a contar. Actualiza todos los artículos del almacén.
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onclick={() => (refreshSnapshotScope = "uncounted_only")}
+          class="w-full text-left p-4 rounded-2xl border transition-all cursor-pointer {refreshSnapshotScope === 'uncounted_only'
+            ? 'bg-brand-500/10 border-brand-500/40'
+            : 'bg-surface-base border-border-subtle hover:border-brand-500/25'}"
+        >
+          <p class="text-xs font-black text-text-base">Solo artículos aún no contados</p>
+          <p class="text-[11px] text-text-muted mt-0.5">
+            Recomendado si ya adelantaron conteo de baja rotación con la tienda abierta. Conserva la foto de los artículos ya contados.
+          </p>
+        </button>
+      </div>
+
+      <form
+        method="POST"
+        action="?/refreshSnapshot"
+        use:enhance={() => {
+          isRefreshingSnapshot = true;
+          return async ({ result }) => {
+            isRefreshingSnapshot = false;
+            if (result.type === "success") {
+              toast.success((result.data as any)?.message || "Foto actualizada correctamente.");
+              refreshSnapshotModalOpen = false;
+              await invalidateAll();
+            } else if (result.type === "failure") {
+              toast.error((result.data as any)?.message || "No se pudo actualizar la foto.");
+            } else if (result.type === "error") {
+              toast.error((result.error as any)?.message || "Error al actualizar la foto.");
+            }
+          };
+        }}
+        class="flex gap-3 pt-1"
+      >
+        <input type="hidden" name="session_id" value={session.id} />
+        <input type="hidden" name="scope" value={refreshSnapshotScope} />
+
+        <button
+          type="button"
+          disabled={isRefreshingSnapshot}
+          onclick={() => (refreshSnapshotModalOpen = false)}
+          class="flex-1 h-12 rounded-2xl bg-surface-soft border border-border-subtle text-text-muted font-bold text-xs uppercase cursor-pointer disabled:opacity-40"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          disabled={isRefreshingSnapshot}
+          class="flex-1 h-12 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-black text-xs uppercase flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+        >
+          {#if isRefreshingSnapshot}
+            <Loader2 size={16} class="animate-spin" />
+            Actualizando...
+          {:else}
+            <RefreshCw size={16} />
+            Actualizar Foto
+          {/if}
+        </button>
       </form>
     </div>
   </div>
