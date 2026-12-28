@@ -235,6 +235,102 @@
     return m;
   });
 
+  // ── FILTRO Y RESUMEN DE CARGA POR GRUPO EN ASIGNACIONES ─────────────────────
+  let assignTableGroupFilter = $state("");
+  let assignTableRoundFilter = $state<"" | "1" | "2" | "3">("");
+  let assignTableSearch = $state("");
+
+  const artCountByLocCode = $derived.by(() => {
+    const m = new Map<string, number>();
+    for (const u of data.profitLocations || []) {
+      const code = String(u?.co_ubicacion || u?.id || "").trim().toUpperCase();
+      if (code) m.set(code, Number(u?.art_count || 0));
+    }
+    return m;
+  });
+
+  const groupWorkloadSummary = $derived.by(() => {
+    const sites = data.sites || [];
+    return (data.groups || []).map((g: any) => {
+      let r1 = 0;
+      let r2 = 0;
+      let r3 = 0;
+      let artR1 = 0;
+      let artR2 = 0;
+      let artR3 = 0;
+      for (const s of sites) {
+        const locCode = String(s.code || "").trim().toUpperCase();
+        const artCount = artCountByLocCode.get(locCode) || 0;
+        if (assignmentMap.get(`${s.id}::1`)?.group_id === g.id) {
+          r1++;
+          artR1 += artCount;
+        }
+        if (assignmentMap.get(`${s.id}::2`)?.group_id === g.id) {
+          r2++;
+          artR2 += artCount;
+        }
+        if (assignmentMap.get(`${s.id}::3`)?.group_id === g.id) {
+          r3++;
+          artR3 += artCount;
+        }
+      }
+      return {
+        id: g.id,
+        name: g.name,
+        is_round3_group: Boolean(g.is_round3_group),
+        r1,
+        r2,
+        r3,
+        total: r1 + r2 + r3,
+        artR1,
+        artR2,
+        artR3,
+      };
+    });
+  });
+
+  const assignTableGroupOptions = $derived([
+    { value: "__unassigned__", label: "Sin asignar (R1 o R2)" },
+    ...groupOptions,
+  ]);
+
+  const filteredAssignedSites = $derived.by(() => {
+    const sites = data.sites || [];
+    const q = assignTableSearch.trim().toLowerCase();
+    const gFilter = assignTableGroupFilter;
+    const rFilter = assignTableRoundFilter;
+
+    return sites.filter((site: any) => {
+      if (q) {
+        const hay = `${site.code || ""} ${site.name || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+
+      const r1G = assignmentMap.get(`${site.id}::1`)?.group_id || "";
+      const r2G = assignmentMap.get(`${site.id}::2`)?.group_id || "";
+      const r3G = assignmentMap.get(`${site.id}::3`)?.group_id || "";
+
+      if (!gFilter) {
+        if (!rFilter) return true;
+        if (rFilter === "1") return Boolean(r1G);
+        if (rFilter === "2") return Boolean(r2G);
+        return Boolean(r3G);
+      }
+
+      if (gFilter === "__unassigned__") {
+        if (rFilter === "1") return !r1G;
+        if (rFilter === "2") return !r2G;
+        if (rFilter === "3") return !r3G;
+        return !r1G || !r2G;
+      }
+
+      if (rFilter === "1") return r1G === gFilter;
+      if (rFilter === "2") return r2G === gFilter;
+      if (rFilter === "3") return r3G === gFilter;
+      return r1G === gFilter || r2G === gFilter || r3G === gFilter;
+    });
+  });
+
   const groupNameMap = $derived.by(() => {
     const m = new Map<string, string>();
     for (const g of data.groups || []) m.set(g.id, g.name);
@@ -1142,6 +1238,104 @@
           </form>
         </div>
 
+        <!-- RESUMEN DE CARGA Y FILTRO POR GRUPO -->
+        {#if (data.sites || []).length > 0}
+          <div class="glass p-5 rounded-3xl border border-white/5 space-y-4 relative z-20">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onclick={() => (assignTableGroupFilter = "")}
+                class="px-3.5 py-2 rounded-2xl border text-[11px] font-black transition-all cursor-pointer flex items-center gap-2 {assignTableGroupFilter === ''
+                  ? 'bg-brand-600 text-white border-brand-500 shadow-lg shadow-brand-600/20'
+                  : 'bg-surface-base/60 border-border-subtle text-text-muted hover:border-brand-500/30 hover:text-text-base'}"
+              >
+                <span>Todos</span>
+                <span class="px-1.5 py-0.5 rounded-lg text-[10px] {assignTableGroupFilter === '' ? 'bg-white/20 text-white' : 'bg-surface-soft text-text-base'}">
+                  {(data.sites || []).length} ubic.
+                </span>
+              </button>
+
+              {#each groupWorkloadSummary as g}
+                {@const isActive = assignTableGroupFilter === g.id}
+                {@const hasArtEst = g.artR1 > 0 || g.artR2 > 0 || g.artR3 > 0}
+                <button
+                  type="button"
+                  onclick={() => (assignTableGroupFilter = isActive ? "" : g.id)}
+                  class="px-3.5 py-2 rounded-2xl border text-[11px] font-black transition-all cursor-pointer flex flex-wrap items-center gap-1.5 {isActive
+                    ? 'bg-brand-600 text-white border-brand-500 shadow-lg shadow-brand-600/20'
+                    : 'bg-surface-base/60 border-border-subtle text-text-base hover:border-brand-500/30'}"
+                  title={hasArtEst
+                    ? `R1: ${g.r1} ubic. (${g.artR1} art.) · R2: ${g.r2} ubic. (${g.artR2} art.)${g.r3 > 0 ? ` · R3: ${g.r3} ubic. (${g.artR3} art.)` : ''}`
+                    : `R1: ${g.r1} ubic. · R2: ${g.r2} ubic.${g.r3 > 0 ? ` · R3: ${g.r3} ubic.` : ''}`}
+                >
+                  <span>{g.name}</span>
+                  <span class="px-1.5 py-0.5 rounded-lg text-[10px] font-mono {isActive ? 'bg-white/20 text-white' : 'bg-blue-500/10 text-blue-400'}">
+                    R1:{g.r1}
+                  </span>
+                  <span class="px-1.5 py-0.5 rounded-lg text-[10px] font-mono {isActive ? 'bg-white/20 text-white' : 'bg-amber-500/10 text-amber-400'}">
+                    R2:{g.r2}
+                  </span>
+                  {#if g.r3 > 0}
+                    <span class="px-1.5 py-0.5 rounded-lg text-[10px] font-mono {isActive ? 'bg-white/20 text-white' : 'bg-purple-500/10 text-purple-400'}">
+                      R3:{g.r3}
+                    </span>
+                  {/if}
+                  {#if hasArtEst}
+                    <span class="text-[10px] font-bold {isActive ? 'text-white/80' : 'text-text-muted'}">
+                      ({g.artR1 + g.artR2 + g.artR3} art.)
+                    </span>
+                  {/if}
+                </button>
+              {/each}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+              <div class="md:col-span-4">
+                <Combobox
+                  options={assignTableGroupOptions}
+                  bind:value={assignTableGroupFilter}
+                  placeholder="Filtrar por grupo..."
+                  allLabel="Todos los grupos"
+                  icon={Users}
+                  portal={true}
+                  buttonClass="h-10 rounded-2xl text-xs bg-surface-base border border-border-subtle"
+                  class="w-full"
+                />
+              </div>
+              <div class="md:col-span-3 flex items-center gap-1 p-1 rounded-2xl bg-surface-base border border-border-subtle">
+                {#each [
+                  { val: "", label: "Todas" },
+                  { val: "1", label: "R1" },
+                  { val: "2", label: "R2" },
+                  { val: "3", label: "R3" },
+                ] as rOpt}
+                  <button
+                    type="button"
+                    onclick={() => (assignTableRoundFilter = rOpt.val as "" | "1" | "2" | "3")}
+                    class="flex-1 h-8 rounded-xl text-[11px] font-black transition-all cursor-pointer {assignTableRoundFilter === rOpt.val
+                      ? 'bg-brand-600 text-white shadow'
+                      : 'text-text-muted hover:text-text-base'}"
+                  >
+                    {rOpt.label}
+                  </button>
+                {/each}
+              </div>
+              <div class="md:col-span-5 flex items-center gap-3">
+                <div class="flex-1">
+                  <SearchBar
+                    bind:value={assignTableSearch}
+                    placeholder="Buscar ubicación en asignaciones..."
+                    compact={true}
+                  />
+                </div>
+                <span class="text-[11px] font-bold text-text-muted whitespace-nowrap">
+                  {filteredAssignedSites.length} / {(data.sites || []).length}
+                </span>
+              </div>
+            </div>
+          </div>
+        {/if}
+
         <div class="glass rounded-[32px] border border-white/5 overflow-hidden shadow-2xl relative z-10">
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -1154,7 +1348,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-border-subtle/40 text-xs font-semibold">
-                {#each data.sites as site}
+                {#each filteredAssignedSites as site}
                   {@const r1Assign = assignmentMap.get(`${site.id}::1`)}
                   {@const r2Assign = assignmentMap.get(`${site.id}::2`)}
                   {@const r3Assign = assignmentMap.get(`${site.id}::3`)}
@@ -1291,6 +1485,12 @@
                         </div>
                       </td>
                     {/each}
+                  </tr>
+                {:else}
+                  <tr>
+                    <td colspan="4" class="px-5 py-12 text-center text-text-muted font-bold text-xs">
+                      No hay ubicaciones que coincidan con el filtro seleccionado.
+                    </td>
                   </tr>
                 {/each}
               </tbody>

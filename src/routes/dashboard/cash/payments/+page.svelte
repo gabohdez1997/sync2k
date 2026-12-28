@@ -1006,6 +1006,7 @@
   } {
     if (
       !aplicarTimbreFiscal ||
+      isPersonaNaturalClient(selectedClient) ||
       (!isGubernamentalClient(selectedClient) && !allowEditableRetentions) ||
       isCreditDoc(doc?.co_tipo_doc)
     ) {
@@ -1050,6 +1051,7 @@
 
   let totalTimbreFiscalBs = $derived(
     aplicarTimbreFiscal &&
+      !isPersonaNaturalClient(selectedClient) &&
       (isGubernamentalClient(selectedClient) || allowEditableRetentions)
       ? Math.round(
           documentos.reduce((acc, doc) => {
@@ -1063,6 +1065,7 @@
 
   let totalTimbreFiscalUsd = $derived(
     aplicarTimbreFiscal &&
+      !isPersonaNaturalClient(selectedClient) &&
       (isGubernamentalClient(selectedClient) || allowEditableRetentions)
       ? Math.round(
           documentos.reduce((acc, doc) => {
@@ -3386,7 +3389,7 @@
               </div>
             </div>
 
-            {#if isGubernamentalClient(selectedClient) || allowEditableRetentions}
+            {#if !isPersonaNaturalClient(selectedClient) && (isGubernamentalClient(selectedClient) || allowEditableRetentions)}
               <div class="pt-4 border-t border-border-subtle/40">
                 <div
                   class="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 space-y-3 animate-in fade-in duration-200"
@@ -3405,11 +3408,13 @@
                           <span class="font-bold text-sm text-text-base"
                             >Retención Timbre Fiscal ({timbreFiscalShortLabel})</span
                           >
-                          <span
-                            class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
-                          >
-                            Ente Gubernamental
-                          </span>
+                          {#if isGubernamentalClient(selectedClient)}
+                            <span
+                              class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
+                            >
+                              Ente Gubernamental
+                            </span>
+                          {/if}
                         </div>
                         <p class="text-xs text-text-muted mt-0.5">
                           Aplica el {timbreFiscalPorcFormatted}% ({timbreFiscalFactorFormatted}) sobre la base imponible y genera
@@ -4406,7 +4411,7 @@
                             {/if}
                           </div>
 
-                          {#if aplicarTimbreFiscal && (isGubernamentalClient(selectedClient) || allowEditableRetentions) && !isCreditDoc(doc.co_tipo_doc)}
+                          {#if aplicarTimbreFiscal && !isPersonaNaturalClient(selectedClient) && (isGubernamentalClient(selectedClient) || allowEditableRetentions) && !isCreditDoc(doc.co_tipo_doc)}
                             {@const docTimbre = getDocTimbreFiscal(doc)}
                             {#if docTimbre.timbreBs > 0 || allowEditableRetentions}
                               <div
