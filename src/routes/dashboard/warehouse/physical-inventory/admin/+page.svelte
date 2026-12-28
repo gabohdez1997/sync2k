@@ -40,6 +40,7 @@
     CheckSquare,
     Square,
     RefreshCw,
+    Pencil,
   } from "lucide-svelte";
 
   let { data } = $props();
@@ -56,6 +57,11 @@
   let refreshSnapshotModalOpen = $state(false);
   let refreshSnapshotScope = $state<"all" | "uncounted_only">("all");
   let isRefreshingSnapshot = $state(false);
+  let editingGroupId = $state("");
+  let editGroupName = $state("");
+  let editGroupDesc = $state("");
+  let editGroupR3 = $state(false);
+  let addGuestNameByGroup = $state<Record<string, string>>({});
   let newBranchId = $state(data.selectedBranchId || "");
   let newCoAlma = $state(data.warehouses?.[0]?.co_alma || "");
   let newName = $state(`Inventario Anual ${dayjs().format("YYYY")}`);
@@ -1016,43 +1022,123 @@
           {#each data.groups as grp}
             {@const grpMembers = (data.members || []).filter((m: any) => m.group_id === grp.id)}
             <div class="p-4 rounded-2xl bg-surface-base/60 border border-border-subtle space-y-3">
-              <div class="flex items-center justify-between">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-sm font-black text-text-base">{grp.name}</span>
-                    {#if grp.is_round3_group}
-                      <span class="px-2 py-0.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-[10px] font-black text-purple-400 uppercase">
-                        Ronda 3
-                      </span>
-                    {/if}
-                  </div>
-                  {#if grp.description}
-                    <p class="text-[11px] text-text-muted">{grp.description}</p>
-                  {/if}
-                </div>
-                {#if data.canDelete}
+              <div class="flex items-start justify-between gap-2">
+                {#if editingGroupId === grp.id}
                   <form
                     method="POST"
-                    action="?/deleteGroup"
+                    action="?/updateGroup"
                     use:enhance={() => {
                       return async ({ result }) => {
                         if (result.type === "success") {
-                          toast.success("Grupo eliminado.");
+                          toast.success((result.data as any)?.message || "Grupo actualizado.");
+                          editingGroupId = "";
                           await invalidateAll();
                         } else if (result.type === "failure") {
-                          toast.error((result.data as any)?.message || "No se pudo eliminar.");
+                          toast.error((result.data as any)?.message || "No se pudo actualizar el grupo.");
+                        } else if (result.type === "error") {
+                          toast.error((result.error as any)?.message || "Error actualizando grupo.");
                         }
                       };
                     }}
+                    class="flex-1 space-y-2"
                   >
                     <input type="hidden" name="group_id" value={grp.id} />
-                    <button
-                      type="submit"
-                      class="p-2 rounded-xl bg-surface-soft hover:bg-red-500/15 text-text-muted hover:text-red-400 cursor-pointer"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <input type="hidden" name="is_round3_group" value={editGroupR3 ? "true" : "false"} />
+                    <input
+                      type="text"
+                      name="name"
+                      bind:value={editGroupName}
+                      required
+                      placeholder="Nombre del grupo"
+                      class="w-full h-9 px-3 rounded-xl bg-surface-base border border-border-bold text-xs font-black text-text-base"
+                    />
+                    <input
+                      type="text"
+                      name="description"
+                      bind:value={editGroupDesc}
+                      placeholder="Descripción opcional"
+                      class="w-full h-9 px-3 rounded-xl bg-surface-base border border-border-subtle text-xs font-semibold text-text-base"
+                    />
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-text-muted cursor-pointer">
+                        <input type="checkbox" bind:checked={editGroupR3} class="rounded" />
+                        <span>Exclusivo 3er Conteo</span>
+                      </label>
+                      <div class="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onclick={() => (editingGroupId = "")}
+                          class="h-8 px-3 rounded-xl bg-surface-soft text-text-muted text-[11px] font-bold cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={!editGroupName.trim()}
+                          class="h-8 px-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-black uppercase inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                        >
+                          <Save size={12} />
+                          Guardar
+                        </button>
+                      </div>
+                    </div>
                   </form>
+                {:else}
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-black text-text-base">{grp.name}</span>
+                      {#if grp.is_round3_group}
+                        <span class="px-2 py-0.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-[10px] font-black text-purple-400 uppercase">
+                          Ronda 3
+                        </span>
+                      {/if}
+                    </div>
+                    {#if grp.description}
+                      <p class="text-[11px] text-text-muted">{grp.description}</p>
+                    {/if}
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    {#if data.canUpdate}
+                      <button
+                        type="button"
+                        onclick={() => {
+                          editingGroupId = grp.id;
+                          editGroupName = grp.name || "";
+                          editGroupDesc = grp.description || "";
+                          editGroupR3 = Boolean(grp.is_round3_group);
+                        }}
+                        class="p-2 rounded-xl bg-surface-soft hover:bg-amber-500/15 text-text-muted hover:text-amber-400 cursor-pointer"
+                        title="Editar grupo"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    {/if}
+                    {#if data.canDelete}
+                      <form
+                        method="POST"
+                        action="?/deleteGroup"
+                        use:enhance={() => {
+                          return async ({ result }) => {
+                            if (result.type === "success") {
+                              toast.success("Grupo eliminado.");
+                              await invalidateAll();
+                            } else if (result.type === "failure") {
+                              toast.error((result.data as any)?.message || "No se pudo eliminar.");
+                            }
+                          };
+                        }}
+                      >
+                        <input type="hidden" name="group_id" value={grp.id} />
+                        <button
+                          type="submit"
+                          class="p-2 rounded-xl bg-surface-soft hover:bg-red-500/15 text-text-muted hover:text-red-400 cursor-pointer"
+                          title="Eliminar grupo"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </form>
+                    {/if}
+                  </div>
                 {/if}
               </div>
 
@@ -1070,6 +1156,11 @@
                   >
                     <input type="hidden" name="member_id" value={mem.id} />
                     <span>{mem.user_name}</span>
+                    {#if mem.user_email === "apoyo"}
+                      <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 uppercase font-black">
+                        Apoyo
+                      </span>
+                    {/if}
                     <button type="submit" class="text-text-muted hover:text-red-400 cursor-pointer">
                       <X size={12} />
                     </button>
@@ -1117,6 +1208,42 @@
                   class="h-10 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black uppercase cursor-pointer disabled:opacity-40"
                 >
                   Asociar
+                </button>
+              </form>
+
+              <form
+                method="POST"
+                action="?/addGuestMember"
+                use:enhance={() => {
+                  return async ({ result }) => {
+                    if (result.type === "success") {
+                      toast.success((result.data as any)?.message || "Apoyo agregado.");
+                      addGuestNameByGroup = { ...addGuestNameByGroup, [grp.id]: "" };
+                      await invalidateAll();
+                    } else if (result.type === "failure") {
+                      toast.error((result.data as any)?.message || "Error agregando apoyo.");
+                    } else if (result.type === "error") {
+                      toast.error((result.error as any)?.message || "Error agregando apoyo.");
+                    }
+                  };
+                }}
+                class="flex items-center gap-2"
+              >
+                <input type="hidden" name="session_id" value={session.id} />
+                <input type="hidden" name="group_id" value={grp.id} />
+                <input
+                  type="text"
+                  name="guest_name"
+                  bind:value={addGuestNameByGroup[grp.id]}
+                  placeholder="Agregar nombre sin usuario (apoyo)..."
+                  class="flex-1 h-9 px-3 rounded-xl bg-surface-base border border-border-subtle text-xs font-semibold text-text-base"
+                />
+                <button
+                  type="submit"
+                  disabled={!(addGuestNameByGroup[grp.id] || "").trim()}
+                  class="h-9 px-3 rounded-xl bg-surface-soft hover:bg-amber-500/15 border border-border-subtle hover:border-amber-500/30 text-text-base hover:text-amber-400 text-[11px] font-black uppercase cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                >
+                  + Apoyo
                 </button>
               </form>
             </div>

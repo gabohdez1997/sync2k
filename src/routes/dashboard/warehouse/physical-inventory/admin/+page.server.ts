@@ -589,6 +589,31 @@ export const actions: Actions = {
 		return { success: true, message: `Grupo "${name}" creado.` };
 	}, 'create'),
 
+	updateGroup: protectAction('inv_physical_admin', async ({ request, fetch }) => {
+		const supabaseAdmin = getSupabaseAdmin(fetch);
+		const fd = await request.formData();
+		const groupId = String(fd.get('group_id') || '').trim();
+		const name = String(fd.get('name') || '').trim();
+		const description = String(fd.get('description') || '').trim();
+		const isRound3 = String(fd.get('is_round3_group') || 'false') === 'true';
+
+		if (!groupId || !name) {
+			return fail(400, { message: 'ID y nombre del grupo son obligatorios.' });
+		}
+
+		const { error: updErr } = await supabaseAdmin
+			.from('inventory_groups')
+			.update({
+				name,
+				description,
+				is_round3_group: isRound3
+			})
+			.eq('id', groupId);
+
+		if (updErr) return fail(400, { message: updErr.message });
+		return { success: true, message: `Grupo "${name}" actualizado.` };
+	}, 'update'),
+
 	deleteGroup: protectAction('inv_physical_admin', async ({ request, fetch }) => {
 		const supabaseAdmin = getSupabaseAdmin(fetch);
 		const fd = await request.formData();
@@ -649,6 +674,31 @@ export const actions: Actions = {
 
 		if (insErr) return fail(500, { message: insErr.message });
 		return { success: true, message: `Usuario ${userRow.full_name || userRow.email} asignado al grupo.` };
+	}, 'update'),
+
+	addGuestMember: protectAction('inv_physical_admin', async ({ request, fetch }) => {
+		const supabaseAdmin = getSupabaseAdmin(fetch);
+		const fd = await request.formData();
+		const sessionId = String(fd.get('session_id') || '').trim();
+		const groupId = String(fd.get('group_id') || '').trim();
+		const guestName = String(fd.get('guest_name') || '').trim();
+
+		if (!sessionId || !groupId || !guestName) {
+			return fail(400, { message: 'Debe indicar el grupo y el nombre del integrante de apoyo.' });
+		}
+
+		const { error: insErr } = await supabaseAdmin
+			.from('inventory_group_members')
+			.insert({
+				session_id: sessionId,
+				group_id: groupId,
+				user_id: crypto.randomUUID(),
+				user_name: guestName,
+				user_email: 'apoyo'
+			});
+
+		if (insErr) return fail(500, { message: insErr.message });
+		return { success: true, message: `"${guestName}" agregado como apoyo al grupo.` };
 	}, 'update'),
 
 	removeGroupMember: protectAction('inv_physical_admin', async ({ request, fetch }) => {
