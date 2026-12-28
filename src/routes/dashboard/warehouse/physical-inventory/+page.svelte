@@ -1444,6 +1444,11 @@
                                         (result.data as any)?.message ||
                                           "Error guardando.",
                                       );
+                                    } else if (result.type === "error") {
+                                      toast.error(
+                                        (result.error as any)?.message ||
+                                          "Error al procesar la operación.",
+                                      );
                                     }
                                   };
                                 }}
@@ -1508,6 +1513,11 @@
                                       toast.error(
                                         (result.data as any)?.message ||
                                           "No se pudo eliminar.",
+                                      );
+                                    } else if (result.type === "error") {
+                                      toast.error(
+                                        (result.error as any)?.message ||
+                                          "Error al procesar la operación.",
                                       );
                                     }
                                   };

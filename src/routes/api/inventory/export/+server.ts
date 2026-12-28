@@ -30,6 +30,7 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 	const linea = (url.searchParams.get('linea') || '').trim();
 	const sublinea = (url.searchParams.get('sublinea') || '').trim();
 	const categoria = (url.searchParams.get('categoria') || '').trim();
+	const ubicacion = (url.searchParams.get('ubicacion') || '').trim();
 
 	if (!sessionId) {
 		throw error(400, 'Debe especificar el ID de la jornada (session_id).');
@@ -46,11 +47,18 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 		throw error(404, 'Jornada de inventario no encontrada.');
 	}
 
-	const { report } = await loadSessionReconciliation(supabaseAdmin, sessionId, false);
+	const { sites, report } = await loadSessionReconciliation(supabaseAdmin, sessionId, false);
+	const siteCodeById = new Map<string, string>();
+	for (const s of sites || []) {
+		const code = String((s as any)?.code || '').trim().toUpperCase();
+		if (code) siteCodeById.set((s as any).id, code);
+	}
 	const filteredRows = filterReconciliationArticles(report.articles, filterMode, reportMode, search, {
 		linea,
 		sublinea,
-		categoria
+		categoria,
+		ubicacion,
+		siteCodeById
 	});
 	const diffOnlyRows = report.articles.filter((a) => a.status !== 'EXACTO');
 

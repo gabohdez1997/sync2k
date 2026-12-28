@@ -756,12 +756,20 @@ export function filterReconciliationArticles(
   filterMode: string = 'all',
   reportMode: string = 'full',
   search: string = '',
-  extraFilters?: { linea?: string; sublinea?: string; categoria?: string }
+  extraFilters?: {
+    linea?: string;
+    sublinea?: string;
+    categoria?: string;
+    ubicacion?: string;
+    siteCodeById?: Map<string, string>;
+  }
 ): ReconciliationArticleRow[] {
   const q = search.trim().toLowerCase();
   const fLinea = String(extraFilters?.linea || '').trim().toUpperCase();
   const fSublinea = String(extraFilters?.sublinea || '').trim().toUpperCase();
   const fCategoria = String(extraFilters?.categoria || '').trim().toUpperCase();
+  const fUbic = String(extraFilters?.ubicacion || '').trim().toUpperCase();
+  const siteCodeById = extraFilters?.siteCodeById;
 
   return articles.filter((row) => {
     if (fLinea && String(row.co_lin || '').trim().toUpperCase() !== fLinea) {
@@ -772,6 +780,30 @@ export function filterReconciliationArticles(
     }
     if (fCategoria && String(row.co_cat || '').trim().toUpperCase() !== fCategoria) {
       return false;
+    }
+    if (fUbic) {
+      const codes = new Set<string>();
+      for (const c of row.current_profit_locations || []) {
+        const nc = String(c || '').trim().toUpperCase();
+        if (nc) codes.add(nc);
+      }
+      for (const p of row.proposed_locations || []) {
+        const nc = String(p?.code || '').trim().toUpperCase();
+        if (nc) codes.add(nc);
+      }
+      for (const s of row.site_breakdown || []) {
+        for (const c of s.locations || []) {
+          const nc = String(c || '').trim().toUpperCase();
+          if (nc) codes.add(nc);
+        }
+        const sc = siteCodeById?.get(s.site_id);
+        if (sc) codes.add(sc.trim().toUpperCase());
+      }
+      if (fUbic === '__NONE__') {
+        if (codes.size > 0) return false;
+      } else if (!codes.has(fUbic)) {
+        return false;
+      }
     }
     if (q) {
       const haystack = `${row.co_art} ${row.art_des} ${row.modelo} ${row.ref} ${row.lin_des} ${row.cat_des}`.toLowerCase();

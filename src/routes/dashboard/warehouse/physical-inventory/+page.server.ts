@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { protectLoad, protectAction } from '$lib/server/permissions';
+import { protectLoad, protectAction, hasPermission } from '$lib/server/permissions';
 import { AgentClient, getAgentError, checkAgentHealth } from '$lib/server/agent';
 import { getSupabaseAdmin } from '$lib/server/supabase';
 import { getBranchById, getActiveBranches, normalizeAllowDecimalsUnits } from '$lib/server/branches';
@@ -352,6 +352,9 @@ export const actions: Actions = {
 
 	updateEntry: protectAction('inv_physical_count', async ({ request, locals, fetch }) => {
 		const profile = (locals as any).profile;
+		if (!hasPermission(profile, 'inv_physical_count', 'create') && !hasPermission(profile, 'inv_physical_count', 'update')) {
+			return fail(403, { message: 'No tienes permiso para editar registros del conteo.' });
+		}
 		const supabaseAdmin = getSupabaseAdmin(fetch);
 		const fd = await request.formData();
 
@@ -405,10 +408,17 @@ export const actions: Actions = {
 		}
 
 		return { success: true, message: 'Registro actualizado correctamente.' };
-	}, 'update'),
+	}, 'read'),
 
 	deleteEntry: protectAction('inv_physical_count', async ({ request, locals, fetch }) => {
 		const profile = (locals as any).profile;
+		if (
+			!hasPermission(profile, 'inv_physical_count', 'create') &&
+			!hasPermission(profile, 'inv_physical_count', 'update') &&
+			!hasPermission(profile, 'inv_physical_count', 'delete')
+		) {
+			return fail(403, { message: 'No tienes permiso para eliminar registros del conteo.' });
+		}
 		const supabaseAdmin = getSupabaseAdmin(fetch);
 		const fd = await request.formData();
 
@@ -446,7 +456,7 @@ export const actions: Actions = {
 		}
 
 		return { success: true, message: 'Registro eliminado del borrador.' };
-	}, 'delete'),
+	}, 'read'),
 
 	confirmSiteEntries: protectAction('inv_physical_count', async ({ request, locals, fetch }) => {
 		const profile = (locals as any).profile;

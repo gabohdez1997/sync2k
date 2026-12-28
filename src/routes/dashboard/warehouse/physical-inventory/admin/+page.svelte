@@ -82,6 +82,7 @@
   let reportLinea = $state("");
   let reportSublinea = $state("");
   let reportCategoria = $state("");
+  let reportUbicacion = $state("");
   let reportPage = $state(1);
   let reportPageSizeStr = $state("50");
   const reportPageSize = $derived(
@@ -129,6 +130,7 @@
     reportLinea;
     reportSublinea;
     reportCategoria;
+    reportUbicacion;
     reportPageSizeStr;
     reportPage = 1;
   });
@@ -416,11 +418,70 @@
     window.open(`/dashboard/warehouse/locations/qr?${qs.toString()}`, "_blank");
   }
 
+  const siteCodeByIdMap = $derived.by(() => {
+    const m = new Map<string, string>();
+    for (const s of data.sites || []) {
+      const code = String(s.code || "").trim().toUpperCase();
+      if (code) m.set(s.id, code);
+    }
+    return m;
+  });
+
+  const reportUbicacionOptions = $derived.by(() => {
+    const descByCode = new Map<string, string>();
+    for (const u of data.profitLocations || []) {
+      const code = String(u?.co_ubicacion || u?.id || "").trim().toUpperCase();
+      const desc = String(u?.des_ubicacion || u?.descripcion || u?.name || "").trim();
+      if (code && !descByCode.has(code)) descByCode.set(code, desc);
+    }
+    for (const s of data.sites || []) {
+      const code = String(s?.code || "").trim().toUpperCase();
+      const desc = String(s?.name || "").trim();
+      if (code && (!descByCode.has(code) || !descByCode.get(code))) descByCode.set(code, desc);
+    }
+
+    const usedCodes = new Map<string, string>();
+    for (const s of data.sites || []) {
+      const code = String(s?.code || "").trim().toUpperCase();
+      if (code) usedCodes.set(code, descByCode.get(code) || String(s?.name || "").trim());
+    }
+    for (const row of allArticles) {
+      for (const c of row.current_profit_locations || []) {
+        const code = String(c || "").trim().toUpperCase();
+        if (code && !usedCodes.has(code)) usedCodes.set(code, descByCode.get(code) || "");
+      }
+      for (const p of row.proposed_locations || []) {
+        const code = String(p?.code || "").trim().toUpperCase();
+        if (code && !usedCodes.has(code)) {
+          usedCodes.set(code, String(p?.desc || descByCode.get(code) || "").trim());
+        }
+      }
+      for (const sb of row.site_breakdown || []) {
+        for (const c of sb.locations || []) {
+          const code = String(c || "").trim().toUpperCase();
+          if (code && !usedCodes.has(code)) usedCodes.set(code, descByCode.get(code) || "");
+        }
+        const sc = siteCodeByIdMap.get(sb.site_id);
+        if (sc && !usedCodes.has(sc)) usedCodes.set(sc, descByCode.get(sc) || "");
+      }
+    }
+
+    const sorted = [...usedCodes.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
+      .map(([code, desc]) => ({
+        value: code,
+        label: desc && desc !== code ? `${code} - ${desc}` : code,
+      }));
+
+    return [{ value: "__NONE__", label: "Sin ubicación" }, ...sorted];
+  });
+
   const filteredReportArticles = $derived.by(() => {
     const q = reportSearch.trim().toLowerCase();
     const fLin = reportLinea.trim().toUpperCase();
     const fSubl = reportSublinea.trim().toUpperCase();
     const fCat = reportCategoria.trim().toUpperCase();
+    const fUbic = reportUbicacion.trim().toUpperCase();
     const EPS = 0.0001;
     return allArticles.filter((row: any) => {
       if (fLin && String(row.co_lin || "").trim().toUpperCase() !== fLin) {
@@ -431,6 +492,30 @@
       }
       if (fCat && String(row.co_cat || "").trim().toUpperCase() !== fCat) {
         return false;
+      }
+      if (fUbic) {
+        const codes = new Set<string>();
+        for (const c of row.current_profit_locations || []) {
+          const nc = String(c || "").trim().toUpperCase();
+          if (nc) codes.add(nc);
+        }
+        for (const p of row.proposed_locations || []) {
+          const nc = String(p?.code || "").trim().toUpperCase();
+          if (nc) codes.add(nc);
+        }
+        for (const sb of row.site_breakdown || []) {
+          for (const c of sb.locations || []) {
+            const nc = String(c || "").trim().toUpperCase();
+            if (nc) codes.add(nc);
+          }
+          const sc = siteCodeByIdMap.get(sb.site_id);
+          if (sc) codes.add(sc);
+        }
+        if (fUbic === "__NONE__") {
+          if (codes.size > 0) return false;
+        } else if (!codes.has(fUbic)) {
+          return false;
+        }
       }
       if (q) {
         const hay = `${row.co_art} ${row.art_des} ${row.modelo} ${row.ref} ${row.lin_des} ${row.cat_des}`.toLowerCase();
@@ -596,6 +681,7 @@
     if (reportLinea.trim()) qs.set("linea", reportLinea.trim());
     if (reportSublinea.trim()) qs.set("sublinea", reportSublinea.trim());
     if (reportCategoria.trim()) qs.set("categoria", reportCategoria.trim());
+    if (reportUbicacion.trim()) qs.set("ubicacion", reportUbicacion.trim());
     window.open(`/api/inventory/export?${qs.toString()}`, "_blank");
   }
 
@@ -609,6 +695,7 @@
     if (reportLinea.trim()) qs.set("linea", reportLinea.trim());
     if (reportSublinea.trim()) qs.set("sublinea", reportSublinea.trim());
     if (reportCategoria.trim()) qs.set("categoria", reportCategoria.trim());
+    if (reportUbicacion.trim()) qs.set("ubicacion", reportUbicacion.trim());
     window.open(
       `/dashboard/warehouse/physical-inventory/admin/${encodeURIComponent(session.id)}/print?${qs.toString()}`,
       "_blank",
@@ -1581,7 +1668,20 @@
                 />
               </div>
 
-              <div class="lg:col-span-3">
+              <div class="lg:col-span-2">
+                <Combobox
+                  options={reportUbicacionOptions}
+                  bind:value={reportUbicacion}
+                  placeholder="Ubicaciones (Todas)"
+                  allLabel="Ubicaciones (Todas)"
+                  icon={MapPin}
+                  portal={true}
+                  buttonClass="h-10"
+                  class="w-full"
+                />
+              </div>
+
+              <div class="lg:col-span-2">
                 <Combobox
                   options={lineaOptions}
                   bind:value={reportLinea}
@@ -1593,7 +1693,7 @@
                 />
               </div>
 
-              <div class="lg:col-span-3">
+              <div class="lg:col-span-2">
                 <Combobox
                   options={sublineaOptions}
                   bind:value={reportSublinea}
@@ -1653,7 +1753,7 @@
                     <td colspan="12" class="px-6 py-16 text-center text-text-muted">
                       <Package size={36} class="mx-auto mb-3 opacity-30" />
                       <p class="font-bold text-sm">No se encontraron artículos con los filtros aplicados</p>
-                      {#if reportSearch || reportLinea || reportSublinea || reportCategoria || filterMode !== "all"}
+                      {#if reportSearch || reportLinea || reportSublinea || reportCategoria || reportUbicacion || filterMode !== "all"}
                         <button
                           type="button"
                           onclick={() => {
@@ -1661,6 +1761,7 @@
                             reportLinea = "";
                             reportSublinea = "";
                             reportCategoria = "";
+                            reportUbicacion = "";
                             filterMode = "all";
                           }}
                           class="mt-3 px-4 py-2 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 text-xs font-black cursor-pointer"
