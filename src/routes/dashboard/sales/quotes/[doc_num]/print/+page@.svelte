@@ -3,6 +3,14 @@
     import "dayjs/locale/es";
     import { onMount } from "svelte";
     import { estimateRowWeight, paginatePrintItems } from "$lib/utils/printPagination";
+    import {
+        isContribuyenteEspecialClient,
+        canClientRetainIslr,
+        resolveServiceIslrRatesFromTabulador,
+        getEffectivePorcEsp,
+        isFleteServiceItem,
+        isCorteOrService09Item,
+    } from "$lib/retention-eligibility";
     import type { PageData } from "./$types";
 
     dayjs.locale("es");
@@ -48,9 +56,9 @@
         return tasa > 0 ? bs / tasa : om;
     }
 
-    // --- CÁLCULO DE RETENCIÓN DE IVA ---
-    const porcEsp = Number(quote?.porc_esp || 0);
-    const isContribEspecial = Boolean(quote?.contribu_e) || porcEsp > 0;
+    // --- CÁLCULO DE RETENCIONES (IVA E ISLR DESGLOSADO) ---
+    const porcEsp = getEffectivePorcEsp(quote);
+    const isContribEspecial = isContribuyenteEspecialClient(quote);
 
     const rawBruto = Number(quote?.total_bruto || 0);
     const rawImp = Number(quote?.monto_imp || 0);
@@ -63,25 +71,111 @@
             : quote?.tasa || 1,
     );
 
+    // Una cotización es fiscal si tiene IVA (> 0) o si todos sus renglones son exclusivamente flete (0901, exento de IVA)
+    const hasNonFleteItems = allItems.some((it: any) => !isFleteServiceItem(it));
+    const isFiscalQuote =
+        allItems.length > 0 &&
+        (rawImp > 0 || !hasNonFleteItems) &&
+        !(quote?.contrib === false || quote?.contrib === 0);
+
+    const canRetainIva = isFiscalQuote && isContribEspecial;
+    const canRetainIslr = isFiscalQuote && canClientRetainIslr(quote);
+    const islrRates = resolveServiceIslrRatesFromTabulador(
+        quote,
+        (data as any).conceptosIslr,
+        (data as any).tabuladores,
+        (data as any).allowedIslrConcepts,
+    );
+
+    // Calcular bases de servicios 09 para retención de ISLR por renglón
+    let fleteBaseUSD = 0;
+    let fleteBaseBS = 0;
+    let corteBaseUSD = 0;
+    let corteBaseBS = 0;
+
+    allItems.forEach((item: any) => {
+        const unitPrice = getItemUnitPrice(item);
+        const lineUSD = Number(item.cantidad || 0) * unitPrice;
+        const lineBS = Number(item.total_renglon) || (lineUSD * tasaDoc);
+
+        if (isFleteServiceItem(item)) {
+            fleteBaseUSD += lineUSD;
+            fleteBaseBS += lineBS;
+        } else if (isCorteOrService09Item(item)) {
+            corteBaseUSD += lineUSD;
+            corteBaseBS += lineBS;
+        }
+    });
+
+    const calcIslr = (
+        base: number,
+        porcBase: number,
+        porcRet: number,
+        sustraendo: number,
+    ) =>
+        canRetainIslr && base > 0 && porcRet > 0
+            ? Math.max(
+                  0,
+                  base * ((porcBase || 100) / 100) * (porcRet / 100) -
+                      Math.max(0, sustraendo),
+              )
+            : 0;
+
+    const sustraenFleteUSD = tasaDoc > 0 ? islrRates.sustraenFleteBs / tasaDoc : 0;
+    const sustraenCorteUSD = tasaDoc > 0 ? islrRates.sustraenCorteBs / tasaDoc : 0;
+
     // USD Mode
     const subtotalUSD = rawBruto / tasaDoc;
     const ivaUSD = rawImp / tasaDoc;
     const totalFacturaUSD = rawNeto / tasaDoc;
-    const hasRetention = isContribEspecial && porcEsp > 0 && rawImp > 0;
-    const retencionUSD = hasRetention ? (ivaUSD * porcEsp) / 100 : 0;
-    const totalAPagarUSD = totalFacturaUSD - retencionUSD;
+    const hasIvaRetention = canRetainIva && porcEsp > 0 && rawImp > 0;
+    const retencionUSD = hasIvaRetention ? (ivaUSD * porcEsp) / 100 : 0;
+
+    const retencionFleteUSD = calcIslr(
+        fleteBaseUSD,
+        islrRates.porcBaseFlete,
+        islrRates.porcFlete,
+        sustraenFleteUSD,
+    );
+    const hasFleteRetention = retencionFleteUSD > 0;
+
+    const retencionCorteUSD = calcIslr(
+        corteBaseUSD,
+        islrRates.porcBaseCorte,
+        islrRates.porcCorte,
+        sustraenCorteUSD,
+    );
+    const hasCorteRetention = retencionCorteUSD > 0;
+
+    const hasIslrRetention = hasFleteRetention || hasCorteRetention;
+    const hasRetention = hasIvaRetention || hasIslrRetention;
+    const totalAPagarUSD = totalFacturaUSD - retencionUSD - retencionFleteUSD - retencionCorteUSD;
 
     // Bs Mode
     const subtotalBS = rawBruto;
     const ivaBS = rawImp;
     const totalFacturaBS = rawNeto;
-    const retencionBS = hasRetention ? (ivaBS * porcEsp) / 100 : 0;
-    const totalAPagarBS = totalFacturaBS - retencionBS;
+    const retencionBS = hasIvaRetention ? (ivaBS * porcEsp) / 100 : 0;
+    const retencionFleteBS = calcIslr(
+        fleteBaseBS,
+        islrRates.porcBaseFlete,
+        islrRates.porcFlete,
+        islrRates.sustraenFleteBs,
+    );
+    const retencionCorteBS = calcIslr(
+        corteBaseBS,
+        islrRates.porcBaseCorte,
+        islrRates.porcCorte,
+        islrRates.sustraenCorteBs,
+    );
+    const totalAPagarBS = totalFacturaBS - retencionBS - retencionFleteBS - retencionCorteBS;
     const totalAPagarUSDRef = totalAPagarBS / tasaRef;
 
-    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador) ---
+    // --- PAGINACIÓN INTELIGENTE CALIBRADA (peso real por líneas + reserva para totalizador/retenciones) ---
+    const retentionRowsCount = (hasIvaRetention ? 1 : 0) + (hasFleteRetention ? 1 : 0) + (hasCorteRetention ? 1 : 0);
+    const CAPACITY_WITH_TOTALS = retentionRowsCount >= 2 ? 28 : (retentionRowsCount === 1 ? 29 : 30);
     const pages = paginatePrintItems(allItems, {
-        capacityWithTotals: 30,
+        capacityWithTotals: CAPACITY_WITH_TOTALS,
         capacityWithoutTotals: 41,
         minItemsOnLastPage: 2,
         getWeight: (item: any) =>
@@ -382,16 +476,46 @@
                                                 )}</span
                                             >
                                         </div>
-                                        <div
-                                            class="total-row text-amber-600 font-bold"
-                                        >
-                                            <span>Retención ({porcEsp}%)</span>
-                                            <span
-                                                >- {formatCurrency(
-                                                    retencionUSD,
-                                                )}</span
+                                        {#if hasIvaRetention}
+                                            <div
+                                                class="total-row text-amber-600 font-bold"
                                             >
-                                        </div>
+                                                <span
+                                                    >{hasIslrRetention
+                                                        ? `Retención IVA (${porcEsp}%)`
+                                                        : `Retención (${porcEsp}%)`}</span
+                                                >
+                                                <span
+                                                    >- {formatCurrency(
+                                                        retencionUSD,
+                                                    )}</span
+                                                >
+                                            </div>
+                                        {/if}
+                                        {#if hasFleteRetention}
+                                            <div
+                                                class="total-row text-amber-600 font-bold"
+                                            >
+                                                <span>Ret. ISLR ({islrRates.porcFlete}% Flete)</span>
+                                                <span
+                                                    >- {formatCurrency(
+                                                        retencionFleteUSD,
+                                                    )}</span
+                                                >
+                                            </div>
+                                        {/if}
+                                        {#if hasCorteRetention}
+                                            <div
+                                                class="total-row text-amber-600 font-bold"
+                                            >
+                                                <span>Ret. ISLR ({islrRates.porcCorte}% Corte)</span>
+                                                <span
+                                                    >- {formatCurrency(
+                                                        retencionCorteUSD,
+                                                    )}</span
+                                                >
+                                            </div>
+                                        {/if}
                                         <div class="grand-total-outline">
                                             <div class="bs-total">
                                                 <span class="label"
@@ -439,16 +563,46 @@
                                                 )}</span
                                             >
                                         </div>
-                                        <div
-                                            class="total-row text-amber-600 font-bold"
-                                        >
-                                            <span>Retención ({porcEsp}%)</span>
-                                            <span
-                                                >- {formatCurrency(
-                                                    retencionBS,
-                                                )}</span
+                                        {#if hasIvaRetention}
+                                            <div
+                                                class="total-row text-amber-600 font-bold"
                                             >
-                                        </div>
+                                                <span
+                                                    >{hasIslrRetention
+                                                        ? `Retención IVA (${porcEsp}%)`
+                                                        : `Retención (${porcEsp}%)`}</span
+                                                >
+                                                <span
+                                                    >- {formatCurrency(
+                                                        retencionBS,
+                                                    )}</span
+                                                >
+                                            </div>
+                                        {/if}
+                                        {#if hasFleteRetention}
+                                            <div
+                                                class="total-row text-amber-600 font-bold"
+                                            >
+                                                <span>Ret. ISLR ({islrRates.porcFlete}% Flete)</span>
+                                                <span
+                                                    >- {formatCurrency(
+                                                        retencionFleteBS,
+                                                    )}</span
+                                                >
+                                            </div>
+                                        {/if}
+                                        {#if hasCorteRetention}
+                                            <div
+                                                class="total-row text-amber-600 font-bold"
+                                            >
+                                                <span>Ret. ISLR ({islrRates.porcCorte}% Corte)</span>
+                                                <span
+                                                    >- {formatCurrency(
+                                                        retencionCorteBS,
+                                                    )}</span
+                                                >
+                                            </div>
+                                        {/if}
                                         <div class="grand-total-outline">
                                             <div class="bs-total">
                                                 <span class="label"

@@ -57,7 +57,11 @@
     isPersonaNaturalClient,
     inferTipoPerFromRif,
     isContribuyenteEspecialClient,
+    canClientRetainIslr,
+    resolveServiceIslrRatesFromTabulador,
     getEffectivePorcEsp,
+    isFleteServiceItem,
+    isCorteOrService09Item,
   } from "$lib/retention-eligibility";
   import type { PageData } from "./$types";
   import { resolveArticleImageUrl } from "$lib/utils/articleImage";
@@ -1206,7 +1210,13 @@
     let ivaUSD = 0;
     let ivaBS = 0;
 
+    let fleteBaseUSD = 0;
+    let fleteBaseBS = 0;
+    let corteBaseUSD = 0;
+    let corteBaseBS = 0;
+
     cart.forEach((item) => {
+      const isFlete = isFleteServiceItem(item);
       const isStrictlyExempt = isExemptArticle(item);
 
       const rate = isStrictlyExempt ? 0 : quoteTaxRate;
@@ -1223,22 +1233,104 @@
       subBS += baseBS;
       ivaUSD += baseUSD * (rate / 100);
       ivaBS += baseBS * (rate / 100);
+
+      if (isFlete) {
+        fleteBaseUSD += baseUSD;
+        fleteBaseBS += baseBS;
+      } else if (isCorteOrService09Item(item)) {
+        corteBaseUSD += baseUSD;
+        corteBaseBS += baseBS;
+      }
     });
 
-    const porcEsp = getEffectivePorcEsp(selectedClient);
-    const retencionUSD = ivaUSD * (porcEsp / 100);
-    const retencionBS = ivaBS * (porcEsp / 100);
+    const isFiscalQuote = quoteTaxRate > 0;
+    const canRetainIva =
+      isFiscalQuote && isContribuyenteEspecialClient(selectedClient);
+    const canRetainIslr = isFiscalQuote && canClientRetainIslr(selectedClient);
+    const porcEsp = isFiscalQuote ? getEffectivePorcEsp(selectedClient) : 0;
+    const retencionUSD = canRetainIva ? ivaUSD * (porcEsp / 100) : 0;
+    const retencionBS = canRetainIva ? ivaBS * (porcEsp / 100) : 0;
+
+    const effectiveTasa =
+      subUSD > 0 && subBS > 0
+        ? subBS / subUSD
+        : Number(
+            cart[0]?.tasa ||
+              data.preloadedQuote?.tasa_actual ||
+              data.preloadedQuote?.tasa ||
+              1,
+          );
+    const islrRates = resolveServiceIslrRatesFromTabulador(
+      selectedClient,
+      (data as any).conceptosIslr,
+      (data as any).tabuladores,
+      (data as any).allowedIslrConcepts,
+    );
+    const calcIslr = (
+      base: number,
+      porcBase: number,
+      porcRet: number,
+      sustraendo: number,
+    ) =>
+      canRetainIslr && base > 0 && porcRet > 0
+        ? Math.max(
+            0,
+            base * ((porcBase || 100) / 100) * (porcRet / 100) -
+              Math.max(0, sustraendo),
+          )
+        : 0;
+
+    const sustraenFleteUSD =
+      effectiveTasa > 0 ? islrRates.sustraenFleteBs / effectiveTasa : 0;
+    const sustraenCorteUSD =
+      effectiveTasa > 0 ? islrRates.sustraenCorteBs / effectiveTasa : 0;
+
+    const retencionFleteUSD = calcIslr(
+      fleteBaseUSD,
+      islrRates.porcBaseFlete,
+      islrRates.porcFlete,
+      sustraenFleteUSD,
+    );
+    const retencionFleteBS = calcIslr(
+      fleteBaseBS,
+      islrRates.porcBaseFlete,
+      islrRates.porcFlete,
+      islrRates.sustraenFleteBs,
+    );
+
+    const retencionCorteUSD = calcIslr(
+      corteBaseUSD,
+      islrRates.porcBaseCorte,
+      islrRates.porcCorte,
+      sustraenCorteUSD,
+    );
+    const retencionCorteBS = calcIslr(
+      corteBaseBS,
+      islrRates.porcBaseCorte,
+      islrRates.porcCorte,
+      islrRates.sustraenCorteBs,
+    );
+
+    const retencionIslrUSD = retencionFleteUSD + retencionCorteUSD;
+    const retencionIslrBS = retencionFleteBS + retencionCorteBS;
 
     const totalFacturaUSD = subUSD + ivaUSD;
     const totalFacturaBS = subBS + ivaBS;
 
-    const totalUSD = totalFacturaUSD - retencionUSD;
-    const totalBS = totalFacturaBS - retencionBS;
+    const totalUSD = totalFacturaUSD - retencionUSD - retencionIslrUSD;
+    const totalBS = totalFacturaBS - retencionBS - retencionIslrBS;
 
     return {
       subtotal: showUSD ? subUSD : subBS,
       iva: showUSD ? ivaUSD : ivaBS,
       retencion: showUSD ? retencionUSD : retencionBS,
+      retencionIslr: showUSD ? retencionIslrUSD : retencionIslrBS,
+      retencionFlete: showUSD ? retencionFleteUSD : retencionFleteBS,
+      retencionCorte: showUSD ? retencionCorteUSD : retencionCorteBS,
+      porcFlete: islrRates.porcFlete,
+      porcCorte: islrRates.porcCorte,
+      fleteBase: showUSD ? fleteBaseUSD : fleteBaseBS,
+      corteBase: showUSD ? corteBaseUSD : corteBaseBS,
       porc_esp: porcEsp,
       totalFactura: showUSD ? totalFacturaUSD : totalFacturaBS,
       total: showUSD ? totalUSD : totalBS,
@@ -1248,6 +1340,9 @@
           sub: subUSD,
           iva: ivaUSD,
           retencion: retencionUSD,
+          retencionIslr: retencionIslrUSD,
+          retencionFlete: retencionFleteUSD,
+          retencionCorte: retencionCorteUSD,
           totalFactura: totalFacturaUSD,
           total: totalUSD,
         },
@@ -1255,6 +1350,9 @@
           sub: subBS,
           iva: ivaBS,
           retencion: retencionBS,
+          retencionIslr: retencionIslrBS,
+          retencionFlete: retencionFleteBS,
+          retencionCorte: retencionCorteBS,
           totalFactura: totalFacturaBS,
           total: totalBS,
         },
@@ -3087,10 +3185,46 @@
                     class="flex justify-between items-center text-base font-bold text-amber-500/90"
                     transition:slide
                   >
-                    <span>Retención ({totals().porc_esp}%)</span>
+                    <span
+                      >{totals().retencionIslr > 0
+                        ? `Retención IVA (${totals().porc_esp}%)`
+                        : `Retención (${totals().porc_esp}%)`}</span
+                    >
                     <span class="font-mono"
                       >- {totals().symbol}
                       {totals().retencion.toLocaleString("de-DE", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}</span
+                    >
+                  </div>
+                {/if}
+
+                {#if totals().retencionFlete > 0}
+                  <div
+                    class="flex justify-between items-center text-base font-bold text-amber-500/90"
+                    transition:slide
+                  >
+                    <span>Retención ISLR ({totals().porcFlete}% - Flete)</span>
+                    <span class="font-mono"
+                      >- {totals().symbol}
+                      {totals().retencionFlete.toLocaleString("de-DE", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}</span
+                    >
+                  </div>
+                {/if}
+
+                {#if totals().retencionCorte > 0}
+                  <div
+                    class="flex justify-between items-center text-base font-bold text-amber-500/90"
+                    transition:slide
+                  >
+                    <span>Retención ISLR ({totals().porcCorte}% - Corte)</span>
+                    <span class="font-mono"
+                      >- {totals().symbol}
+                      {totals().retencionCorte.toLocaleString("de-DE", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}</span

@@ -22,9 +22,12 @@ export const load: PageServerLoad = protectLoad('sales_quotes', async ({ params,
             throw error(404, 'No se encontró la configuración de la sucursal.');
         }
 
-        // 2. Obtener datos de la cotización desde el Agente
+        // 2. Obtener datos de la cotización y tabulador ISLR desde el Agente
         const agentClient = new AgentClient({ slug: branch.id, ...branch } as any, locals.profile || undefined, fetch);
-        const res = await agentClient.request(`/cotizaciones/${encodeURIComponent(doc_num)}`);
+        const [res, islrRes] = await Promise.all([
+            agentClient.request(`/cotizaciones/${encodeURIComponent(doc_num)}`),
+            agentClient.request<any>('/pagos/conceptos-islr').catch(() => null)
+        ]);
         
         if (!res.success || !res.data) {
             throw error(404, res?.message || 'No se pudo obtener el detalle de la cotización desde el agente.');
@@ -58,8 +61,12 @@ export const load: PageServerLoad = protectLoad('sales_quotes', async ({ params,
                 if (clientRes.success && clientRes.data) {
                     const clientData = Array.isArray(clientRes.data) ? clientRes.data[0] : clientRes.data;
                     quote.cli_dir = clientData.direc1 || clientData.direc2 || quote.cli_dir;
+                    quote.rif = clientData.rif || quote.rif;
+                    quote.tipo_per = clientData.tipo_per ?? quote.tipo_per;
+                    quote.contrib = clientData.contrib ?? quote.contrib;
                     quote.contribu_e = clientData.contribu_e;
                     quote.porc_esp = clientData.porc_esp;
+                    quote.co_tab = clientData.co_tab ?? quote.co_tab;
                 }
             } catch (e) {
                 console.warn('[PRINT-QUOTE] Warning fetching extra client data:', e);
@@ -75,10 +82,18 @@ export const load: PageServerLoad = protectLoad('sales_quotes', async ({ params,
             console.warn('[PRINT-QUOTE] Warning fetching system_settings:', e);
         }
 
+        const allowedIslrConcepts: string[] =
+            (branch as any)?.allowed_islr_concepts ||
+            (branch as any)?.sql_config?.profit_defaults?.allowed_islr_concepts ||
+            [];
+
         return {
             quote,
             branch,
             settings: settings || {},
+            conceptosIslr: (islrRes as any)?.data || [],
+            tabuladores: (islrRes as any)?.tabuladores || [],
+            allowedIslrConcepts,
             title: `Cotización ${doc_num}`
         };
 

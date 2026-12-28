@@ -22,12 +22,12 @@ export const load: PageServerLoad = protectLoad('sales_quotes', async ({ url, lo
 
 	try {
 		const allowedBranches = profile.allowed_branches || [];
-		if (allowedBranches.length === 0) return { articles: [], branches: [], error: 'No tienes sucursales asignadas.' };
+		if (allowedBranches.length === 0) return { articles: [], branches: [], conceptosIslr: [], tabuladores: [], allowedIslrConcepts: [], error: 'No tienes sucursales asignadas.' };
 
 		const urlBranchId = url.searchParams.get('branch_id');
 		const selectedBranch = urlBranchId ? allowedBranches.find(b => b.id === urlBranchId) : allowedBranches[0];
 
-		if (!selectedBranch || !selectedBranch.agent_url) return { articles: [], branches: allowedBranches, error: 'Sucursal no configurada.' };
+		if (!selectedBranch || !selectedBranch.agent_url) return { articles: [], branches: allowedBranches, conceptosIslr: [], tabuladores: [], allowedIslrConcepts: [], error: 'Sucursal no configurada.' };
 
 		const agentClient = new AgentClient({
 			slug: selectedBranch.id, agent_url: selectedBranch.agent_url, agent_api_key: selectedBranch.agent_token
@@ -38,15 +38,22 @@ export const load: PageServerLoad = protectLoad('sales_quotes', async ({ url, lo
 		let categorias: any[] = [];
 		let zonas: any[] = [];
 		let tiposCliente: any[] = [];
+		let conceptosIslr: any[] = [];
+		let tabuladores: any[] = [];
+		const allowedIslrConcepts: string[] =
+			(selectedBranch as any).allowed_islr_concepts ||
+			(selectedBranch as any).sql_config?.profit_defaults?.allowed_islr_concepts ||
+			[];
 		let loadError: string | null = null;
 
 		try {
-			const [almaRes, lineasRes, catsRes, zonRes, tcRes] = await Promise.all([
+			const [almaRes, lineasRes, catsRes, zonRes, tcRes, islrRes] = await Promise.all([
 				agentClient.request<any>('/catalogos/almacenes').catch((e: any) => ({ success: false, message: e?.message })),
 				agentClient.request<any>('/catalogos/lineas').catch((e: any) => ({ success: false, message: e?.message })),
 				agentClient.request<any>('/catalogos/categorias').catch(() => ({ data: [] })),
 				agentClient.getZonas().catch(() => ({ data: [] })),
-				agentClient.getTiposCliente().catch(() => ({ data: [] }))
+				agentClient.getTiposCliente().catch(() => ({ data: [] })),
+				agentClient.request<any>('/pagos/conceptos-islr').catch(() => null)
 			]);
 			loadError = getAgentError(almaRes) || getAgentError(lineasRes);
 			warehouseList = (almaRes as any).data || (almaRes as any).items || (Array.isArray(almaRes) ? almaRes : []);
@@ -54,6 +61,8 @@ export const load: PageServerLoad = protectLoad('sales_quotes', async ({ url, lo
 			categorias = (catsRes as any).data || (catsRes as any).items || (Array.isArray(catsRes) ? catsRes : []);
 			zonas = (zonRes as any).data || (zonRes as any).items || (Array.isArray(zonRes) ? zonRes : []);
 			tiposCliente = (tcRes as any).data || (tcRes as any).items || (Array.isArray(tcRes) ? tcRes : []);
+			conceptosIslr = (islrRes as any)?.data || [];
+			tabuladores = (islrRes as any)?.tabuladores || [];
 		} catch (e: any) {
 			console.error('[QUOTES] Catalog fetch error:', e);
 			loadError = e?.message || 'No se pudo conectar con el agente de la sucursal.';
@@ -87,11 +96,12 @@ export const load: PageServerLoad = protectLoad('sales_quotes', async ({ url, lo
 		return {
 			articles: [], pagination: { total: 0, page: 1, limit: 12, totalPages: 0 },
 			branches: allowedBranches, selectedBranchId: selectedBranch.id, preloadedQuote,
+			conceptosIslr, tabuladores, allowedIslrConcepts,
 			error: loadError,
 			context: { branchId: selectedBranch.id, warehouseId: '', finalWarehouseIds, lineas, categorias, zonas, tiposCliente, warehouses: allowedWarehousesForBranch }
 		};
 	} catch (err: any) {
-		return { articles: [], pagination: { total: 0, page: 1, limit: 12, totalPages: 1 }, error: 'Error: ' + err.message, context: { branches: [] } };
+		return { articles: [], pagination: { total: 0, page: 1, limit: 12, totalPages: 1 }, conceptosIslr: [], tabuladores: [], allowedIslrConcepts: [], error: 'Error: ' + err.message, context: { branches: [] } };
 	}
 });
 
