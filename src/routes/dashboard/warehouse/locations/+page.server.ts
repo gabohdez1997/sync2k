@@ -486,5 +486,75 @@ export const actions: Actions = {
 		} catch (err: any) {
 			return fail(500, { message: err?.message || 'Error actualizando ubicación.' });
 		}
-	}, 'update')
+	}, 'update'),
+
+	deleteLocation: protectAction('sec_articles', async ({ request, locals, fetch }) => {
+		const fd = await request.formData();
+		const branchId = String(fd.get('branchId') || fd.get('branch_id') || '').trim();
+		const coUbicacion = String(fd.get('co_ubicacion') || '').trim().toUpperCase();
+
+		if (!branchId || !coUbicacion) {
+			return fail(400, { message: 'Sucursal y código de ubicación son obligatorios.' });
+		}
+
+		const userProfile = locals.profile;
+		if (!userProfile) return fail(401, { message: 'Sesión inválida o expirada.' });
+
+		const allowedBranchIds = (userProfile.allowed_branches as any[] || []).map(b => typeof b === 'object' ? b.id : b);
+		if (allowedBranchIds.length > 0 && !allowedBranchIds.includes(branchId)) {
+			return fail(403, { message: 'No tienes permiso para operar en esta sede.' });
+		}
+
+		try {
+			const { data: dbBranch, error: branchErr } = await supabaseAdmin
+				.from('branches')
+				.select('id, name, agent_url, agent_token')
+				.eq('id', branchId)
+				.single();
+
+			if (branchErr || !dbBranch?.agent_url) {
+				return fail(400, { message: 'Sucursal sin configuración de agente.' });
+			}
+
+			const agentClient = new AgentClient(
+				{ slug: dbBranch.id, agent_url: dbBranch.agent_url as string, agent_api_key: dbBranch.agent_token },
+				userProfile,
+				fetch
+			);
+
+			const res = (await agentClient.request(
+				`/ubicaciones/${encodeURIComponent(coUbicacion)}?sede=${encodeURIComponent(branchId)}`,
+				{ method: 'DELETE' }
+			)) as any;
+
+			if (!res?.success) {
+				const message =
+					res?.results?.[0]?.error ||
+					res?.message ||
+					res?.error ||
+					'No se pudo eliminar la ubicación en Profit Plus.';
+				return fail(400, { message });
+			}
+
+			await logAction({
+				uid: userProfile.id ?? null,
+				user_email: userProfile.email ?? 'system',
+				action: 'DELETE',
+				module: 'UBICACIONES',
+				record_id: coUbicacion,
+				branch_id: branchId,
+				old_data: { co_ubicacion: coUbicacion },
+				new_data: null,
+				source: 'cloud'
+			});
+
+			return {
+				success: true,
+				deletedCode: coUbicacion,
+				message: `Ubicación ${coUbicacion} eliminada correctamente.`
+			};
+		} catch (err: any) {
+			return fail(500, { message: err?.message || 'Error eliminando ubicación.' });
+		}
+	}, 'delete')
 };

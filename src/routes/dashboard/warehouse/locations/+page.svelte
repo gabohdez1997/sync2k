@@ -23,6 +23,7 @@
     Pencil,
     QrCode,
     Loader2,
+    Trash2,
   } from "lucide-svelte";
   import { toast } from "svelte-sonner";
   import Combobox from "$lib/components/ui/Combobox.svelte";
@@ -37,6 +38,7 @@
   // Permisos CRUD del usuario para esta sección
   const canUpdate = data.crud?.update ?? false;
   const canCreate = data.crud?.create ?? false;
+  const canDelete = data.crud?.delete ?? false;
 
   // Pestaña activa: 'articles' (Asignar a Artículos y Etiquetas) | 'master' (Maestro de Ubicaciones y QR)
   let locationTab = $state<'articles' | 'master'>(
@@ -49,6 +51,8 @@
   let locFormCode = $state('');
   let locFormDesc = $state('');
   let isSavingLocMaster = $state(false);
+  let deleteLocTarget = $state<{ co_ubicacion: string; des_ubicacion: string } | null>(null);
+  let isDeletingLocMaster = $state(false);
 
   const masterLocationsList = $derived(
     (data.context?.ubicaciones || []).map((u: any) => ({
@@ -836,6 +840,17 @@
                     Editar
                   </button>
                 {/if}
+                {#if canDelete}
+                  <button
+                    type="button"
+                    onclick={() => (deleteLocTarget = loc)}
+                    class="px-2.5 py-1.5 rounded-xl bg-surface-soft hover:bg-red-500/15 text-text-muted hover:text-red-400 border border-border-subtle text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    title="Eliminar ubicación en Profit"
+                  >
+                    <Trash2 size={12} />
+                    Eliminar
+                  </button>
+                {/if}
                 <button
                   type="button"
                   onclick={() => handlePrintLocationQRs([loc.co_ubicacion])}
@@ -1455,6 +1470,105 @@
             {/if}
           </button>
         </div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+{#if deleteLocTarget}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4" transition:fade>
+    <div
+      class="absolute inset-0 bg-black/60 backdrop-blur-sm"
+      onclick={() => !isDeletingLocMaster && (deleteLocTarget = null)}
+      onkeydown={(e) => e.key === "Escape" && !isDeletingLocMaster && (deleteLocTarget = null)}
+      role="button"
+      tabindex="-1"
+    ></div>
+
+    <div class="bg-surface-raised w-full max-w-md rounded-[32px] border border-border-bold shadow-2xl relative z-10 overflow-hidden text-text-base p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="h-10 w-10 rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center">
+            <Trash2 size={20} />
+          </div>
+          <div>
+            <h2 class="text-lg font-black">Eliminar Ubicación</h2>
+            <p class="text-[11px] text-text-muted">Se eliminará de saUbicacion en Profit Plus</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick={() => (deleteLocTarget = null)}
+          disabled={isDeletingLocMaster}
+          class="p-2 rounded-full hover:bg-surface-soft text-text-muted cursor-pointer disabled:opacity-40"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-surface-base border border-border-subtle space-y-1">
+        <span class="font-mono text-sm font-black text-red-400 block">
+          {deleteLocTarget.co_ubicacion}
+        </span>
+        <span class="text-xs font-bold text-text-base block">
+          {deleteLocTarget.des_ubicacion}
+        </span>
+      </div>
+
+      <p class="text-xs text-text-muted leading-relaxed">
+        Esta acción es permanente y solo se permite si la ubicación no tiene artículos asociados en Profit Plus.
+      </p>
+
+      <form
+        method="POST"
+        action="?/deleteLocation"
+        use:enhance={() => {
+          isDeletingLocMaster = true;
+          const deletedCode = deleteLocTarget?.co_ubicacion;
+          return async ({ result }) => {
+            isDeletingLocMaster = false;
+            if (result.type === 'success') {
+              toast.success((result.data as any)?.message || 'Ubicación eliminada.');
+              if (deletedCode && selectedLocCodes.has(deletedCode)) {
+                const next = new Set(selectedLocCodes);
+                next.delete(deletedCode);
+                selectedLocCodes = next;
+              }
+              deleteLocTarget = null;
+              await invalidateAll();
+            } else if (result.type === 'failure') {
+              toast.error((result.data as any)?.message || 'Error eliminando ubicación.');
+            } else {
+              toast.error('Error eliminando ubicación.');
+            }
+          };
+        }}
+        class="flex gap-3 pt-1"
+      >
+        <input type="hidden" name="branchId" value={selectedBranch || data.context?.branchId || ''} />
+        <input type="hidden" name="co_ubicacion" value={deleteLocTarget.co_ubicacion} />
+
+        <button
+          type="button"
+          onclick={() => (deleteLocTarget = null)}
+          disabled={isDeletingLocMaster}
+          class="flex-1 h-12 rounded-2xl bg-surface-soft border border-border-subtle font-bold text-text-muted hover:text-text-base cursor-pointer disabled:opacity-40"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          disabled={isDeletingLocMaster}
+          class="flex-1 h-12 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-black flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+        >
+          {#if isDeletingLocMaster}
+            <Loader2 size={16} class="animate-spin" />
+            Eliminando...
+          {:else}
+            <Trash2 size={16} />
+            Eliminar
+          {/if}
+        </button>
       </form>
     </div>
   </div>
