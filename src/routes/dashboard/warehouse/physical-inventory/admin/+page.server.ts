@@ -1047,13 +1047,29 @@ export const actions: Actions = {
 		const assignmentId = String(fd.get('assignment_id') || '').trim();
 		if (!assignmentId) return fail(400, { message: 'Asignación requerida.' });
 
+		const nowIso = new Date().toISOString();
 		const { error: updErr } = await supabaseAdmin
 			.from('inventory_assignments')
-			.update({ status: 'en_progreso', updated_at: new Date().toISOString() })
+			.update({
+				status: 'en_progreso',
+				confirmed_at: null,
+				confirmed_by: null,
+				confirmed_by_name: null,
+				updated_at: nowIso
+			})
 			.eq('id', assignmentId);
 
 		if (updErr) return fail(500, { message: updErr.message });
-		return { success: true, message: 'Sitio reabierto para permitir modificaciones.' };
+
+		const { error: entriesErr } = await supabaseAdmin
+			.from('inventory_count_entries')
+			.update({ status: 'borrador', updated_at: nowIso })
+			.eq('assignment_id', assignmentId)
+			.eq('status', 'confirmado');
+
+		if (entriesErr) return fail(500, { message: entriesErr.message });
+
+		return { success: true, message: 'Sitio reabierto. Los registros volvieron a borrador para permitir editar o eliminar.' };
 	}, 'update'),
 
 	generateRound3: protectAction('inv_physical_admin', async ({ request, locals, fetch }) => {

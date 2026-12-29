@@ -1425,7 +1425,7 @@
                         </span>
                       </td>
                       <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                        {#if entry.status === "borrador" && assignment.status !== "confirmado"}
+                        {#if assignment.status !== "confirmado"}
                           {#if isEditing}
                             <div class="inline-flex items-center gap-1.5">
                               <form

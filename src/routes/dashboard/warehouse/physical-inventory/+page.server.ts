@@ -379,9 +379,6 @@ export const actions: Actions = {
 		if (entry.user_id !== profile.id) {
 			return fail(403, { message: 'Solo puedes modificar tus propios registros de conteo.' });
 		}
-		if (entry.status === 'confirmado') {
-			return fail(400, { message: 'Este registro ya fue confirmado y no puede editarse.' });
-		}
 
 		const access = await verifyAssignmentAccess(supabaseAdmin, entry.assignment_id, profile.id);
 		if (!access.ok) {
@@ -399,6 +396,7 @@ export const actions: Actions = {
 				qty,
 				co_ubicacion_profit: coUbicacionProfit || entry.co_ubicacion_profit || '',
 				des_ubicacion_profit: desUbicacionProfit || entry.des_ubicacion_profit || '',
+				status: 'borrador',
 				updated_at: new Date().toISOString()
 			})
 			.eq('id', entryId);
@@ -437,9 +435,6 @@ export const actions: Actions = {
 		if (entry.user_id !== profile.id) {
 			return fail(403, { message: 'Solo puedes eliminar tus propios registros.' });
 		}
-		if (entry.status === 'confirmado') {
-			return fail(400, { message: 'Este registro ya fue confirmado.' });
-		}
 
 		const access = await verifyAssignmentAccess(supabaseAdmin, entry.assignment_id, profile.id);
 		if (!access.ok) {
@@ -455,7 +450,7 @@ export const actions: Actions = {
 			return fail(500, { message: delErr.message });
 		}
 
-		return { success: true, message: 'Registro eliminado del borrador.' };
+		return { success: true, message: 'Registro eliminado del conteo.' };
 	}, 'read'),
 
 	confirmSiteEntries: protectAction('inv_physical_count', async ({ request, locals, fetch }) => {
