@@ -57,6 +57,9 @@
   let refreshSnapshotModalOpen = $state(false);
   let refreshSnapshotScope = $state<"all" | "uncounted_only">("all");
   let isRefreshingSnapshot = $state(false);
+  let editingSessionName = $state(false);
+  let editSessionNameVal = $state("");
+  let isSavingSessionName = $state(false);
   let editingGroupId = $state("");
   let editGroupName = $state("");
   let editGroupDesc = $state("");
@@ -793,7 +796,74 @@
           <span class="px-3 py-1 rounded-xl text-[10px] font-black uppercase border {getSessionBadge(session.status)}">
             {session.status.replace("_", " ")}
           </span>
-          <span class="text-sm font-black text-text-base">{session.name}</span>
+          {#if editingSessionName}
+            <form
+              method="POST"
+              action="?/updateSession"
+              use:enhance={() => {
+                isSavingSessionName = true;
+                return async ({ result }) => {
+                  isSavingSessionName = false;
+                  if (result.type === "success") {
+                    toast.success((result.data as any)?.message || "Nombre de jornada actualizado.");
+                    editingSessionName = false;
+                    await invalidateAll();
+                  } else if (result.type === "failure") {
+                    toast.error((result.data as any)?.message || "No se pudo actualizar el nombre.");
+                  } else if (result.type === "error") {
+                    toast.error((result.error as any)?.message || "Error actualizando el nombre.");
+                  }
+                };
+              }}
+              class="inline-flex items-center gap-1.5"
+            >
+              <input type="hidden" name="session_id" value={session.id} />
+              <input
+                type="text"
+                name="name"
+                bind:value={editSessionNameVal}
+                required
+                placeholder="Nombre de la jornada"
+                class="h-8 w-60 sm:w-72 px-3 rounded-xl bg-surface-base border border-border-bold text-xs font-black text-text-base"
+              />
+              <button
+                type="submit"
+                disabled={isSavingSessionName || !editSessionNameVal.trim()}
+                class="h-8 px-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-black uppercase inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                title="Guardar nombre"
+              >
+                {#if isSavingSessionName}
+                  <Loader2 size={12} class="animate-spin" />
+                {:else}
+                  <Save size={12} />
+                {/if}
+              </button>
+              <button
+                type="button"
+                disabled={isSavingSessionName}
+                onclick={() => (editingSessionName = false)}
+                class="h-8 px-2 rounded-xl bg-surface-soft text-text-muted hover:text-text-base cursor-pointer disabled:opacity-40"
+                title="Cancelar"
+              >
+                <X size={13} />
+              </button>
+            </form>
+          {:else}
+            <span class="text-sm font-black text-text-base">{session.name}</span>
+            {#if data.canUpdate}
+              <button
+                type="button"
+                onclick={() => {
+                  editSessionNameVal = session.name || "";
+                  editingSessionName = true;
+                }}
+                class="p-1.5 rounded-lg bg-surface-soft hover:bg-amber-500/15 text-text-muted hover:text-amber-400 cursor-pointer transition-colors"
+                title="Editar nombre de la jornada"
+              >
+                <Pencil size={12} />
+              </button>
+            {/if}
+          {/if}
           <span class="text-xs font-bold text-brand-400">
             · {session.branch_name} ({session.des_alma || session.co_alma})
           </span>

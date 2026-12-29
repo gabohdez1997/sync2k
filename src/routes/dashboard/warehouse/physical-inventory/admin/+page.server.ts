@@ -495,6 +495,42 @@ export const actions: Actions = {
 		return { success: true, message: `Estado de jornada actualizado a "${status}".` };
 	}, 'update'),
 
+	updateSession: protectAction('inv_physical_admin', async ({ request, locals, fetch }) => {
+		const profile = (locals as any).profile;
+		const supabaseAdmin = getSupabaseAdmin(fetch);
+		const fd = await request.formData();
+
+		const sessionId = String(fd.get('session_id') || '').trim();
+		const name = String(fd.get('name') || '').trim();
+		if (!sessionId || !name) {
+			return fail(400, { message: 'Debe indicar la jornada y un nombre válido.' });
+		}
+
+		const { error: updErr } = await supabaseAdmin
+			.from('inventory_sessions')
+			.update({
+				name,
+				updated_at: new Date().toISOString()
+			})
+			.eq('id', sessionId);
+
+		if (updErr) return fail(500, { message: updErr.message });
+
+		try {
+			await logAction({
+				uid: profile?.id ?? null,
+				user_email: profile?.email ?? 'system',
+				action: 'UPDATE',
+				module: 'TOMA_FISICA_ADMIN',
+				record_id: sessionId,
+				new_data: { name },
+				source: 'cloud'
+			});
+		} catch {}
+
+		return { success: true, message: `Jornada actualizada a "${name}".` };
+	}, 'update'),
+
 	createSites: protectAction('inv_physical_admin', async ({ request, fetch }) => {
 		const supabaseAdmin = getSupabaseAdmin(fetch);
 		const fd = await request.formData();
