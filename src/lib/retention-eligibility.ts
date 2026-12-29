@@ -121,11 +121,15 @@ export function getEffectivePorcEsp(client: ClientTaxLike | null | undefined): n
 
 /**
  * Determina si el cliente puede aplicar retención de ISLR sobre documentos fiscales (FACT / N/DB):
- * Exclusivamente Personas Jurídicas / Entes (nunca Personas Naturales).
+ * Exclusivamente Personas Jurídicas / Entes que sean Contribuyentes (contrib = true o contribu_e = true).
+ * Nunca Personas Naturales ni Personas Jurídicas no contribuyentes.
  */
 export function canClientRetainIslr(client: ClientTaxLike | null | undefined): boolean {
 	if (!client) return false;
-	return !isPersonaNaturalClient(client);
+	if (isPersonaNaturalClient(client)) return false;
+	const isContrib = toBool(client.bContrib ?? client.contrib ?? client.contribuyente);
+	const isContribEspecial = toBool(client.bContribu_E ?? client.contribu_e);
+	return isContrib || isContribEspecial;
 }
 
 /**
