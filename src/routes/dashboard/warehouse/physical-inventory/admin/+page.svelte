@@ -125,6 +125,23 @@
   const session = $derived(data.selectedSession);
   const rec = $derived(data.reconciliation);
   const summary = $derived(rec?.summary || null);
+  const r1Base = $derived(summary?.relevant_skus || summary?.skus_with_stock || 0);
+  const r1Pct = $derived(
+    r1Base > 0
+      ? Math.min(100, Math.round(((summary?.counted_r1_skus || 0) / r1Base) * 1000) / 10)
+      : 0,
+  );
+  const r2Pct = $derived(
+    r1Base > 0
+      ? Math.min(100, Math.round(((summary?.counted_r2_skus || 0) / r1Base) * 1000) / 10)
+      : 0,
+  );
+  const r3Total = $derived((summary?.pending_r3_skus || 0) + (summary?.counted_r3_skus || 0));
+  const r3Pct = $derived(
+    r3Total > 0
+      ? Math.min(100, Math.round(((summary?.counted_r3_skus || 0) / r3Total) * 1000) / 10)
+      : 0,
+  );
   const allArticles = $derived(rec?.articles || []);
   const locationProposals = $derived(rec?.location_proposals || []);
 
@@ -936,9 +953,9 @@
     {#if summary}
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         <div class="glass p-4 rounded-3xl border border-white/5">
-          <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">Catálogo Profit</span>
-          <div class="text-2xl font-black text-text-base mt-1">{formatNum(summary.total_snapshot_skus, 0)}</div>
-          <span class="text-[10px] text-text-muted">Relevantes: {formatNum(summary.relevant_skus, 0)}</span>
+          <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">Stock en Almacén</span>
+          <div class="text-2xl font-black text-text-base mt-1">{formatNum(summary.skus_with_stock ?? summary.relevant_skus, 0)}</div>
+          <span class="text-[10px] text-text-muted">Catálogo Profit: {formatNum(summary.total_snapshot_skus, 0)}</span>
         </div>
         <div class="glass p-4 rounded-3xl border border-white/5">
           <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">Conteo 1 / Conteo 2</span>
@@ -972,6 +989,103 @@
           <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">Ubicaciones Nuevas</span>
           <div class="text-2xl font-black text-amber-400 mt-1">{summary.location_proposal_skus}</div>
           <span class="text-[10px] text-text-muted">Pendientes aprobar a Profit</span>
+        </div>
+      </div>
+
+      <!-- AVANCE GRÁFICO POR RONDA -->
+      <div class="glass p-4 rounded-3xl border border-white/5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span class="text-[10px] font-black uppercase tracking-widest text-text-muted">
+            Avance por Ronda
+          </span>
+          <span class="text-[10px] text-text-muted">
+            Base R1/R2: {formatNum(r1Base, 0)} art. relevantes (stock o contados)
+          </span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Ronda 1 -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-black text-text-base">Ronda 1</span>
+                <span class="text-[10px] text-text-muted">(1er Conteo)</span>
+                {#if session.status === "ronda_1"}
+                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-brand-500/15 text-brand-400 border border-brand-500/30">
+                    Activa
+                  </span>
+                {/if}
+              </div>
+              <span class="text-sm font-black font-mono text-brand-400">{formatNum(r1Pct, 1)}%</span>
+            </div>
+            <div class="h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
+              <div
+                class="h-full rounded-full bg-gradient-to-r from-brand-600 to-blue-400 transition-all duration-500"
+                style="width: {r1Pct}%"
+              ></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-text-muted font-medium">
+              <span>{formatNum(summary.counted_r1_skus, 0)} / {formatNum(r1Base, 0)} art.</span>
+              <span>Faltan: {formatNum(Math.max(0, r1Base - (summary.counted_r1_skus || 0)), 0)}</span>
+            </div>
+          </div>
+
+          <!-- Ronda 2 -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-black text-text-base">Ronda 2</span>
+                <span class="text-[10px] text-text-muted">(2do Conteo)</span>
+                {#if session.status === "ronda_2"}
+                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                    Activa
+                  </span>
+                {/if}
+              </div>
+              <span class="text-sm font-black font-mono text-amber-400">{formatNum(r2Pct, 1)}%</span>
+            </div>
+            <div class="h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
+              <div
+                class="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-500"
+                style="width: {r2Pct}%"
+              ></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-text-muted font-medium">
+              <span>{formatNum(summary.counted_r2_skus, 0)} / {formatNum(r1Base, 0)} art.</span>
+              <span>Faltan: {formatNum(Math.max(0, r1Base - (summary.counted_r2_skus || 0)), 0)}</span>
+            </div>
+          </div>
+
+          <!-- Ronda 3 -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-black text-text-base">Ronda 3</span>
+                <span class="text-[10px] text-text-muted">(Desempate)</span>
+                {#if session.status === "ronda_3"}
+                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-purple-500/15 text-purple-400 border border-purple-500/30">
+                    Activa
+                  </span>
+                {/if}
+              </div>
+              <span class="text-sm font-black font-mono text-purple-400">{formatNum(r3Pct, 1)}%</span>
+            </div>
+            <div class="h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
+              <div
+                class="h-full rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-400 transition-all duration-500"
+                style="width: {r3Pct}%"
+              ></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-text-muted font-medium">
+              <span>
+                {r3Total > 0
+                  ? `${formatNum(summary.counted_r3_skus, 0)} / ${formatNum(r3Total, 0)} disp.`
+                  : "Sin discrepancias"}
+              </span>
+              {#if r3Total > 0}
+                <span>Pendientes: {formatNum(summary.pending_r3_skus || 0, 0)}</span>
+              {/if}
+            </div>
+          </div>
         </div>
       </div>
     {/if}

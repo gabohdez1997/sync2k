@@ -166,6 +166,7 @@ export interface ReconciliationDetailRow {
 export interface ReconciliationReport {
   summary: {
     total_snapshot_skus: number;
+    skus_with_stock: number;
     relevant_skus: number;
     counted_r1_skus: number;
     counted_r2_skus: number;
@@ -486,6 +487,7 @@ export function buildReconciliationReport(params: {
 
   const summary = {
     total_snapshot_skus: snapshots.length,
+    skus_with_stock: 0,
     relevant_skus: 0,
     counted_r1_skus: 0,
     counted_r2_skus: 0,
@@ -508,8 +510,13 @@ export function buildReconciliationReport(params: {
 
   // Totales globales sobre TODO el snapshot (incluyendo por las dudas si algún artículo tuvo stock)
   for (const snap of snapshots) {
-    summary.total_stock_act = round5(summary.total_stock_act + Number(snap.stock_act || 0));
-    summary.total_stock_des = round5(summary.total_stock_des + Number(snap.stock_des || 0));
+    const sAct = Number(snap.stock_act || 0);
+    const sDes = Number(snap.stock_des || 0);
+    if (Math.abs(sAct) > EPS || Math.abs(sDes) > EPS) {
+      summary.skus_with_stock += 1;
+    }
+    summary.total_stock_act = round5(summary.total_stock_act + sAct);
+    summary.total_stock_des = round5(summary.total_stock_des + sDes);
   }
   summary.total_stock_teorico = round5(summary.total_stock_act + summary.total_stock_des);
 
