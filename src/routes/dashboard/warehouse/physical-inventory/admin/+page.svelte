@@ -183,15 +183,21 @@
     const r1Counted = r1Exact + r1Surplus + r1Missing;
     const r2Counted = r2Exact + r2Surplus + r2Missing;
 
+    const r1Uncounted = Math.max(0, base - r1Counted);
+    const r2Uncounted = Math.max(0, base - r2Counted);
+
     return {
       r1: {
         exact: r1Exact,
         surplus: r1Surplus,
         missing: r1Missing,
+        uncounted: r1Uncounted,
         counted: r1Counted,
         exactPct: pct(r1Exact, base),
         surplusPct: pct(r1Surplus, base),
         missingPct: pct(r1Missing, base),
+        uncountedPct: pct(r1Uncounted, base),
+        exactOfCountedPct: pct(r1Exact, r1Counted),
         surplusOfCountedPct: pct(r1Surplus, r1Counted),
         missingOfCountedPct: pct(r1Missing, r1Counted),
       },
@@ -199,10 +205,13 @@
         exact: r2Exact,
         surplus: r2Surplus,
         missing: r2Missing,
+        uncounted: r2Uncounted,
         counted: r2Counted,
         exactPct: pct(r2Exact, base),
         surplusPct: pct(r2Surplus, base),
         missingPct: pct(r2Missing, base),
+        uncountedPct: pct(r2Uncounted, base),
+        exactOfCountedPct: pct(r2Exact, r2Counted),
         surplusOfCountedPct: pct(r2Surplus, r2Counted),
         missingOfCountedPct: pct(r2Missing, r2Counted),
       },
@@ -1082,26 +1091,72 @@
               </div>
               <span class="text-sm font-black font-mono text-brand-400">{formatNum(r1Pct, 1)}%</span>
             </div>
-            <div class="flex h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
-              <div
-                class="h-full bg-emerald-500 transition-all duration-500"
-                style="width: {roundBreakdown.r1.exactPct}%"
-                title="Exactos / Explic. DES: {roundBreakdown.r1.exact} ({formatNum(roundBreakdown.r1.exactPct, 1)}%)"
-              ></div>
-              <div
-                class="h-full bg-cyan-400 transition-all duration-500"
-                style="width: {roundBreakdown.r1.surplusPct}%"
-                title="Sobrantes: {roundBreakdown.r1.surplus} ({formatNum(roundBreakdown.r1.surplusPct, 1)}% del total · {formatNum(roundBreakdown.r1.surplusOfCountedPct, 1)}% de lo contado)"
-              ></div>
-              <div
-                class="h-full bg-red-500 transition-all duration-500"
-                style="width: {roundBreakdown.r1.missingPct}%"
-                title="Faltantes: {roundBreakdown.r1.missing} ({formatNum(roundBreakdown.r1.missingPct, 1)}% del total · {formatNum(roundBreakdown.r1.missingOfCountedPct, 1)}% de lo contado)"
-              ></div>
+            <div class="relative group cursor-pointer">
+              <div class="flex h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
+                <div
+                  class="h-full bg-emerald-500 transition-all duration-500 hover:brightness-110"
+                  style="width: {roundBreakdown.r1.exactPct}%"
+                ></div>
+                <div
+                  class="h-full bg-cyan-400 transition-all duration-500 hover:brightness-110"
+                  style="width: {roundBreakdown.r1.surplusPct}%"
+                ></div>
+                <div
+                  class="h-full bg-red-500 transition-all duration-500 hover:brightness-110"
+                  style="width: {roundBreakdown.r1.missingPct}%"
+                ></div>
+              </div>
+              <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-0 mb-2 z-30 w-64 p-3 rounded-2xl bg-surface-base/95 backdrop-blur-md border border-border-bold shadow-2xl text-[11px] space-y-1.5">
+                <div class="flex items-center justify-between border-b border-border-subtle pb-1">
+                  <span class="font-black text-text-base">Desglose Ronda 1</span>
+                  <span class="font-mono font-black text-brand-400">{formatNum(r1Pct, 1)}%</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-text-muted">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    Exactos / DES
+                  </span>
+                  <span class="font-mono font-bold text-text-base">
+                    {formatNum(roundBreakdown.r1.exact, 0)} ({formatNum(roundBreakdown.r1.exactPct, 1)}%)
+                  </span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-text-muted">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    Sobrantes
+                  </span>
+                  <span class="font-mono font-bold text-cyan-500">
+                    {formatNum(roundBreakdown.r1.surplus, 0)} ({formatNum(roundBreakdown.r1.surplusPct, 1)}%)
+                  </span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-text-muted">
+                    <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                    Faltantes
+                  </span>
+                  <span class="font-mono font-bold text-red-500">
+                    {formatNum(roundBreakdown.r1.missing, 0)} ({formatNum(roundBreakdown.r1.missingPct, 1)}%)
+                  </span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-text-muted">
+                    <span class="w-2 h-2 rounded-full bg-slate-400/50"></span>
+                    No contado
+                  </span>
+                  <span class="font-mono font-bold text-text-muted">
+                    {formatNum(roundBreakdown.r1.uncounted, 0)} ({formatNum(roundBreakdown.r1.uncountedPct, 1)}%)
+                  </span>
+                </div>
+                {#if roundBreakdown.r1.counted > 0}
+                  <div class="pt-1 border-t border-border-subtle text-[10px] text-text-muted">
+                    Sobre lo contado: Exactos {formatNum(roundBreakdown.r1.exactOfCountedPct, 1)}% · Sob. {formatNum(roundBreakdown.r1.surplusOfCountedPct, 1)}% · Falt. {formatNum(roundBreakdown.r1.missingOfCountedPct, 1)}%
+                  </div>
+                {/if}
+              </div>
             </div>
             <div class="flex items-center justify-between text-[10px] text-text-muted font-medium">
               <span>{formatNum(summary.counted_r1_skus, 0)} / {formatNum(r1Base, 0)} art.</span>
-              <span>Faltan: {formatNum(Math.max(0, r1Base - (summary.counted_r1_skus || 0)), 0)}</span>
+              <span>No contado: {formatNum(Math.max(0, r1Base - (summary.counted_r1_skus || 0)), 0)}</span>
             </div>
             {#if roundBreakdown.r1.counted > 0}
               <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-bold">
@@ -1135,26 +1190,72 @@
               </div>
               <span class="text-sm font-black font-mono text-amber-400">{formatNum(r2Pct, 1)}%</span>
             </div>
-            <div class="flex h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
-              <div
-                class="h-full bg-emerald-500 transition-all duration-500"
-                style="width: {roundBreakdown.r2.exactPct}%"
-                title="Exactos / Explic. DES: {roundBreakdown.r2.exact} ({formatNum(roundBreakdown.r2.exactPct, 1)}%)"
-              ></div>
-              <div
-                class="h-full bg-cyan-400 transition-all duration-500"
-                style="width: {roundBreakdown.r2.surplusPct}%"
-                title="Sobrantes: {roundBreakdown.r2.surplus} ({formatNum(roundBreakdown.r2.surplusPct, 1)}% del total · {formatNum(roundBreakdown.r2.surplusOfCountedPct, 1)}% de lo contado)"
-              ></div>
-              <div
-                class="h-full bg-red-500 transition-all duration-500"
-                style="width: {roundBreakdown.r2.missingPct}%"
-                title="Faltantes: {roundBreakdown.r2.missing} ({formatNum(roundBreakdown.r2.missingPct, 1)}% del total · {formatNum(roundBreakdown.r2.missingOfCountedPct, 1)}% de lo contado)"
-              ></div>
+            <div class="relative group cursor-pointer">
+              <div class="flex h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
+                <div
+                  class="h-full bg-emerald-500 transition-all duration-500 hover:brightness-110"
+                  style="width: {roundBreakdown.r2.exactPct}%"
+                ></div>
+                <div
+                  class="h-full bg-cyan-400 transition-all duration-500 hover:brightness-110"
+                  style="width: {roundBreakdown.r2.surplusPct}%"
+                ></div>
+                <div
+                  class="h-full bg-red-500 transition-all duration-500 hover:brightness-110"
+                  style="width: {roundBreakdown.r2.missingPct}%"
+                ></div>
+              </div>
+              <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-0 mb-2 z-30 w-64 p-3 rounded-2xl bg-surface-base/95 backdrop-blur-md border border-border-bold shadow-2xl text-[11px] space-y-1.5">
+                <div class="flex items-center justify-between border-b border-border-subtle pb-1">
+                  <span class="font-black text-text-base">Desglose Ronda 2</span>
+                  <span class="font-mono font-black text-amber-400">{formatNum(r2Pct, 1)}%</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-text-muted">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    Exactos / DES
+                  </span>
+                  <span class="font-mono font-bold text-text-base">
+                    {formatNum(roundBreakdown.r2.exact, 0)} ({formatNum(roundBreakdown.r2.exactPct, 1)}%)
+                  </span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-text-muted">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    Sobrantes
+                  </span>
+                  <span class="font-mono font-bold text-cyan-500">
+                    {formatNum(roundBreakdown.r2.surplus, 0)} ({formatNum(roundBreakdown.r2.surplusPct, 1)}%)
+                  </span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-text-muted">
+                    <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                    Faltantes
+                  </span>
+                  <span class="font-mono font-bold text-red-500">
+                    {formatNum(roundBreakdown.r2.missing, 0)} ({formatNum(roundBreakdown.r2.missingPct, 1)}%)
+                  </span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-text-muted">
+                    <span class="w-2 h-2 rounded-full bg-slate-400/50"></span>
+                    No contado
+                  </span>
+                  <span class="font-mono font-bold text-text-muted">
+                    {formatNum(roundBreakdown.r2.uncounted, 0)} ({formatNum(roundBreakdown.r2.uncountedPct, 1)}%)
+                  </span>
+                </div>
+                {#if roundBreakdown.r2.counted > 0}
+                  <div class="pt-1 border-t border-border-subtle text-[10px] text-text-muted">
+                    Sobre lo contado: Exactos {formatNum(roundBreakdown.r2.exactOfCountedPct, 1)}% · Sob. {formatNum(roundBreakdown.r2.surplusOfCountedPct, 1)}% · Falt. {formatNum(roundBreakdown.r2.missingOfCountedPct, 1)}%
+                  </div>
+                {/if}
+              </div>
             </div>
             <div class="flex items-center justify-between text-[10px] text-text-muted font-medium">
               <span>{formatNum(summary.counted_r2_skus, 0)} / {formatNum(r1Base, 0)} art.</span>
-              <span>Faltan: {formatNum(Math.max(0, r1Base - (summary.counted_r2_skus || 0)), 0)}</span>
+              <span>No contado: {formatNum(Math.max(0, r1Base - (summary.counted_r2_skus || 0)), 0)}</span>
             </div>
             {#if roundBreakdown.r2.counted > 0}
               <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-bold">
@@ -1188,11 +1289,33 @@
               </div>
               <span class="text-sm font-black font-mono text-purple-400">{formatNum(r3Pct, 1)}%</span>
             </div>
-            <div class="h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
-              <div
-                class="h-full rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-400 transition-all duration-500"
-                style="width: {r3Pct}%"
-              ></div>
+            <div class="relative group cursor-pointer">
+              <div class="h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
+                <div
+                  class="h-full rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-400 transition-all duration-500 hover:brightness-110"
+                  style="width: {r3Pct}%"
+                ></div>
+              </div>
+              <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full right-0 mb-2 z-30 w-56 p-3 rounded-2xl bg-surface-base/95 backdrop-blur-md border border-border-bold shadow-2xl text-[11px] space-y-1.5">
+                <div class="flex items-center justify-between border-b border-border-subtle pb-1">
+                  <span class="font-black text-text-base">Desglose Ronda 3</span>
+                  <span class="font-mono font-black text-purple-400">{formatNum(r3Pct, 1)}%</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-text-muted">
+                    <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                    Resueltos C3
+                  </span>
+                  <span class="font-mono font-bold text-text-base">{formatNum(summary.counted_r3_skus || 0, 0)}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-text-muted">
+                    <span class="w-2 h-2 rounded-full bg-slate-400/50"></span>
+                    Pendientes C3
+                  </span>
+                  <span class="font-mono font-bold text-text-muted">{formatNum(summary.pending_r3_skus || 0, 0)}</span>
+                </div>
+              </div>
             </div>
             <div class="flex items-center justify-between text-[10px] text-text-muted font-medium">
               <span>
