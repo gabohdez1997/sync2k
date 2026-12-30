@@ -143,6 +143,71 @@
       : 0,
   );
   const allArticles = $derived(rec?.articles || []);
+  const roundBreakdown = $derived.by(() => {
+    const EPS = 0.0001;
+    let r1Exact = 0;
+    let r1Surplus = 0;
+    let r1Missing = 0;
+    let r2Exact = 0;
+    let r2Surplus = 0;
+    let r2Missing = 0;
+
+    for (const row of allArticles) {
+      const stockAct = Number(row.stock_act || 0);
+      const stockDes = Number(row.stock_des || 0);
+      const stockTeorico = Number(row.stock_teorico ?? stockAct + stockDes);
+
+      if (row.c1_total !== null && row.c1_total !== undefined) {
+        const c1 = Number(row.c1_total);
+        const isExact =
+          Math.abs(c1 - stockAct) <= EPS ||
+          (stockDes > EPS && Math.abs(c1 - stockTeorico) <= EPS);
+        if (isExact) r1Exact += 1;
+        else if (c1 - stockAct > EPS) r1Surplus += 1;
+        else r1Missing += 1;
+      }
+
+      if (row.c2_total !== null && row.c2_total !== undefined) {
+        const c2 = Number(row.c2_total);
+        const isExact =
+          Math.abs(c2 - stockAct) <= EPS ||
+          (stockDes > EPS && Math.abs(c2 - stockTeorico) <= EPS);
+        if (isExact) r2Exact += 1;
+        else if (c2 - stockAct > EPS) r2Surplus += 1;
+        else r2Missing += 1;
+      }
+    }
+
+    const base = r1Base;
+    const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : 0);
+    const r1Counted = r1Exact + r1Surplus + r1Missing;
+    const r2Counted = r2Exact + r2Surplus + r2Missing;
+
+    return {
+      r1: {
+        exact: r1Exact,
+        surplus: r1Surplus,
+        missing: r1Missing,
+        counted: r1Counted,
+        exactPct: pct(r1Exact, base),
+        surplusPct: pct(r1Surplus, base),
+        missingPct: pct(r1Missing, base),
+        surplusOfCountedPct: pct(r1Surplus, r1Counted),
+        missingOfCountedPct: pct(r1Missing, r1Counted),
+      },
+      r2: {
+        exact: r2Exact,
+        surplus: r2Surplus,
+        missing: r2Missing,
+        counted: r2Counted,
+        exactPct: pct(r2Exact, base),
+        surplusPct: pct(r2Surplus, base),
+        missingPct: pct(r2Missing, base),
+        surplusOfCountedPct: pct(r2Surplus, r2Counted),
+        missingOfCountedPct: pct(r2Missing, r2Counted),
+      },
+    };
+  });
   const locationProposals = $derived(rec?.location_proposals || []);
 
   // Default R3 group selection
@@ -1017,16 +1082,43 @@
               </div>
               <span class="text-sm font-black font-mono text-brand-400">{formatNum(r1Pct, 1)}%</span>
             </div>
-            <div class="h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
+            <div class="flex h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
               <div
-                class="h-full rounded-full bg-gradient-to-r from-brand-600 to-blue-400 transition-all duration-500"
-                style="width: {r1Pct}%"
+                class="h-full bg-emerald-500 transition-all duration-500"
+                style="width: {roundBreakdown.r1.exactPct}%"
+                title="Exactos / Explic. DES: {roundBreakdown.r1.exact} ({formatNum(roundBreakdown.r1.exactPct, 1)}%)"
+              ></div>
+              <div
+                class="h-full bg-cyan-400 transition-all duration-500"
+                style="width: {roundBreakdown.r1.surplusPct}%"
+                title="Sobrantes: {roundBreakdown.r1.surplus} ({formatNum(roundBreakdown.r1.surplusPct, 1)}% del total · {formatNum(roundBreakdown.r1.surplusOfCountedPct, 1)}% de lo contado)"
+              ></div>
+              <div
+                class="h-full bg-red-500 transition-all duration-500"
+                style="width: {roundBreakdown.r1.missingPct}%"
+                title="Faltantes: {roundBreakdown.r1.missing} ({formatNum(roundBreakdown.r1.missingPct, 1)}% del total · {formatNum(roundBreakdown.r1.missingOfCountedPct, 1)}% de lo contado)"
               ></div>
             </div>
             <div class="flex items-center justify-between text-[10px] text-text-muted font-medium">
               <span>{formatNum(summary.counted_r1_skus, 0)} / {formatNum(r1Base, 0)} art.</span>
               <span>Faltan: {formatNum(Math.max(0, r1Base - (summary.counted_r1_skus || 0)), 0)}</span>
             </div>
+            {#if roundBreakdown.r1.counted > 0}
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-bold">
+                <span class="inline-flex items-center gap-1 text-emerald-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Exactos {formatNum(roundBreakdown.r1.exactPct, 1)}%
+                </span>
+                <span class="inline-flex items-center gap-1 text-cyan-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                  Sob. {formatNum(roundBreakdown.r1.surplusPct, 1)}%
+                </span>
+                <span class="inline-flex items-center gap-1 text-red-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                  Falt. {formatNum(roundBreakdown.r1.missingPct, 1)}%
+                </span>
+              </div>
+            {/if}
           </div>
 
           <!-- Ronda 2 -->
@@ -1043,16 +1135,43 @@
               </div>
               <span class="text-sm font-black font-mono text-amber-400">{formatNum(r2Pct, 1)}%</span>
             </div>
-            <div class="h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
+            <div class="flex h-2.5 w-full rounded-full bg-surface-soft overflow-hidden">
               <div
-                class="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-500"
-                style="width: {r2Pct}%"
+                class="h-full bg-emerald-500 transition-all duration-500"
+                style="width: {roundBreakdown.r2.exactPct}%"
+                title="Exactos / Explic. DES: {roundBreakdown.r2.exact} ({formatNum(roundBreakdown.r2.exactPct, 1)}%)"
+              ></div>
+              <div
+                class="h-full bg-cyan-400 transition-all duration-500"
+                style="width: {roundBreakdown.r2.surplusPct}%"
+                title="Sobrantes: {roundBreakdown.r2.surplus} ({formatNum(roundBreakdown.r2.surplusPct, 1)}% del total · {formatNum(roundBreakdown.r2.surplusOfCountedPct, 1)}% de lo contado)"
+              ></div>
+              <div
+                class="h-full bg-red-500 transition-all duration-500"
+                style="width: {roundBreakdown.r2.missingPct}%"
+                title="Faltantes: {roundBreakdown.r2.missing} ({formatNum(roundBreakdown.r2.missingPct, 1)}% del total · {formatNum(roundBreakdown.r2.missingOfCountedPct, 1)}% de lo contado)"
               ></div>
             </div>
             <div class="flex items-center justify-between text-[10px] text-text-muted font-medium">
               <span>{formatNum(summary.counted_r2_skus, 0)} / {formatNum(r1Base, 0)} art.</span>
               <span>Faltan: {formatNum(Math.max(0, r1Base - (summary.counted_r2_skus || 0)), 0)}</span>
             </div>
+            {#if roundBreakdown.r2.counted > 0}
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-bold">
+                <span class="inline-flex items-center gap-1 text-emerald-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Exactos {formatNum(roundBreakdown.r2.exactPct, 1)}%
+                </span>
+                <span class="inline-flex items-center gap-1 text-cyan-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                  Sob. {formatNum(roundBreakdown.r2.surplusPct, 1)}%
+                </span>
+                <span class="inline-flex items-center gap-1 text-red-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                  Falt. {formatNum(roundBreakdown.r2.missingPct, 1)}%
+                </span>
+              </div>
+            {/if}
           </div>
 
           <!-- Ronda 3 -->
