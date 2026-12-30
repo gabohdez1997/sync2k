@@ -1054,7 +1054,7 @@ export const actions: Actions = {
 				status: 'en_progreso',
 				confirmed_at: null,
 				confirmed_by: null,
-				confirmed_by_name: null,
+				confirmed_by_name: '',
 				updated_at: nowIso
 			})
 			.eq('id', assignmentId);

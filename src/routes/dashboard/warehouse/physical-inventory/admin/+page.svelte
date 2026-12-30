@@ -1893,8 +1893,18 @@
                                   use:enhance={() => {
                                     return async ({ result }) => {
                                       if (result.type === "success") {
-                                        toast.success("Sitio reabierto.");
+                                        toast.success(
+                                          (result.data as any)?.message || "Sitio reabierto.",
+                                        );
                                         await invalidateAll();
+                                      } else if (result.type === "failure") {
+                                        toast.error(
+                                          (result.data as any)?.message || "No se pudo reabrir el sitio.",
+                                        );
+                                      } else if (result.type === "error") {
+                                        toast.error(
+                                          (result.error as any)?.message || "Error al reabrir el sitio.",
+                                        );
                                       }
                                     };
                                   }}
